@@ -1,0 +1,183 @@
+"""Inspect a user-selected local DXF and write verifiable JSON outputs."""
+
+import argparse
+import json
+import os
+import stat
+import sys
+from collections.abc import Sequence
+from hmac import compare_digest
+from pathlib import Path
+from unicodedata import category
+
+from building_ai.contracts.artifacts import (
+    ArtifactManifest,
+    artifact_matches_content,
+    sha256_bytes,
+)
+from building_ai.drawing.inspect_dxf import inspect_dxf_bytes
+from building_ai.foundation.identifiers import new_uuid
+from building_ai.foundation.time_utils import to_utc_iso, utc_now
+
+_MAX_BYTES = 2_000_000
+_REPORT_NAME = "dxf-analysis.json"
+
+
+def _validate_filename(filename: str) -> None:
+    if (
+        not filename.lower().endswith(".dxf")
+        or filename.lower() == ".dxf"
+        or ".." in filename
+        or any(c in '/\\:<>\"|?*' or category(c).startswith("C") for c in filename)
+        or Path(filename).is_reserved()
+    ):
+        raise ValueError("Expected a standalone DXF filename")
+
+
+def _snapshot(info: os.stat_result) -> tuple[int, ...]:
+    return info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _read_input(input_dir: Path, filename: str) -> bytes:
+    _validate_filename(filename)
+    root = Path(os.path.abspath(input_dir))
+    if root.resolve(strict=True) != root or not root.is_dir():
+        raise ValueError("Input directory must be a real directory without symbolic links")
+    path = root / filename
+    original_directory = root.stat()
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode) or getattr(before, "st_reparse_tag", 0):
+        raise ValueError("Input must be a regular file without symbolic links")
+    if before.st_size > _MAX_BYTES:
+        raise ValueError(f"Input exceeds {_MAX_BYTES} bytes")
+
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    if os.open in os.supports_dir_fd:
+        directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            if not os.path.samestat(original_directory, os.fstat(directory)):
+                raise ValueError("Input directory changed before reading")
+            fd = os.open(filename, flags, dir_fd=directory)
+        finally:
+            os.close(directory)
+    else:
+        fd = os.open(path, flags)
+
+    with os.fdopen(fd, "rb") as stream:
+        if _snapshot(os.fstat(fd)) != _snapshot(before):
+            raise ValueError("Input changed before reading")
+        data = stream.read(_MAX_BYTES + 1)
+        if len(data) > _MAX_BYTES:
+            raise ValueError(f"Input exceeds {_MAX_BYTES} bytes")
+        if (
+            len(data) != before.st_size
+            or _snapshot(os.fstat(fd)) != _snapshot(before)
+            or _snapshot(path.lstat()) != _snapshot(before)
+            or not os.path.samestat(original_directory, root.stat())
+            or root.resolve(strict=True) != root
+        ):
+            raise ValueError("Input changed during reading")
+    return data
+
+
+def run_dxf_file_job(
+    input_dir: Path, filename: str, output_dir: Path, *, expected_sha256: str | None = None
+) -> None:
+    """Read a bounded snapshot, inspect it, and publish three linked JSON files."""
+    if expected_sha256 is not None and (
+        len(expected_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_sha256)
+    ):
+        raise ValueError("Expected SHA-256 must be 64 lowercase hexadecimal characters")
+    data = _read_input(input_dir, filename)
+    digest = sha256_bytes(data)
+    if expected_sha256 is not None and not compare_digest(digest, expected_sha256):
+        raise ValueError("Input SHA-256 does not match the expected digest")
+    analysis = inspect_dxf_bytes(data)
+    timestamp = utc_now()
+    source = ArtifactManifest(
+        artifact_id=new_uuid(),
+        project_id=new_uuid(),
+        filename=filename,
+        media_type="image/vnd.dxf",
+        storage_key="dxf-input/source.dxf",
+        size_bytes=len(data),
+        sha256_hex=digest,
+        created_at=timestamp,
+    )
+    report = {
+        "status": "DXF_ANALYSIS_OK",
+        "source_artifact": source.model_dump(mode="json"),
+        "schema_version": source.schema_version,
+        "evaluated_at": to_utc_iso(timestamp),
+        "analysis": analysis,
+    }
+    content = (json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n").encode()
+    manifest = ArtifactManifest(
+        artifact_id=new_uuid(),
+        project_id=source.project_id,
+        filename=_REPORT_NAME,
+        media_type="application/json",
+        storage_key=f"dxf-file-job/{_REPORT_NAME}",
+        size_bytes=len(content),
+        sha256_hex=sha256_bytes(content),
+        created_at=timestamp,
+        source_artifact_ids=(source.artifact_id,),
+    )
+
+    outputs = {
+        "dxf-input-manifest.json": (source.model_dump_json(indent=2) + "\n").encode(),
+        "dxf-analysis-manifest.json": (manifest.model_dump_json(indent=2) + "\n").encode(),
+        _REPORT_NAME: content,
+    }
+    output_dir.mkdir(parents=True, exist_ok=True)
+    paths = {output_dir / name: payload for name, payload in outputs.items()}
+    for path in paths:
+        if os.path.lexists(path):
+            raise FileExistsError(f"Output already exists: {path}")
+
+    created = []
+    try:
+        for path, payload in paths.items():
+            with path.open("xb") as stream:
+                created.append(path)
+                stream.write(payload)
+            actual = path.read_bytes()
+            if len(actual) != len(payload) or not compare_digest(
+                sha256_bytes(actual), sha256_bytes(payload)
+            ):
+                raise RuntimeError(f"Output failed verification: {path.name}")
+
+        persisted = ArtifactManifest.model_validate_json(
+            (output_dir / "dxf-analysis-manifest.json").read_bytes()
+        )
+        if persisted != manifest or not artifact_matches_content(
+            persisted, (output_dir / _REPORT_NAME).read_bytes()
+        ):
+            raise RuntimeError("Analysis report does not match its manifest")
+    except (OSError, RuntimeError, ValueError):
+        for path in reversed(created):
+            path.unlink(missing_ok=True)
+        raise
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input-dir", required=True, type=Path)
+    parser.add_argument("--filename", required=True)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--expected-sha256")
+    args = parser.parse_args(argv)
+    try:
+        run_dxf_file_job(
+            args.input_dir, args.filename, args.output_dir, expected_sha256=args.expected_sha256
+        )
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"DXF analysis failed: {error}", file=sys.stderr)
+        return 1
+    print("DXF_ANALYSIS_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

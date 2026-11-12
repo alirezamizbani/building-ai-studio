@@ -17,7 +17,7 @@
 ## 02. Cloud Infrastructure & Security
 
 - **هدف و خروجی:** دریافت و نگهداری مجاز فایل واقعی، اجرای Job با سهمیه و ارائهٔ Artifact قابل دانلود.
-- **زیرمأموریت‌ها و وضعیت:** 02.1 اجرای مصنوعی و 02.2 پذیرش Fixture ثابت DXF ادغام شده‌اند. P02-1 و P02-2 برنامه‌ریزی شده‌اند.
+- **زیرمأموریت‌ها و وضعیت:** 02.1 اجرای مصنوعی و 02.2 پذیرش Fixture ثابت DXF ادغام شده‌اند. 02.3 پذیرش DXF محلی در بازبینی است. P02-1 و P02-2 برنامه‌ریزی شده‌اند.
 - **وابستگی:** 01.7 و 01.8 برای Job و منشأ، و رابط ورودی برای 03 و 04.
 - **پذیرش:** دریافت نمونهٔ واقعی مجاز و رد فایل نامعتبر یا دسترسی نامجاز، ثبت اندازه و هش، اجرای Job و دانلود خروجی با شاهد قابل بررسی.
 - **باقی‌مانده:** بارگذاری دلخواه، احراز هویت، جداسازی پروژه، ذخیرهٔ پایدار، سهمیه و مدیریت خطا. [Cloud Smoke](cloud-smoke.md) · [پذیرش آزمایشی DXF](dxf-input.md)
@@ -33,7 +33,7 @@
 ## 04. Drawing Intelligence Engine
 
 - **هدف و خروجی:** خواندن DXF/DWG واقعی و استخراج ابعاد، مساحت، دهانه‌ها و هندسه؛ تشخیص معنایی دیوار، در، ستون، تیر، آسانسور و فضا؛ ثبت ناسازگاری معماری و سازه و پاسخ مستند به پرسش مهندس.
-- **زیرمأموریت‌ها و وضعیت:** 04.1 تحلیل LINE از Fixture ثابت و در وضعیت `IN_REVIEW` است. P04-1 تا P04-4 خواندن، اندازه‌گیری، معنا و پاسخ را پوشش می‌دهند. کنترل Fixture بخش 02 فقط نوع بیرونی و هش را بررسی می‌کند.
+- **زیرمأموریت‌ها و وضعیت:** 04.1 تحلیل LINE از Fixture ثابت را در main تحویل داده است. P04-1 تا P04-4 خواندن، اندازه‌گیری، معنا و پاسخ را پوشش می‌دهند. کنترل Fixture بخش 02 فقط نوع بیرونی و هش را بررسی می‌کند.
 - **وابستگی:** 01.3، 01.5 و مسیر دریافت 02؛ همکاری با مدل 05 و کنترل مستقل 10 برای تعارض و پاسخ.
 - **پذیرش:** نمونه‌های واقعی مجاز با اندازه‌ها و عناصر مرجع، مقایسه در تلرانس مصوب، شناسایی تعارض نمونه و پاسخ با ارجاع به منبع.
 - **باقی‌مانده:** خواننده و سازگاری DWG، توپولوژی، استخراج و تشخیص، ثبت عدم‌قطعیت.
@@ -104,7 +104,8 @@
 | 01.10 | 01 | انتشار قراردادها و JSON Schema | `DONE` | 01.1 تا 01.9 | [#9](https://github.com/alirezamizbani/building-ai-studio/pull/9) | [main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43302849614) | دو کاتالوگ نسخهٔ 1.0.0 برای ۱۷ مدل و کنترل در CI | سازگاری نسخه‌های بعدی در P01-1 |
 | 02.1 | 02 | Cloud Smoke و گزارش دانلودشدنی | `DONE` | 01.10 | [#10](https://github.com/alirezamizbani/building-ai-studio/pull/10) | [main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43305131833)، [اجرای دستی](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43305140676) | گزارش مصنوعی و Manifest، دانلود و تطبیق هش؛ [Artifact روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43305140676/artifacts/13984315360) | پردازش پایدار فایل واقعی در P02-1 و P02-2 |
 | 02.2 | 02 | پذیرش Fixture ثابت DXF | `DONE` | 02.1، 01.8 | [#11](https://github.com/alirezamizbani/building-ai-studio/pull/11) | [main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035)، [DXF Input روی PR](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43305659425) | سقف ۲٬۰۰۰٬۰۰۰ بایت، کنترل مسیر و هش، دو JSON؛ [Artifact روی PR](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43305659425/artifacts/13982833021) | ورودی واقعی DXF/DWG در P02-1 و تحلیل در 04 |
-| 04.1 | 04 | تحلیل هندسهٔ LINE از Fixture ثابت DXF | `IN_REVIEW` | 01.3، 01.8، 02.2 و ورودی ثابت با SHA-256 | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/14) | [Foundation و DXF Geometry](https://github.com/alirezamizbani/building-ai-studio/pull/14/checks) | [گزارش XYZ، طول خام، Layer، Bounding Box و Manifest](dxf-inspection.md)؛ Artifact با نام dxf-geometry-report در اجرای CI | بازبینی، ادغام و پذیرش نهایی |
+| 02.3 | 02 | پذیرش و تحلیل DXF انتخابی از CLI محلی | `IN_REVIEW` | 02.2، 04.1، ArtifactManifest | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/15) | [Foundation و DXF File Job](https://github.com/alirezamizbani/building-ai-studio/pull/15/checks) | [سه JSON با منشأ و هش](dxf-file-job.md)؛ Artifact به نام dxf-file-report | بازبینی و ادغام؛ بارگذاری و DWG در P02-1 و بخش 03 |
+| 04.1 | 04 | تحلیل هندسهٔ LINE از Fixture ثابت DXF | `DONE` | 01.3، 01.8، 02.2 و ورودی ثابت با SHA-256 | [#14](https://github.com/alirezamizbani/building-ai-studio/pull/14) | [main، ۴۱۲ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43325127068)، [تحلیل روی PR](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43323887471) | گزارش XYZ، طول خام، Layer و Bounding Box با Manifest؛ [Artifact](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43323887471/artifacts/13991691870) | خواندن گسترده‌تر DXF/DWG در P04-1 |
 | P01-1 | 01 | مهاجرت و سازگاری نسخه‌های بعدی | `DEFERRED` | نسخهٔ بعدی قرارداد و نیاز مصرف‌کننده | — | — | — | با تغییر نسخه، سیاست مهاجرت و آزمون سازگاری تعیین شود |
 | P02-1 | 02 | پذیرش فایل واقعی DXF/DWG | `PLANNED` | 01.8، 02.2 | — | — | — | ورودی بارگذاری‌شده، سیاست نوع، اندازه، مسیر و نمونهٔ واقعی مجاز |
 | P02-2 | 02 | دسترسی، ذخیره‌سازی و اجرای Job | `PLANNED` | 01.7، 01.8، P02-1 | — | — | — | جداسازی دسترسی پروژه، نگهداری، خطا، سهمیه و چرخهٔ Artifact |
