@@ -47,8 +47,10 @@ def _read_fixture(repository_root: Path) -> bytes:
     return content
 
 
-def run_dxf_input(output_dir: Path, *, repository_root: Path = _REPOSITORY_ROOT) -> None:
-    """Validate the fixed fixture and write a report and an input manifest."""
+def read_verified_dxf_fixture(
+    *, repository_root: Path = _REPOSITORY_ROOT
+) -> tuple[bytes, ArtifactManifest]:
+    """Read the fixed fixture through the shared path, size, type, and hash checks."""
     content = _read_fixture(repository_root)
     # Check the envelope of this ASCII fixture only, without interpreting entities.
     if (
@@ -71,6 +73,12 @@ def run_dxf_input(output_dir: Path, *, repository_root: Path = _REPOSITORY_ROOT)
         sha256_hex=digest,
         created_at=utc_now(),
     )
+    return content, manifest
+
+
+def run_dxf_input(output_dir: Path, *, repository_root: Path = _REPOSITORY_ROOT) -> None:
+    """Validate the fixed fixture and write a report and an input manifest."""
+    content, manifest = read_verified_dxf_fixture(repository_root=repository_root)
     report = {
         "status": "DXF_INPUT_ACCEPTED",
         "label": "synthetic_non_engineering",
