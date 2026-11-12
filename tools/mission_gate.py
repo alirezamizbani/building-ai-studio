@@ -70,7 +70,7 @@ def github_changed_paths(event: dict[str, Any]) -> list[str]:
         with urllib.request.urlopen(request, timeout=20) as response:
             batch = json.load(response)
         if not isinstance(batch, list):
-            raise RuntimeError("Invalid GitHub file listing")
+            raise TypeError("Invalid GitHub file listing")
         result.extend(item["filename"] for item in batch)
         if len(batch) < 100:
             return result
@@ -91,9 +91,9 @@ def main() -> int:
         else:
             paths = github_changed_paths(event)
         if not isinstance(paths, list):
-            raise ValueError("Changed paths must be a JSON array")
+            raise TypeError("Changed paths must be a JSON array")
         errors = check_pr(policy, event, paths)
-    except (OSError, ValueError, KeyError, urllib.error.URLError, RuntimeError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, urllib.error.URLError, RuntimeError) as exc:
         print(f"MISSION_GATE_FAIL: unable to verify: {exc}", file=sys.stderr)
         return 1
     for error in errors:
