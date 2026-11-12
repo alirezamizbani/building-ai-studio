@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "status_as_of_utc": "2026-11-12",
+  "source_of_truth": [
+    "docs/PRODUCT_NORTH_STAR.md",
+    "docs/SYSTEM_TREE.md",
+    "docs/EXECUTION_LEDGER.md"
+  ],
+  "active_phase": "02",
+  "accepted_milestones": [
+    "01.complete",
+    "02.1.merged"
+  ],
+  "explicitly_not_accepted": [
+    "02.complete",
+    "03.complete",
+    "04.complete"
+  ],
+  "allowed_missions": [
+    "GOV-01",
+    "02.2"
+  ],
+  "mission_catalog": {
+    "GOV-01": {
+      "requires": [],
+      "purpose": "Document final product architecture, execution ledger, and gate",
+      "allowed_paths": [
+        "docs/PRODUCT_NORTH_STAR.md",
+        "docs/SYSTEM_TREE.md",
+        "docs/EXECUTION_LEDGER.md",
+        "docs/PROJECT_GOVERNANCE.md",
+        "project-state.json",
+        "AGENTS.md",
+        "tools/mission_gate.py",
+        "tests/test_mission_gate.py",
+        ".github/workflows/mission-gate.yml",
+        ".github/pull_request_template.md",
+        "README.md"
+      ]
+    },
+    "02.2": {
+      "requires": [
+        "01.complete",
+        "02.1.merged"
+      ],
+      "purpose": "Review fixed synthetic DXF ingestion only; no geometry interpretation",
+      "allowed_paths": [
+        "gateway/dxf_input.py",
+        "gateway/fixtures/smoke.dxf",
+        "tests/test_dxf_input.py",
+        ".github/workflows/dxf-input.yml",
+        "docs/dxf-input.md"
+      ]
+    },
+    "03.1": {
+      "requires": [
+        "02.complete"
+      ],
+      "purpose": "Engineering Web Studio kickoff after phase 02 accepted",
+      "allowed_paths": [
+        "frontend/"
+      ]
+    },
+    "04.1": {
+      "requires": [
+        "03.complete"
+      ],
+      "purpose": "Drawing Intelligence kickoff after phase 03 accepted",
+      "allowed_paths": [
+        "src/building_ai/drawing/"
+      ]
+    }
+  },
+  "note": "Allowed missions are explicit; milestones only change with verified evidence and owner-approved governance PR. Merge/green tests alone do not imply phase acceptance."
+}
