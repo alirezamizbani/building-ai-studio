@@ -63,7 +63,8 @@ jobs:
                 "طول خطوط در واحد خام\n5، 12", "لایهٔ first\n1", "لایهٔ second\n1",
                 "نامشخص (UNKNOWN)", "(0, 0, 0) تا (3, 4, 12)",
               ]) assert.ok(metrics.includes(expected), metrics);
-              assert.equal(await page.locator("#preview line:visible").count(), 2);
+              assert.equal(await page.locator("#preview line:visible").count(), 1);
+    assert.equal(await page.locator("#preview circle:visible").count(), 1);
               await mkdir("browser-evidence", { recursive: true });
               await page.screenshot({ path: "browser-evidence/dxf-window.png", fullPage: true });
               const downloads = {};
@@ -107,7 +108,7 @@ jobs:
               await page.locator("#submit").click();
               await page.locator("#results").waitFor({ state: "visible" });
               assert.deepEqual(errors, []);
-              console.log("PASS: RTL, metrics, two SVG lines, HTTP 400/403, recovery, zero JS exceptions.");
+              console.log("PASS: RTL, metrics, two SVG projections, HTTP 400/403, recovery, zero JS exceptions.");
             } finally {
               await browser.close();
             }
