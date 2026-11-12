@@ -2,11 +2,6 @@ name: DXF Browser Acceptance
 
 on:
   pull_request:
-    paths:
-      - frontend/**
-      - gateway/dxf_web_app.py
-      - gateway/dxf_file_job.py
-      - .github/workflows/dxf-browser-acceptance.yml
 
 permissions:
   contents: read
