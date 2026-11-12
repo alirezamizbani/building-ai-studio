@@ -1,0 +1,73 @@
+name: Cloud Smoke
+
+on:
+  pull_request:
+    paths:
+      - gateway/__init__.py
+      - gateway/smoke_job.py
+      - tests/test_cloud_smoke.py
+      - .github/workflows/cloud-smoke.yml
+      - docs/cloud-smoke.md
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.7"
+          enable-cache: false
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Generate and verify smoke report
+        run: uv run python -m gateway.smoke_job --output-dir smoke-output
+      - name: Upload verified report and manifest
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cloud-smoke-report
+          path: |
+            smoke-output/smoke-result.json
+            smoke-output/smoke-manifest.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Publish smoke summary
+        env:
+          SMOKE_ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          uv run python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          output = Path("smoke-output")
+          report = json.loads((output / "smoke-result.json").read_text(encoding="utf-8"))
+          manifest = json.loads((output / "smoke-manifest.json").read_text(encoding="utf-8"))
+          lines = [
+              "## Cloud smoke",
+              "",
+              f"- Status: {report['status']}",
+              f"- Label: {report['label']}",
+              f"- Job: {report['job_id']}",
+              f"- Created at: {report['created_at']}",
+              f"- Schema: {report['schema_version']}",
+              f"- Report size: {manifest['size_bytes']} bytes",
+              f"- Report SHA-256: {manifest['sha256_hex']}",
+              f"- [Download report and manifest]({os.environ['SMOKE_ARTIFACT_URL']})",
+              "",
+          ]
+          with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines))
+          PY
