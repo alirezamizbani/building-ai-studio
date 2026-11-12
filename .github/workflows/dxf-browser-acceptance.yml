@@ -2,6 +2,11 @@ name: DXF Browser Acceptance
 
 on:
   pull_request:
+    paths:
+      - frontend/**
+      - gateway/dxf_web_app.py
+      - gateway/dxf_file_job.py
+      - .github/workflows/dxf-browser-acceptance.yml
 
 permissions:
   contents: read
@@ -59,7 +64,7 @@ jobs:
                 "نامشخص (UNKNOWN)", "(0, 0, 0) تا (3, 4, 12)",
               ]) assert.ok(metrics.includes(expected), metrics);
               assert.equal(await page.locator("#preview line:visible").count(), 1);
-    assert.equal(await page.locator("#preview circle:visible").count(), 1);
+              assert.equal(await page.locator("#preview circle:visible").count(), 1);
               await mkdir("browser-evidence", { recursive: true });
               await page.screenshot({ path: "browser-evidence/dxf-window.png", fullPage: true });
               const downloads = {};
