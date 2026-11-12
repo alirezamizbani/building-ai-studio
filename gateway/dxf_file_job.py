@@ -19,7 +19,7 @@ from building_ai.drawing.inspect_dxf import inspect_dxf_bytes
 from building_ai.foundation.identifiers import new_uuid
 from building_ai.foundation.time_utils import to_utc_iso, utc_now
 
-_MAX_BYTES = 2_000_000
+MAX_INPUT_BYTES = 2_000_000
 _REPORT_NAME = "dxf-analysis.json"
 
 
@@ -48,8 +48,8 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
     before = path.lstat()
     if not stat.S_ISREG(before.st_mode) or getattr(before, "st_reparse_tag", 0):
         raise ValueError("Input must be a regular file without symbolic links")
-    if before.st_size > _MAX_BYTES:
-        raise ValueError(f"Input exceeds {_MAX_BYTES} bytes")
+    if before.st_size > MAX_INPUT_BYTES:
+        raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
 
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -67,9 +67,9 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
     with os.fdopen(fd, "rb") as stream:
         if _snapshot(os.fstat(fd)) != _snapshot(before):
             raise ValueError("Input changed before reading")
-        data = stream.read(_MAX_BYTES + 1)
-        if len(data) > _MAX_BYTES:
-            raise ValueError(f"Input exceeds {_MAX_BYTES} bytes")
+        data = stream.read(MAX_INPUT_BYTES + 1)
+        if len(data) > MAX_INPUT_BYTES:
+            raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
         if (
             len(data) != before.st_size
             or _snapshot(os.fstat(fd)) != _snapshot(before)
@@ -81,15 +81,17 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
     return data
 
 
-def run_dxf_file_job(
-    input_dir: Path, filename: str, output_dir: Path, *, expected_sha256: str | None = None
-) -> None:
-    """Read a bounded snapshot, inspect it, and publish three linked JSON files."""
+def build_dxf_outputs(
+    data: bytes, filename: str, *, expected_sha256: str | None = None
+) -> dict[str, bytes]:
+    """Inspect in-memory DXF bytes and serialize the three linked records."""
+    _validate_filename(filename)
+    if len(data) > MAX_INPUT_BYTES:
+        raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
     if expected_sha256 is not None and (
         len(expected_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_sha256)
     ):
         raise ValueError("Expected SHA-256 must be 64 lowercase hexadecimal characters")
-    data = _read_input(input_dir, filename)
     digest = sha256_bytes(data)
     if expected_sha256 is not None and not compare_digest(digest, expected_sha256):
         raise ValueError("Input SHA-256 does not match the expected digest")
@@ -125,11 +127,19 @@ def run_dxf_file_job(
         source_artifact_ids=(source.artifact_id,),
     )
 
-    outputs = {
+    return {
         "dxf-input-manifest.json": (source.model_dump_json(indent=2) + "\n").encode(),
         "dxf-analysis-manifest.json": (manifest.model_dump_json(indent=2) + "\n").encode(),
         _REPORT_NAME: content,
     }
+
+
+def run_dxf_file_job(
+    input_dir: Path, filename: str, output_dir: Path, *, expected_sha256: str | None = None
+) -> None:
+    """Read a bounded snapshot, inspect it, and publish three linked JSON files."""
+    data = _read_input(input_dir, filename)
+    outputs = build_dxf_outputs(data, filename, expected_sha256=expected_sha256)
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = {output_dir / name: payload for name, payload in outputs.items()}
     for path in paths:
@@ -151,7 +161,7 @@ def run_dxf_file_job(
         persisted = ArtifactManifest.model_validate_json(
             (output_dir / "dxf-analysis-manifest.json").read_bytes()
         )
-        if persisted != manifest or not artifact_matches_content(
+        if not artifact_matches_content(
             persisted, (output_dir / _REPORT_NAME).read_bytes()
         ):
             raise RuntimeError("Analysis report does not match its manifest")

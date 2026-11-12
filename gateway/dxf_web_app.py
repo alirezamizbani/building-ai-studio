@@ -1,0 +1,142 @@
+"""Serve the local DXF inspection window on IPv4 loopback."""
+
+import argparse
+import json
+import secrets
+from hmac import compare_digest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
+
+_FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+_ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/app.js": ("app.js", "text/javascript"),
+    "/style.css": ("style.css", "text/css"),
+}
+
+
+def create_server(port: int) -> ThreadingHTTPServer:
+    """Create a loopback-only server with a token unique to this instance."""
+    token = secrets.token_urlsafe(32)
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+        def setup(self) -> None:
+            self.request.settimeout(10)
+            super().setup()
+
+        def _send(self, status: int, body: bytes, media_type: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", f"{media_type}; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; script-src 'self'; style-src 'self'; "
+                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, status: int, value: dict) -> None:
+            body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+            self._send(status, body, "application/json")
+
+        def _error(self, status: int, message: str) -> None:
+            self.close_connection = True
+            self._json(status, {"error": message})
+
+        def _valid_host(self) -> bool:
+            if self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_port}"]:
+                return True
+            self._error(403, "نشانی میزبان معتبر نیست.")
+            return False
+
+        def do_GET(self) -> None:
+            if not self._valid_host():
+                return
+            if self.path == "/session":
+                self._json(200, {"csrf": token})
+            elif self.path in _ASSETS:
+                filename, media_type = _ASSETS[self.path]
+                self._send(200, (_FRONTEND / filename).read_bytes(), media_type)
+            else:
+                self._error(404, "مسیر پیدا نشد.")
+
+        def do_POST(self) -> None:
+            if not self._valid_host():
+                return
+            if self.path != "/analyze":
+                self._error(404, "مسیر پیدا نشد.")
+                return
+            if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
+                self._error(403, "مبدأ درخواست معتبر نیست.")
+                return
+            tokens = self.headers.get_all("X-CSRF-Token", [])
+            if len(tokens) != 1 or not compare_digest(tokens[0].encode("latin-1"), token.encode()):
+                self._error(403, "توکن درخواست معتبر نیست. صفحه را تازه کنید.")
+                return
+            lengths = self.headers.get_all("Content-Length", [])
+            if (
+                "Transfer-Encoding" in self.headers
+                or len(lengths) != 1
+                or not lengths[0].isascii()
+                or not lengths[0].isdigit()
+                or len(lengths[0]) > 20
+            ):
+                self._error(400, "اندازهٔ درخواست معتبر نیست.")
+                return
+            length = int(lengths[0])
+            if length > MAX_INPUT_BYTES:
+                self._error(413, "حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.")
+                return
+            if self.headers.get_all("Content-Type") != ["application/octet-stream"]:
+                self._error(415, "بدنهٔ درخواست باید بایت‌های فایل باشد.")
+                return
+            names = self.headers.get_all("X-DXF-Filename", [])
+            try:
+                if len(names) != 1:
+                    raise ValueError
+                filename = bytes.fromhex(names[0]).decode("utf-8")
+            except ValueError:
+                self._error(400, "نام فایل DXF معتبر نیست.")
+                return
+
+            try:
+                data = self.rfile.read(length)
+            except OSError:
+                self._error(400, "دریافت فایل کامل نشد.")
+                return
+            if len(data) != length:
+                self._error(400, "دریافت فایل کامل نشد.")
+                return
+            try:
+                outputs = build_dxf_outputs(data, filename)
+            except ValueError:
+                self._error(400, "نام فایل یا محتوای DXF معتبر نیست.")
+                return
+            self._json(200, {name: content.decode("utf-8") for name, content in outputs.items()})
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    with create_server(args.port) as server:
+        print(f"http://127.0.0.1:{server.server_port}", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
