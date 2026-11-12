@@ -34,7 +34,8 @@
         "tools/mission_gate.py",
         "tests/test_mission_gate.py",
         ".github/workflows/mission-gate.yml",
-        ".github/pull_request_template.md"
+        ".github/pull_request_template.md",
+        "README.md"
       ]
     },
     "02.2": {
