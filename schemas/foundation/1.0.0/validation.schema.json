@@ -1,0 +1,843 @@
+{
+  "$defs": {
+    "AgentResult": {
+      "additionalProperties": false,
+      "description": "An operational outcome and references to its reported outputs.",
+      "properties": {
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "SUCCEEDED",
+            "FAILED",
+            "BLOCKED"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "output_artifact_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Output Artifact Ids",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "outcome",
+        "summary",
+        "completed_at"
+      ],
+      "title": "AgentResult",
+      "type": "object"
+    },
+    "AgentTask": {
+      "additionalProperties": false,
+      "description": "Work assigned to a named role with a declared model-call limit.",
+      "properties": {
+        "agent_role": {
+          "title": "Agent Role",
+          "type": "string"
+        },
+        "instruction": {
+          "maxLength": 10000,
+          "minLength": 1,
+          "title": "Instruction",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "max_model_calls": {
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Max Model Calls",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "job_id",
+        "agent_role",
+        "instruction",
+        "max_model_calls"
+      ],
+      "title": "AgentTask",
+      "type": "object"
+    },
+    "ArtifactManifest": {
+      "additionalProperties": false,
+      "description": "An immutable description of expected content and its provenance.",
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "filename": {
+          "title": "Filename",
+          "type": "string"
+        },
+        "job_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Job Id"
+        },
+        "media_type": {
+          "title": "Media Type",
+          "type": "string"
+        },
+        "producer_task_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Producer Task Id"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sha256_hex": {
+          "title": "Sha256 Hex",
+          "type": "string"
+        },
+        "size_bytes": {
+          "minimum": 0,
+          "title": "Size Bytes",
+          "type": "integer"
+        },
+        "source_artifact_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Artifact Ids",
+          "type": "array"
+        },
+        "storage_key": {
+          "title": "Storage Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "project_id",
+        "filename",
+        "media_type",
+        "storage_key",
+        "size_bytes",
+        "sha256_hex",
+        "created_at"
+      ],
+      "title": "ArtifactManifest",
+      "type": "object"
+    },
+    "BoundingBox2D": {
+      "additionalProperties": false,
+      "description": "An axis-aligned box that may have zero width or height.",
+      "properties": {
+        "max_point": {
+          "$ref": "#/$defs/Point2D"
+        },
+        "min_point": {
+          "$ref": "#/$defs/Point2D"
+        }
+      },
+      "required": [
+        "min_point",
+        "max_point"
+      ],
+      "title": "BoundingBox2D",
+      "type": "object"
+    },
+    "DesignCodeReference": {
+      "additionalProperties": false,
+      "description": "Identify a regulation by its code, jurisdiction, and edition.",
+      "properties": {
+        "code_id": {
+          "minLength": 1,
+          "title": "Code Id",
+          "type": "string"
+        },
+        "edition": {
+          "minLength": 1,
+          "title": "Edition",
+          "type": "string"
+        },
+        "jurisdiction": {
+          "minLength": 1,
+          "title": "Jurisdiction",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code_id",
+        "jurisdiction",
+        "edition"
+      ],
+      "title": "DesignCodeReference",
+      "type": "object"
+    },
+    "ElementRecord": {
+      "additionalProperties": false,
+      "description": "An element with optional geometry and ordered provenance references.",
+      "properties": {
+        "element_id": {
+          "title": "Element Id",
+          "type": "string"
+        },
+        "element_kind": {
+          "title": "Element Kind",
+          "type": "string"
+        },
+        "geometry_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Geometry Ref"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_artifact_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Artifact Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "element_id",
+        "element_kind"
+      ],
+      "title": "ElementRecord",
+      "type": "object"
+    },
+    "EvidenceReference": {
+      "additionalProperties": false,
+      "description": "Identify expected evidence without resolving or authenticating it.",
+      "properties": {
+        "artifact_id": {
+          "title": "Artifact Id",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "evidence_kind": {
+          "title": "Evidence Kind",
+          "type": "string"
+        },
+        "sha256_hex": {
+          "title": "Sha256 Hex",
+          "type": "string"
+        }
+      },
+      "required": [
+        "artifact_id",
+        "sha256_hex",
+        "evidence_kind",
+        "description"
+      ],
+      "title": "EvidenceReference",
+      "type": "object"
+    },
+    "JobRecord": {
+      "additionalProperties": false,
+      "description": "An immutable job description with declared task and model-call limits.",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "job_kind": {
+          "title": "Job Kind",
+          "type": "string"
+        },
+        "max_agent_tasks": {
+          "maximum": 32,
+          "minimum": 1,
+          "title": "Max Agent Tasks",
+          "type": "integer"
+        },
+        "max_model_calls": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Max Model Calls",
+          "type": "integer"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/JobStatus",
+          "default": "PENDING"
+        }
+      },
+      "required": [
+        "job_id",
+        "project_id",
+        "job_kind",
+        "created_at",
+        "max_agent_tasks",
+        "max_model_calls"
+      ],
+      "title": "JobRecord",
+      "type": "object"
+    },
+    "JobStatus": {
+      "description": "Operational status of a job.",
+      "enum": [
+        "PENDING",
+        "RUNNING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED"
+      ],
+      "title": "JobStatus",
+      "type": "string"
+    },
+    "LineSegment2D": {
+      "additionalProperties": false,
+      "description": "A segment with distinct endpoints.",
+      "properties": {
+        "end": {
+          "$ref": "#/$defs/Point2D"
+        },
+        "start": {
+          "$ref": "#/$defs/Point2D"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "LineSegment2D",
+      "type": "object"
+    },
+    "Point2D": {
+      "additionalProperties": false,
+      "description": "A point in the local XY plane.",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Y"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Point2D",
+      "type": "object"
+    },
+    "Point3D": {
+      "additionalProperties": false,
+      "description": "A point in the local XYZ frame.",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "X"
+        },
+        "y": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Y"
+        },
+        "z": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Z"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "Point3D",
+      "type": "object"
+    },
+    "Polygon2D": {
+      "additionalProperties": false,
+      "description": "An implicitly closed ring with nonzero signed area.",
+      "properties": {
+        "vertices": {
+          "items": {
+            "$ref": "#/$defs/Point2D"
+          },
+          "title": "Vertices",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vertices"
+      ],
+      "title": "Polygon2D",
+      "type": "object"
+    },
+    "Polyline2D": {
+      "additionalProperties": false,
+      "description": "An open sequence of at least two points.",
+      "properties": {
+        "points": {
+          "items": {
+            "$ref": "#/$defs/Point2D"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "title": "Polyline2D",
+      "type": "object"
+    },
+    "ProjectSpec": {
+      "additionalProperties": false,
+      "description": "An immutable, versioned project specification.",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "design_code_references": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/DesignCodeReference"
+          },
+          "title": "Design Code References",
+          "type": "array"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "occupancy_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Occupancy Description"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "site": {
+          "$ref": "#/$defs/SiteSpec"
+        },
+        "storey_count": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Storey Count"
+        }
+      },
+      "required": [
+        "project_id",
+        "name",
+        "created_at",
+        "site"
+      ],
+      "title": "ProjectSpec",
+      "type": "object"
+    },
+    "RelationRecord": {
+      "additionalProperties": false,
+      "description": "A directed relation between two distinct element IDs.",
+      "properties": {
+        "relation_id": {
+          "title": "Relation Id",
+          "type": "string"
+        },
+        "relation_kind": {
+          "title": "Relation Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_element_id": {
+          "title": "Source Element Id",
+          "type": "string"
+        },
+        "target_element_id": {
+          "title": "Target Element Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "relation_id",
+        "relation_kind",
+        "source_element_id",
+        "target_element_id"
+      ],
+      "title": "RelationRecord",
+      "type": "object"
+    },
+    "SiteSpec": {
+      "additionalProperties": false,
+      "description": "An immutable site specification with an explicit boundary kind.",
+      "properties": {
+        "boundary_artifact_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Boundary Artifact Id"
+        },
+        "boundary_kind": {
+          "enum": [
+            "UNKNOWN",
+            "RECTANGLE",
+            "POLYGON_REF"
+          ],
+          "title": "Boundary Kind",
+          "type": "string"
+        },
+        "frame_id": {
+          "title": "Frame Id",
+          "type": "string"
+        },
+        "length_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Length M"
+        },
+        "location_description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location Description"
+        },
+        "site_id": {
+          "title": "Site Id",
+          "type": "string"
+        },
+        "width_m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width M"
+        }
+      },
+      "required": [
+        "site_id",
+        "frame_id",
+        "boundary_kind"
+      ],
+      "title": "SiteSpec",
+      "type": "object"
+    },
+    "VerificationResult": {
+      "additionalProperties": false,
+      "description": "An immutable record of one check against a subject.",
+      "properties": {
+        "check_id": {
+          "title": "Check Id",
+          "type": "string"
+        },
+        "check_version": {
+          "title": "Check Version",
+          "type": "string"
+        },
+        "evaluated_at": {
+          "format": "date-time",
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "evidence_refs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EvidenceReference"
+          },
+          "title": "Evidence Refs",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "schema_version": {
+          "default": "1.0.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/VerificationStatus"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "subject_kind": {
+          "title": "Subject Kind",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "verification_id": {
+          "title": "Verification Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verification_id",
+        "subject_id",
+        "subject_kind",
+        "check_id",
+        "check_version",
+        "status",
+        "summary",
+        "evaluated_at"
+      ],
+      "title": "VerificationResult",
+      "type": "object"
+    },
+    "VerificationStatus": {
+      "description": "Status explicitly reported by a verification check.",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "BLOCKED",
+        "NOT_APPLICABLE"
+      ],
+      "title": "VerificationStatus",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "models": {
+    "AgentResult": {
+      "$ref": "#/$defs/AgentResult"
+    },
+    "AgentTask": {
+      "$ref": "#/$defs/AgentTask"
+    },
+    "ArtifactManifest": {
+      "$ref": "#/$defs/ArtifactManifest"
+    },
+    "BoundingBox2D": {
+      "$ref": "#/$defs/BoundingBox2D"
+    },
+    "DesignCodeReference": {
+      "$ref": "#/$defs/DesignCodeReference"
+    },
+    "ElementRecord": {
+      "$ref": "#/$defs/ElementRecord"
+    },
+    "EvidenceReference": {
+      "$ref": "#/$defs/EvidenceReference"
+    },
+    "JobRecord": {
+      "$ref": "#/$defs/JobRecord"
+    },
+    "LineSegment2D": {
+      "$ref": "#/$defs/LineSegment2D"
+    },
+    "Point2D": {
+      "$ref": "#/$defs/Point2D"
+    },
+    "Point3D": {
+      "$ref": "#/$defs/Point3D"
+    },
+    "Polygon2D": {
+      "$ref": "#/$defs/Polygon2D"
+    },
+    "Polyline2D": {
+      "$ref": "#/$defs/Polyline2D"
+    },
+    "ProjectSpec": {
+      "$ref": "#/$defs/ProjectSpec"
+    },
+    "RelationRecord": {
+      "$ref": "#/$defs/RelationRecord"
+    },
+    "SiteSpec": {
+      "$ref": "#/$defs/SiteSpec"
+    },
+    "VerificationResult": {
+      "$ref": "#/$defs/VerificationResult"
+    }
+  },
+  "title": "Building AI Studio Foundation 1.0.0 (validation)"
+}
