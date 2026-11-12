@@ -81,6 +81,10 @@ get("form").addEventListener("submit", async (event) => {
     metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count);
     for (const [kind, count] of Object.entries(analysis.unsupported_entity_counts)) metric(kind, count);
     metric("طول کل در واحد خام", analysis.total_line_length);
+    const lengths = analysis.lines.slice(0, 2000).map((line) => line.length);
+    metric("طول خطوط در واحد خام", lengths.length
+      ? lengths.join("، ") + (analysis.line_count > lengths.length ? " …" : "")
+      : "—");
     metric("واحد ترسیم", analysis.drawing_units.status === "UNKNOWN" ? "نامشخص (UNKNOWN)"
       : `کد INSUNITS: ${analysis.drawing_units.insunits_code}`);
     metric("Bounding Box", analysis.bounding_box
