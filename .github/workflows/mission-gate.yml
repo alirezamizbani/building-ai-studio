@@ -1,0 +1,25 @@
+name: Mission Gate
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  validate-mission:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted base-branch policy and validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Verify mission ID, accepted prerequisites, and PR file scope
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/mission_gate.py --event "$GITHUB_EVENT_PATH" --policy project-state.json
