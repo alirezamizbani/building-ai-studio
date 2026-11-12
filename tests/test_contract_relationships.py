@@ -45,7 +45,7 @@ def test_relation_rejects_invalid_uuid(relation_fields, field):
 
 def test_relation_kind_is_extensible_and_validated(relation_fields):
     record = RelationRecord(**(relation_fields | {"relation_kind": "future.new_link"}))
-    assert record.relation_kind == "future.new-link"
+    assert record.relation_kind == "future.new_link"
     with pytest.raises(ValidationError, match="namespace.name"):
         RelationRecord(**(relation_fields | {"relation_kind": "future.new-link"}))
 
