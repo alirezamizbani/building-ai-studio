@@ -6,6 +6,9 @@ on:
       - gateway/dxf_evidence_job.py
       - gateway/fixtures/symbol-evidence-r2000.dxf
       - src/building_ai/drawing/extract_evidence.py
+      - gateway/fixtures/transforms-r2000.dxf
+      - src/building_ai/drawing/cad_transforms.py
+      - tests/test_dxf_transforms.py
       - tests/test_dxf_evidence.py
       - .github/workflows/dxf-evidence.yml
 
@@ -33,5 +36,14 @@ jobs:
         with:
           name: dxf-raw-evidence
           path: evidence-output/*.json
+          if-no-files-found: error
+          retention-days: 1
+      - run: >-
+          uv run python -m gateway.dxf_evidence_job --input-dir gateway/fixtures
+          --filename transforms-r2000.dxf --output-dir transform-output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: dxf-coordinate-transforms
+          path: transform-output/*.json
           if-no-files-found: error
           retention-days: 1

@@ -15,6 +15,8 @@ from ezdxf.tools.text import plain_mtext, plain_text
 
 from building_ai.foundation.identifiers import derive_uuid
 
+from .cad_transforms import insert_matrix, locate_reference
+
 _MAX_DEPTH = 8
 _MAX_OBSERVATIONS = 10_000
 _NAMESPACE = "a7f1b1d7-c24d-4ef5-8934-412e755d9121"
@@ -64,7 +66,7 @@ class _Extraction:
         self.unsupported = Counter()
         self.visited = 0
 
-    def visit(self, entity, layout, path, chain=(), blocks=(), owner=None):
+    def visit(self, entity, layout, path, chain=(), blocks=(), owner=None, matrices=(), blocked=None):
         if self.visited >= _MAX_OBSERVATIONS:
             self.limitations["observation_budget"] += 1
             return False
@@ -102,7 +104,10 @@ class _Extraction:
             record["extrusion"] = _vector(dxf.extrusion)
         self.observations.append(record)
         if kind == "INSERT":
-            return self.insert(entity, layout, path, chain, blocks, record)
+            return self.insert(entity, layout, path, chain, blocks, record, matrices, blocked)
+        locate_reference(entity, record, chain, matrices, blocked=blocked)
+        if record["transform_limitations"]:
+            self.limitations.update(record["transform_limitations"])
         if kind == "MTEXT":
             record.update(raw_text=entity.text, readable_text=plain_mtext(ezdxf.decode_dxf_unicode(entity.text)))
         else:
@@ -116,7 +121,7 @@ class _Extraction:
                 record["constant"] = bool(dxf.flags & 2)
         return True
 
-    def insert(self, entity, layout, path, chain, blocks, record):
+    def insert(self, entity, layout, path, chain, blocks, record, matrices, blocked):
         dxf = entity.dxf
         block = self.document.blocks.get(dxf.name)
         numeric = [dxf.xscale, dxf.yscale, dxf.zscale, dxf.rotation,
@@ -159,16 +164,32 @@ class _Extraction:
             record["limitation"] = "array_not_expanded"
             self.limitations["array_not_expanded"] += 1
 
+        reason = blocked if record["limitation"] == "no_coordinate_transform" else record["limitation"]
+        child_matrices = matrices
+        if reason is None:
+            try:
+                matrix = insert_matrix(entity, transform)
+                transform["matrix44"] = list(matrix)
+                child_matrices = (*matrices, matrix)
+            except (ValueError, ArithmeticError) as error:
+                reason = str(error)
+                transform["matrix_error"] = reason
+                self.limitations[reason] += 1
+        locate_reference(entity, record, next_chain, matrices, blocked=reason)
+
         for index, attribute in enumerate(entity.attribs):
             if not self.visit(
                 attribute, layout, (*path, "attribute", index), next_chain, blocks,
-                owner=record["occurrence_id"],
+                owner=record["occurrence_id"], matrices=matrices, blocked=reason,
             ):
                 return False
         if record["limitation"] != "no_coordinate_transform":
             return True
         return all(
-            self.visit(child, layout, (*path, "block", index), next_chain, (*blocks, dxf.name))
+            self.visit(
+                child, layout, (*path, "block", index), next_chain, (*blocks, dxf.name),
+                matrices=child_matrices, blocked=reason,
+            )
             for index, child in enumerate(block)
         )
 
@@ -183,8 +204,13 @@ def extract_dxf_evidence_bytes(data: bytes) -> dict:
             for index, entity in enumerate(layout)
         ):
             break
+    units = document.header.get("$INSUNITS", 0)
     return {
         "artifact_id": state.artifact_id,
+        "drawing_units": {
+            "status": "DECLARED" if 1 <= units <= 24 else "UNKNOWN",
+            "insunits_code": units if 1 <= units <= 24 else None,
+        },
         "sha256_hex": state.digest,
         "dxf_version": document.dxfversion,
         "observations": state.observations,
