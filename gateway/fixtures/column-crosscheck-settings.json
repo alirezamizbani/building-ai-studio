@@ -1,0 +1,19 @@
+{
+  "layers": {
+    "architecture": [
+      "ARCH_COL"
+    ],
+    "structure": [
+      "STRUCT_COL"
+    ]
+  },
+  "confirmed_insunits_code": 4,
+  "coordinate_confirmation": {
+    "architecture_frame": "fixture-xy",
+    "structure_frame": "fixture-xy",
+    "evidence": "Both synthetic drawings were authored in the same origin, axes, elevation and millimetre scale."
+  },
+  "candidate_radius": 100,
+  "position_tolerance": 2,
+  "size_tolerance": 2
+}
