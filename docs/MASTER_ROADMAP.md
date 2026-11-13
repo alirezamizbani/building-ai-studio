@@ -1,10 +1,43 @@
 # نقشهٔ جامع Building AI Studio
 
-مرجع مرکزی دامنهٔ محصول، مرزهای معماری، وابستگی‌ها و شواهد تحویل. وضعیت این نسخه از فایل‌های `main` در کامیت `44d1e76` و سوابق PR و Actions همان مخزن به‌دست آمده است. آخرین خط پایهٔ تأییدشده شامل کنترل دو کاتالوگ Schema برای ۱۷ مدل، Ruff موفق و **۴۰۰ آزمون موفق** است. [کامیت مبنا](https://github.com/alirezamizbani/building-ai-studio/commit/44d1e763642ce8377c9eb03d24bb03598a289426) · [CI روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035)
+این سند مرجع رسمی نقشه راه ده‌بخشی است. **خط مبنای تأییدشده روی main: ۵۳۸ آزمون Python، Ruff و دو کاتالوگ Schema برای ۱۷ مدل**؛ [PR #24 ادغام‌شده](https://github.com/alirezamizbani/building-ai-studio/pull/24) و [CI روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43412346044). [PR #25](https://github.com/alirezamizbani/building-ai-studio/pull/25) باز و در انتظار پذیرش کاربر است؛ [ساخت Windows و آزمون Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43419377618) و [Foundation روی PR](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43419377667) موفق‌اند اما کاربر ایرادات عملی گزارش کرده است. [خط مبنای قدیمی ۴۰۰ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035) سابقه است.
 
 ## دامنه و جهت وابستگی
 
 محصول هدف، جریان بارگذاری نقشهٔ واقعی تا مشاهده، تحلیل، پیشنهاد چند طرح، تولید فایل قابل استفاده و راستی‌آزمایی مستقل با بازبینی مهندس مسئول است. ده بخش زیر در معماری Modular Monolith حفظ می‌شوند. بخش ۰۱ قرارداد مشترک را فراهم می‌کند. بخش ۰۲ فایل و اجرای Job را مدیریت می‌کند، بخش ۰۴ دادهٔ نقشه را استخراج می‌کند و بخش ۰۵ مدل مرجع را نگه می‌دارد. UI بخش ۰۳ از رابط‌های منتشرشده استفاده می‌کند. هستهٔ بخش ۰۶ از حوزهٔ ساختمان مستقل است و بخش ۱۰ شواهد را مستقل از تولیدکننده ارزیابی می‌کند. توسعهٔ موازی پس از مشخص‌شدن قرارداد و وابستگی مجاز است. [مرزهای معماری](architecture-boundaries.md)
+
+
+## چشم‌انداز 2026-11-13 — اتصال‌محور، کم‌کد و دستیار ابزارمحور
+
+**هدف:** یک استودیوی مهندسی چندمنظوره با رابط واحد که به ابزارهای نقشه، BIM، تحلیل، اسناد، خدمات و ایجنت‌ها از طریق Connectorهای نصب و مجاز **قابل اتصال** باشد. توانایی نزدیک به دستیار عمومی پیشرفته هدف است نه برابری تضمین‌شده با ChatGPT یا مجوز استفاده از تمام سرویس‌ها.
+
+**اصل Build vs Buy:** به ترتیب Reuse → Configure → Thin Adapter (API/SDK/MCP) → Custom Build. پیش از توسعه هر جزء، نسخه/مجوز، هزینه، آزمون، امنیت، Offline، جایگزین‌ها و علت عدم استفاده از ابزار آماده ثبت شود. تنها یک Orchestrator اصلی؛ چند موتور موازی بدون دلیل ممنوع. Core شورای چندعامله مستقل از ساختمان بماند.
+
+**قرارداد دستیار و اعتماد:** `project_id, conversation_id, file_version_ids, question, tool_calls, input_sha256, source_references, units, assumptions, uncertainty, answer_status, model_provider, costs, human_approval`. LLM برای برنامه‌ریزی/توضیح و انتخاب ابزار است؛ محاسبات، CAD/BIM و Solver مستقل اجرا و راستی‌آزمایی شوند. Prompt Injection در فایل/اسناد، ارسال داده خصوصی، اجرای Shell، تغییر فایل، خرید و نتیجه مهندسی نیازمند کنترل دسترسی و در موارد حساس تأیید صریح‌اند.
+
+```mermaid
+flowchart TD
+  U["User / Project"] --> UI["03: Universal Studio + Chat"]
+  UI --> C["06: Coordinator + AI Assistant"]
+  C --> L["Local/Cloud LLM adapters"]
+  C --> T["Tool Registry / MCP / API / SDK"]
+  T --> E["04: Drawing Intelligence"]
+  T --> M["05: Canonical Model / IFC"]
+  T --> G["08: CAD/BIM Factory"]
+  T --> S["09: Structural Solver"]
+  T --> X["Connected Apps and Data"]
+  E --> Q["10: Independent QA"]
+  M --> Q
+  G --> Q
+  S --> Q
+  Q --> UI
+  C --> R["07: Research/Evaluation"]
+  UI --> B["01/02: Contracts, Jobs, Security"]
+```
+
+**نمونه ابزارهای قابل ارزیابی، نه اتصال تأییدشده:** MLightCAD و ezdxf موجود؛ IfcOpenShell، OpenSeesPy، Ollama، اتصال‌های MCP/API، Council فعلی در برابر Runtime آماده، n8n در صورت منفعت. Revit، ETABS و DWG تا مجوز/محیط/آزمون معتبر DEFERRED. [MCP](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/server/tools.mdx) · [LangGraph](https://github.com/langchain-ai/docs/blob/main/src/oss/langgraph/overview.mdx) · [IfcOpenShell](https://docs.ifcopenshell.org/autoapi/ifcopenshell/api/index.html) · [Ollama](https://github.com/ollama/ollama/blob/main/docs/api/introduction.mdx)
+
+**قانون خطا:** عیب امنیتی، تخریب داده و نتیجه مهندسی/عددی غلط فوراً مسدودکننده است؛ ایرادات ظاهری غیرمسدودکننده در Backlog بمانند. READY_FOR_USER_TEST با پذیرش واقعی تفاوت دارد.
 
 ## 01. Foundation & Engineering Contracts
 
@@ -14,6 +47,11 @@
 - **پذیرش:** نصب از lock، آزمون قرارداد و JSON، تولید قطعی Schema، Ruff و CI سبز روی main.
 - **باقی‌مانده:** مهاجرت نسخه‌های بعدی P01-1 و اجرای قیود تخصصی در بخش‌های مالک. [قرارداد انتشار Foundation](foundation-release-contract.md)
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**گسترش قرارداد، بدون بازنویسی:** برپایه ElementRecord، RelationRecord، JobRecord، ArtifactManifest و ۱۷ Schema موجود، قرارداد نسخه‌دار Tool/Connector/Provider، مجوز، هزینه، خطا، Unit، WCS/CRS، SHA و provenance تعریف شود. **گیت:** دو Adapter واقعی از یک قرارداد عبور کنند و آزمون مهاجرت/رد دسترسی/بازخوانی موفق شود.
+
 ## 02. Cloud Infrastructure & Security
 
 - **هدف و خروجی:** دریافت و نگهداری مجاز فایل واقعی، اجرای Job با سهمیه و ارائهٔ Artifact قابل دانلود.
@@ -22,21 +60,36 @@
 - **پذیرش:** دریافت نمونهٔ واقعی مجاز و رد فایل نامعتبر یا دسترسی نامجاز، ثبت اندازه و هش، اجرای Job و دانلود خروجی با شاهد قابل بررسی.
 - **باقی‌مانده:** بارگذاری دلخواه، احراز هویت، جداسازی پروژه، ذخیرهٔ پایدار، سهمیه و مدیریت خطا. [Cloud Smoke](cloud-smoke.md) · [پذیرش آزمایشی DXF](dxf-input.md)
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**Local-first + اتصال انتخابی:** Windows portable، پردازش محلی بدون API پولی، Storage و Job با سرویس/SDK آماده در صورت نیاز؛ Connector Registry با Secrets فقط در Backend، OAuth/scopes محدود، جداکردن پروژه، وضعیت Connected/Unavailable و امکان قطع. خطای Codespaces 402 نباید محصول را متوقف کند. **گیت:** ورودی واقعی با محدودیت/Hash، اجرای Job قابل توقف و خروجی امن؛ تست بدون اینترنت و با Connector مجاز.
+
 ## 03. Web Engineering Studio
 
 - **هدف و خروجی:** فضای کار وب برای بارگذاری، مشاهدهٔ DXF/DWG واقعی، گفت‌وگو دربارهٔ نقشه و دانلود خروجی.
-- **زیرمأموریت‌ها و وضعیت:** P03-1 رابط فایل و نمایش، P03-2 گفت‌وگو و بازبینی. پیاده‌سازی قابل پذیرش در `main` ثبت نشده است.
+- **زیرمأموریت‌ها و وضعیت:** 03.1 و 03.2 در دامنه محدود خود DONE در main هستند. 03.3/MVP-01 در PR #25 باز و بدون پذیرش عملی کاربر است. P03-1 و P03-2 کامل همچنان PLANNED هستند.
 - **وابستگی:** 01 برای قرارداد، 02 برای فایل و Job، 04 برای نمایش و داده، 10 برای وضعیت راستی‌آزمایی.
 - **پذیرش:** اجرای سرتاسری روی نمونهٔ مجاز از بارگذاری تا نمایش، پرسش مستند و دانلود، همراه با آزمون دسترسی و خطا.
 - **باقی‌مانده:** رابط کاربر، نمایش شواهد و بازخورد در محیط وب.
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**Universal Engineering Workspace:** UI موجود و MLightCAD را حفظ؛ پروژه/نقشه/لایه/Overlay/IFC/یافته‌ها/نسخه/دانلود/اتصال ابزار و مدل در یک صفحه. دستیار «مشابه تجربه یک ChatGPT توانمند» باید پرسش عمومی و مهندسی آزاد، حافظه مجاز، گفت‌وگوی چندنوبتی، ابزارهای قابل فراخوانی، Streaming، جست‌وجوی مستندات، شاهد کلیک‌پذیر، هزینه و Approval داشته باشد؛ مدل، وب/صدا/تصویر و هر سرویس فقط در صورت Provider و مجوز آزموده‌شده فعال اعلام شوند. **گیت:** تست کاربر با DXF واقعی و سؤال آزاد/محاسباتی؛ PR #25 هنوز پذیرش نشده و 03 کامل نیست.
+
 ## 04. Drawing Intelligence Engine
 
 - **هدف و خروجی:** خواندن DXF/DWG واقعی و استخراج ابعاد، مساحت، دهانه‌ها و هندسه؛ تشخیص معنایی دیوار، در، ستون، تیر، آسانسور و فضا؛ ثبت ناسازگاری معماری و سازه و پاسخ مستند به پرسش مهندس.
-- **زیرمأموریت‌ها و وضعیت:** 04.1 تحلیل LINE از Fixture ثابت را در main تحویل داده است. P04-1 تا P04-4 خواندن، اندازه‌گیری، معنا و پاسخ را پوشش می‌دهند. کنترل Fixture بخش 02 فقط نوع بیرونی و هش را بررسی می‌کند.
+- **زیرمأموریت‌ها و وضعیت:** 04.1 تا 04.8 در دامنه محدود روی main ادغام شده‌اند؛ خواندن هندسه، متن/بلوک، DIMENSION و تطبیق محدوده‌های ستون. P04-1 تا P04-4 برای فهم معنایی واقعی PLANNED باقی‌اند.
 - **وابستگی:** 01.3، 01.5 و مسیر دریافت 02؛ همکاری با مدل 05 و کنترل مستقل 10 برای تعارض و پاسخ.
 - **پذیرش:** نمونه‌های واقعی مجاز با اندازه‌ها و عناصر مرجع، مقایسه در تلرانس مصوب، شناسایی تعارض نمونه و پاسخ با ارجاع به منبع.
 - **باقی‌مانده:** خواننده و سازگاری DWG، توپولوژی، استخراج و تشخیص، ثبت عدم‌قطعیت.
+
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**اول استفاده مجدد از ezdxf و استخراجگرهای فعلی:** LINE/Polyline/TEXT/BLOCK/DIMENSION، تبدیل مختصات و Crosscheck؛ DWG فقط از مسیر قانونی. لایه معنایی با شواهد و uncertainty برای ستون، تیر، دیوار، در، پنجره، پله، آسانسور، بازشو، محور، طبقه، فضا و سپس تأسیسات؛ استنتاج LLM جای اثبات هندسی را نگیرد. **گیت:** نقشه‌های واقعی برچسب‌خورده، سنجش صحت تشخیص/اندازه/Unknown و خروجی قابل ردیابی. دامنه ۹ رشته، ۱۹ زیرسیستم و ۵۷ کنترل PLANNED حفظ شود.
 
 ## 05. Canonical Building Model
 
@@ -46,6 +99,11 @@
 - **پذیرش:** حفظ شناسه در ویرایش، ردیابی عنصر تا فایل و نسخهٔ ورودی، آزمون ارجاع یتیم، دستگاه مختصات و رفت‌وبرگشت داده.
 - **باقی‌مانده:** گراف، توپولوژی، نسخه‌بندی موجودیت، مرز زمین نامنظم و ارجاع‌های واقعی.
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**یک حقیقت مشترک:** Site/Building/Storey/Element/Relation با شناسه پایدار، SI، دستگاه مختصات، نسخه، SHA، Layer/Handle و روابط. برای BIM واقعی از IfcOpenShell API به‌جای نوشتن موتور IFC استفاده شود؛ IFC GlobalId، مصالح، خصوصیات، LOD/LOI و منشأ نگهداری شوند. **گیت:** DXF evidence → مدل → IFC → بازخوانی مستقل با مختصات/ID/ارتباط معتبر.
+
 ## 06. Multi-Agent Runtime
 
 - **هدف و خروجی:** Coordinator، نقش‌های توسعه‌پذیر و هستهٔ عمومی مستقل از ساختمان، با مدل‌های محلی و سرویس‌های AI قابل تعویض.
@@ -53,6 +111,11 @@
 - **وابستگی:** 01.7 تا 01.9، اجرای Job در 02 و دادهٔ بخش‌های 04 و 05 برای نقش‌های مهندسی.
 - **پذیرش:** اجرای هماهنگ کار چندمرحله‌ای با محدودیت واقعی بودجه و retry، تعویض ارائه‌دهنده و آزمون هسته با وظیفه‌ای خارج از ساختمان.
 - **باقی‌مانده:** زمان‌بندی، ذخیرهٔ وضعیت، اجرای سقف مصرف، ارائه‌دهندهٔ محلی و اتصال سرویس مجاز.
+
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**یک Orchestrator منتخب:** Council فعلی را در برابر یک Runtime آماده (مثلاً LangGraph یا Agent سطح بالا) با آزمون یکسان بررسی کن؛ n8n فقط در صورت نیاز Workflow/Connector بیرونی باشد. Core شورا مستقل از ساختمان؛ Coordinator و Role Pluginهای معماری، سازه، MEP، مقررات، داور. Adapter مدل محلی (Ollama) و ابری مجاز (مانند Gemini) با tool-calling واقعی، budget، retry، checkpoint، توقف، approval و trace. **گیت:** یک وظیفه غیرساختمانی + یک گردش مهندسی با ۲ Agent و Judge و ابزارهای واقعی؛ بی‌کلید AI_UNAVAILABLE، نه Mock متصل.
 
 ## 07. Research & Self-Learning Engine
 
@@ -62,6 +125,11 @@
 - **پذیرش:** اجرای دوبارهٔ آزمایش با نسخهٔ داده و خط پایهٔ مشخص، ثبت نتیجه و تصمیم تأیید یا رد تغییر، و امکان بازگشت.
 - **باقی‌مانده:** چرخهٔ بازخورد، سیاست داده، مجموعهٔ ارزیابی و ثبت تصمیم انتشار.
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**اول RAG/Evaluation آماده، بعد Train:** جست‌وجوی مستندات/مقررات نسخه‌دار، داده مرجع، بازخورد مهندس، metric و نسخه ابزار/پرامپت/مدل. Vector DB و fine-tuning فقط در صورت منفعت اندازه‌گیری‌شده و داده مجاز؛ rollback اجباری. **گیت:** اجرای قابل بازتولید، مقایسه baseline و ثبت رد/قبول انتشار.
+
 ## 08. CAD/BIM Generative Design Factory
 
 - **هدف و خروجی:** چند طرح جایگزین معماری و سازه و فایل‌های واقعی DXF، DWG و BIM در IFC، با مسیر RVT از افزونهٔ Revit.
@@ -69,6 +137,11 @@
 - **وابستگی:** 05 برای مدل، 06 برای هماهنگی، 09 برای گزینه‌های سازه و 10 برای کنترل مستقل.
 - **پذیرش:** تولید و مقایسهٔ گزینه‌ها، بازخوانی DXF/DWG و IFC در ابزار سازگار و سنجش هندسه و دادهٔ BIM؛ برای RVT، ساخت و بازکردن فایل واقعی با افزونه در Revit مجاز.
 - **باقی‌مانده:** موتور تولید، آداپتورهای خروجی و افزونهٔ RVT.
+
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**تولید به کمک ابزار آماده:** ezdxf برای DXF، IfcOpenShell برای IFC واقعی و مدل مشترک 05؛ چند گزینه پارامتریک با شواهد و محدودیت. Mesh را BIM معرفی نکن. DWG با Adapter قانونی؛ RVT فقط افزونه Revit در محیط مجاز و همچنان DEFERRED. **گیت:** ایجاد DXF و IFC قابل بازکردن با عناصر/خواص واقعی و round-trip مستقل؛ گزینه سازه بدون تحلیل 09 فقط پیشنهادی.
 
 ## 09. Structural Engineering Engine
 
@@ -78,6 +151,11 @@
 - **پذیرش:** مقایسه با نمونهٔ معیار و گزارش بازتولیدپذیر، ثبت ویرایش مقررات، آزمون کاربری‌ها و مقایسهٔ تبادل ETABS در محیط مجاز.
 - **باقی‌مانده:** مدل تحلیلی، بارگذاری، طراحی، دادهٔ خاک حسب نیاز، پیاده‌سازی مقررات و اتصال مجاز.
 
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**Solver آماده:** OpenSeesPy پس از بررسی مجوز و Benchmarks، و ETABS/SAP2000 از Adapter مجاز بدون بازنویسی حل‌گر. جرم/بار/زلزله/مقاطع/مصالح/خاک و مقررات ایران نسخه‌دار؛ کاربری صنعتی و بیمارستانی حفظ. **گیت:** حل نمونه مرجع و مقایسه مستقل نیرو/جابجایی؛ LLM حق تأیید ایمنی ندارد؛ ETABS تا دسترسی قانونی DEFERRED.
+
 ## 10. Independent Verification & QA
 
 - **هدف و خروجی:** کنترل مستقل هندسه، سازگاری معماری و سازه و نتایج محاسباتی، همراه با شواهد نسخه‌دار، مستندات محاسبات و بازبینی مهندس مسئول.
@@ -85,6 +163,25 @@
 - **وابستگی:** 01.8 و 01.9، دادهٔ 04 و 05 و خروجی 08 و 09.
 - **پذیرش:** اجرای کنترل با نمونهٔ قبول و رد معلوم، تطبیق شواهد واقعی، بازتولید از نسخه و ورودی، و ثبت تصمیم مهندس مستقل از وضعیت Job.
 - **باقی‌مانده:** اجرای کنترل، احراز منشأ، معیارهای تخصصی و گردش بازبینی.
+
+
+### جهت‌گیری به‌روز / معیار پذیرش
+
+**داور مستقل از تولیدکننده:** صحت هندسه، تطبیق معماری/سازه/MEP، مدل BIM، نتایج Solver، مقررات، اسناد و Artifact؛ شواهد با Hash/Version/Tool/Rule/Tolerance. تفاوت PASS نرم‌افزار، ACCEPTED کاربر و APPROVED مهندس حفظ شود. **گیت:** کشف عیوب تزریق‌شده، طبقه‌بندی UNKNOWN و بازبینی مهندس با audit/rollback.
+
+
+## ترتیب اجرای وابستگی‌محور (ده بخش ثابت، موج‌ها متغیر)
+
+| موج | بخش/شناسه موجود | خروجی آزموده‌شده |
+|---|---|---|
+| A | 01/02 و ارزیابی PR #25، مقایسه Council با یک Runtime آماده، ماتریس Reuse/Adapter | انتخاب یک Orchestrator و ابزارهای آماده، ثبت مجوز، هزینه و گیت پذیرش |
+| B | P04-1 تا P04-3، P05-1 و P05-2 | نقشه واقعی → عناصر با منشأ/عدم‌قطعیت → مدل/IFC قابل بازخوانی |
+| C | P06-1/P06-2 و تکمیل P03-2 | Provider واقعی، چت چندنوبتی، ۲ Agent + Judge، ابزار قطعی و شواهد |
+| D | P09-1/P09-2، P08-1/P08-2 و QA لازم | نمونه سازه Benchmarked و تولید DXF/IFC با read-back مستقل |
+| E | P07-1/P07-2، P10-1/P10-2، تکمیل P03-1/P03-2 | خودارزیابی کنترل‌شده، بازبینی مهندس، تست کاربر و رفع ایراد یکپارچه |
+| نیازمند مجوز | P08-3 و P09-3 | Revit/RVT و ETABS همچنان DEFERRED |
+
+**توسعه مرحله‌ای:** اولویت پایلوت معماری و سازه است؛ ۹ رشته، ۱۹ زیرسیستم و ۵۷ کنترل برنامه‌ریزی‌شده حذف نمی‌شوند. P-GOV-1/PR #12 مستقل است. هیچ PR باز خودکار ادغام نمی‌شود.
 
 ## دفتر دائمی مأموریت‌ها
 
@@ -107,6 +204,7 @@
 | 02.3 | 02 | پذیرش و تحلیل DXF انتخابی از CLI محلی | `DONE` | 02.2، 04.1، ArtifactManifest | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/15) | [main، ۴۲۶ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43328485479)، [DXF File Job](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43325591915) | [سه JSON با منشأ و هش](dxf-file-job.md)؛ [Artifact](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43325591915/artifacts/13992407274) | بارگذاری و DWG در P02-1 و بخش 03 |
 | 03.1 | 03 | پنجرهٔ محلی تحلیل DXF | `DONE` | 02.3، 04.1 | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/16) | [Foundation CI روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43333414040) | [رابط محلی، پیش‌نمایش XY و سه دانلود JSON](web-dxf-mvp.md)؛ [Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43333233801) | بارگذاری ابری، احراز هویت، ذخیرهٔ پایدار، نمایش کامل DXF/DWG و گفت‌وگوی AI در کارهای بعدی |
 | 03.2 | 03 | نمایش محلی بررسی اندازه‌گذاری | `DONE` | 03.1، 04.7 | [PR #23](https://github.com/alirezamizbani/building-ai-studio/pull/23) | [main، ۵۲۹ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43408733814)، [Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43406972761)، [Foundation و Chrome](https://github.com/alirezamizbani/building-ai-studio/pull/23/checks) | [پیش‌نمایش شواهد و سه دانلود](web-dxf-review.md) | استودیوی کامل و گفت‌وگو در P03-1 و P03-2 |
+| 03.3 / MVP-01 | 03 | استودیوی DXF و دستیار ابزارمحور و بسته Windows | `IN_REVIEW` | 03.2، 04.7، 04.8 | [PR #25 باز](https://github.com/alirezamizbani/building-ai-studio/pull/25) | [Foundation ۵۳۸ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43419377667)، [Windows/Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43419377618) | [مستند در PR](https://github.com/alirezamizbani/building-ai-studio/blob/wp03-03-mvp-drawing-assistant/docs/drawing-assistant.md) | کاربر مشکلات عملی گزارش کرده؛ Gemini UNAVAILABLE و گفت‌وگوی پیشرفته/پذیرش نهایی باقی است |
 | 04.1 | 04 | تحلیل هندسهٔ LINE از Fixture ثابت DXF | `DONE` | 01.3، 01.8، 02.2 و ورودی ثابت با SHA-256 | [#14](https://github.com/alirezamizbani/building-ai-studio/pull/14) | [main، ۴۱۲ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43325127068)، [تحلیل روی PR](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43323887471) | گزارش XYZ، طول خام، Layer و Bounding Box با Manifest؛ [Artifact](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43323887471/artifacts/13991691870) | خواندن گسترده‌تر DXF/DWG در P04-1 |
 | 04.2 | 04 | تحلیل Polyline و اندازه‌گیری مرز ساده | `DONE` | 04.1، 03.1 | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/17) | [Foundation روی main، ۴۵۰ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43337202655)، [Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43335421559) | [محیط، مساحت و SVG](dxf-polylines.md) | واحدگذاری واقعی، قوس، DWG و تحلیل معنایی و سازه در کارهای بعدی |
 | 04.3 | 04 | طرح فنی فهم چندرشته‌ای | `DONE` | 04.2، 01.8، 01.9 | [PR](https://github.com/alirezamizbani/building-ai-studio/pull/18) | [Foundation CI](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43397099985) | [معماری و پوشش رشته‌ای](drawing-intelligence/architecture.md) | استخراج در 04، مدل و روابط در 05، Adapterهای تخصصی و تحلیل سازه در 09، بررسی مستقل در 10؛ بهینه‌سازی گزینه‌ها در 08 |
@@ -114,7 +212,7 @@
 | 04.5 | 04 | تبدیل نقطهٔ مرجع CAD در Layout | `DONE` | 04.4، 02.3، 01.8 | [PR #20](https://github.com/alirezamizbani/building-ai-studio/pull/20) | [main، ۴۹۰ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43402524305)، [DXF Evidence](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43401110375) | [گزارش موقعیت و زنجیرهٔ تبدیل](drawing-intelligence/transforms.md) | MINSERT، XREF، Viewport، منحنی‌ها، شبکه‌ها، تفسیر معماری، سازه، مکانیک و برق و کنترل مهندسی |
 | 04.6 | 04 | استخراج اندازه‌گذاری و ثبت موارد نیازمند بررسی | `DONE` | 04.5، 02.3، 01.8 | [PR #21](https://github.com/alirezamizbani/building-ai-studio/pull/21) | [main، ۵۰۰ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43404684503)، [بررسی‌های PR](https://github.com/alirezamizbani/building-ai-studio/pull/21/checks)، [DXF Dimensions](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43403048171) | [گزارش مستقل DIMENSION و دو Manifest](drawing-intelligence/dimensions.md) | واحدگذاری، هندسهٔ بلوک، قوس و مقایسهٔ مستقل |
 | 04.7 | 04 | مقایسهٔ نامزد LINE با اندازه‌گذاری Aligned | `DONE` | 04.1، 04.6، 02.3، 01.8 | [PR #22](https://github.com/alirezamizbani/building-ai-studio/pull/22) | [main، ۵۱۸ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43406167768)، [Foundation و Crosscheck](https://github.com/alirezamizbani/building-ai-studio/pull/22/checks) | [شواهد و Manifest](drawing-intelligence/dimension-line-crosscheck.md) | پیوند مستقل با عضو واقعی در P04-DIM |
-| 04.8 | 04 | تطبیق محدوده‌های معرفی‌شده به‌عنوان ستون | `IN_REVIEW` | 04.2، 02.3 | [PR #24](https://github.com/alirezamizbani/building-ai-studio/pull/24) | [Foundation و DXF Column Crosscheck](https://github.com/alirezamizbani/building-ai-studio/pull/24/checks) | [گزارش تطبیق معماری و سازه](drawing-intelligence/column-crosscheck.md) | کنترل تیر، دیوار، بازشو، آسانسور و بررسی مستقل |
+| 04.8 | 04 | تطبیق محدوده‌های معرفی‌شده به‌عنوان ستون | `DONE` | 04.2، 02.3 | [PR #24](https://github.com/alirezamizbani/building-ai-studio/pull/24) | [main، ۵۳۸ آزمون](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43412346044) | [شواهد](drawing-intelligence/column-crosscheck.md) | تشخیص نوع عضو و کنترل مهندسی باقی است |
 | P04-DIM | 04 / 10 | مقایسهٔ مستقل اندازه‌گذاری با هندسهٔ عضو واقعی | `PLANNED` | 04.6، P04-2، P04-3، P10-1 | — | — | — | پیوند مستند به عضو، واحد و تلرانس معتبر، بازاندازه‌گیری مستقل |
 | P01-1 | 01 | مهاجرت و سازگاری نسخه‌های بعدی | `DEFERRED` | نسخهٔ بعدی قرارداد و نیاز مصرف‌کننده | — | — | — | با تغییر نسخه، سیاست مهاجرت و آزمون سازگاری تعیین شود |
 | P02-1 | 02 | پذیرش فایل واقعی DXF/DWG | `PLANNED` | 01.8، 02.2 | — | — | — | ورودی بارگذاری‌شده، سیاست نوع، اندازه، مسیر و نمونهٔ واقعی مجاز |
