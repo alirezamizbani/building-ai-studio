@@ -20,12 +20,26 @@ function metric(label, value) {
 function preview(analysis) {
   const svg = get("preview");
   svg.replaceChildren();
-  const lines = analysis.lines.slice(0, 2000);
-  get("preview-note").textContent = analysis.line_count > lines.length
-    ? `نمایش ۲۰۰۰ خط از ${analysis.line_count} خط.`
-    : lines.length ? "" : "خطی برای نمایش وجود ندارد.";
-  if (!lines.length) return;
-  const {min, max} = analysis.bounding_box;
+  const segments = [];
+  for (const line of analysis.lines) {
+    if (segments.length === 2000) break;
+    segments.push([line.start, line.end]);
+  }
+  let count = analysis.line_count;
+  for (const polyline of analysis.polylines) {
+    if (!polyline.previewable || polyline.vertex_count < 2) continue;
+    const {vertices, closed} = polyline;
+    const size = vertices.length - (closed ? 0 : 1);
+    count += size;
+    for (let i = 0; i < size && segments.length < 2000; i += 1) {
+      segments.push([vertices[i], vertices[(i + 1) % vertices.length]]);
+    }
+  }
+  get("preview-note").textContent = count > segments.length
+    ? `نمایش ۲۰۰۰ قطعه از ${count} قطعه.`
+    : segments.length ? "" : "خطی برای نمایش وجود ندارد.";
+  if (!segments.length) return;
+  const {min, max} = analysis.preview_bounding_box;
   // Normalize before subtraction to avoid overflow for extreme finite coordinates.
   const scale = Math.max(...min.slice(0, 2).map(Math.abs), ...max.slice(0, 2).map(Math.abs)) || 1;
   const [left, bottom] = min.map((value) => value / scale);
@@ -40,9 +54,9 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
-  for (const line of lines) {
-    const [x1, y1] = project(line.start);
-    const [x2, y2] = project(line.end);
+  for (const [start, end] of segments) {
+    const [x1, y1] = project(start);
+    const [x2, y2] = project(end);
     const samePoint = x1 === x2 && y1 === y2;
     const element = document.createElementNS(svgNamespace, samePoint ? "circle" : "line");
     const attrs = samePoint ? {cx: x1, cy: y1, r: 3} : {x1, y1, x2, y2};
@@ -78,7 +92,7 @@ get("form").addEventListener("submit", async (event) => {
     if (!response.ok) throw new Error(outputs.error);
     const {analysis} = JSON.parse(outputs["dxf-analysis.json"]);
     metric("تعداد LINE", analysis.line_count);
-    metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count);
+    metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count - analysis.polylines.length);
     for (const [kind, count] of Object.entries(analysis.unsupported_entity_counts)) metric(kind, count);
     metric("طول کل در واحد خام", analysis.total_line_length);
     const lengths = analysis.lines.slice(0, 2000).map((line) => line.length);
@@ -91,6 +105,13 @@ get("form").addEventListener("submit", async (event) => {
       ? `(${analysis.bounding_box.min.join(", ")}) تا (${analysis.bounding_box.max.join(", ")})`
       : "بدون محدوده");
     for (const [layer, count] of Object.entries(analysis.lines_by_layer)) metric(`لایهٔ ${layer}`, count);
+    metric("Polyline باز", analysis.polyline_counts.open);
+    metric("Polyline بسته", analysis.polyline_counts.closed);
+    for (const [index, shape] of analysis.polylines.entries()) {
+      if (!shape.closed) continue;
+      metric("محیط شکل " + (index + 1), shape.perimeter ?? "محاسبه نشد");
+      metric("مساحت شکل " + (index + 1) + " در واحد خام مربع", shape.area ?? "محاسبه نشد");
+    }
     preview(analysis);
     for (const [name, label] of Object.entries(files)) {
       const link = document.createElement("a");

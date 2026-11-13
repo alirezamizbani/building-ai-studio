@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - frontend/**
+      - src/building_ai/drawing/**
+      - gateway/fixtures/rectangle-r2000.dxf
       - gateway/dxf_web_app.py
       - gateway/dxf_file_job.py
       - .github/workflows/dxf-browser-acceptance.yml
@@ -67,28 +69,31 @@ jobs:
               assert.equal(await page.locator("#preview circle:visible").count(), 1);
               await mkdir("browser-evidence", { recursive: true });
               await page.screenshot({ path: "browser-evidence/dxf-window.png", fullPage: true });
-              const downloads = {};
-              for (const name of [
-                "dxf-analysis.json", "dxf-input-manifest.json", "dxf-analysis-manifest.json",
-              ]) {
-                const pending = page.waitForEvent("download");
-                await page.locator('#downloads a[download="' + name + '"]').click();
-                const download = await pending;
-                assert.equal(download.suggestedFilename(), name);
-                assert.equal(await download.failure(), null);
-                downloads[name] = await readFile(await download.path());
-              }
-              const reportBytes = downloads["dxf-analysis.json"];
-              const report = JSON.parse(reportBytes);
-              const input = JSON.parse(downloads["dxf-input-manifest.json"]);
-              const output = JSON.parse(downloads["dxf-analysis-manifest.json"]);
-              assert.equal(report.status, "DXF_ANALYSIS_OK");
-              assert.deepEqual(report.source_artifact, input);
-              assert.deepEqual(output.source_artifact_ids, [input.artifact_id]);
-              assert.equal(output.sha256_hex, digest(reportBytes));
-              assert.equal(output.size_bytes, reportBytes.length);
-              assert.equal(input.sha256_hex, digest(await readFile(fixture)));
-              console.log("Three browser downloads verified; report SHA-256 " + output.sha256_hex);
+              const verifyDownloads = async (inputPath) => {
+                const downloads = {};
+                for (const name of [
+                  "dxf-analysis.json", "dxf-input-manifest.json", "dxf-analysis-manifest.json",
+                ]) {
+                  const pending = page.waitForEvent("download");
+                  await page.locator('#downloads a[download="' + name + '"]').click();
+                  const download = await pending;
+                  assert.equal(download.suggestedFilename(), name);
+                  assert.equal(await download.failure(), null);
+                  downloads[name] = await readFile(await download.path());
+                }
+                const reportBytes = downloads["dxf-analysis.json"];
+                const report = JSON.parse(reportBytes);
+                const input = JSON.parse(downloads["dxf-input-manifest.json"]);
+                const output = JSON.parse(downloads["dxf-analysis-manifest.json"]);
+                assert.equal(report.status, "DXF_ANALYSIS_OK");
+                assert.deepEqual(report.source_artifact, input);
+                assert.deepEqual(output.source_artifact_ids, [input.artifact_id]);
+                assert.equal(output.sha256_hex, digest(reportBytes));
+                assert.equal(output.size_bytes, reportBytes.length);
+                assert.equal(input.sha256_hex, digest(await readFile(inputPath)));
+                console.log("Three browser downloads verified; report SHA-256 " + output.sha256_hex);
+              };
+              await verifyDownloads(fixture);
               await page.locator("#file").setInputFiles({
                 name: "broken.dxf", mimeType: "application/octet-stream", buffer: Buffer.from("bad"),
               });
@@ -107,6 +112,19 @@ jobs:
               await page.locator("#file").setInputFiles(fixture);
               await page.locator("#submit").click();
               await page.locator("#results").waitFor({ state: "visible" });
+              const rectangle = "gateway/fixtures/rectangle-r2000.dxf";
+              await page.locator("#file").setInputFiles(rectangle);
+              await page.locator("#submit").click();
+              await page.locator("#results").waitFor({ state: "visible" });
+              const polygonMetrics = await page.locator("#metrics").innerText();
+              for (const expected of [
+                "تعداد LINE\n0", "Polyline باز\n1", "Polyline بسته\n1", "محیط شکل 1\n14",
+                "مساحت شکل 1 در واحد خام مربع\n12", "نامشخص (UNKNOWN)",
+              ]) assert.ok(polygonMetrics.includes(expected), polygonMetrics);
+              assert.equal(await page.locator("#preview line:visible").count(), 6);
+              await page.screenshot({ path: "browser-evidence/dxf-polylines.png", fullPage: true });
+              await verifyDownloads(rectangle);
+              console.log("PASS: rectangle perimeter 14, area 12, open path and six SVG segments.");
               assert.deepEqual(errors, []);
               console.log("PASS: RTL, metrics, two SVG projections, HTTP 400/403, recovery, zero JS exceptions.");
             } finally {
@@ -117,6 +135,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: dxf-browser-evidence
-          path: browser-evidence/dxf-window.png
+          path: browser-evidence/*.png
           retention-days: 1
           if-no-files-found: error
