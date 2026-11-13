@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from io import StringIO
 from pathlib import Path
 
@@ -7,7 +9,6 @@ import pytest
 
 from building_ai.contracts.artifacts import ArtifactManifest, artifact_matches_content
 from building_ai.drawing.extract_evidence import extract_dxf_evidence_bytes
-from gateway.dxf_evidence_job import run_evidence_job
 
 _FIXTURE = Path(__file__).resolve().parents[1] / "gateway/fixtures/transforms-r2000.dxf"
 
@@ -107,7 +108,15 @@ def test_nonfinite_source_point_rejected():
 
 
 def test_cli_output_manifests_match_contents(tmp_path):
-    run_evidence_job(_FIXTURE.parent, _FIXTURE.name, tmp_path)
+    subprocess.run(
+        [
+            sys.executable, "-m", "gateway.dxf_evidence_job", "--input-dir", str(_FIXTURE.parent),
+            "--filename", _FIXTURE.name, "--output-dir", str(tmp_path),
+        ],
+        cwd=_FIXTURE.parents[2],
+        check=True,
+        timeout=30,
+    )
     source = ArtifactManifest.model_validate_json((tmp_path / "dxf-input-manifest.json").read_bytes())
     manifest = ArtifactManifest.model_validate_json((tmp_path / "dxf-evidence-manifest.json").read_bytes())
     report = (tmp_path / "dxf-evidence.json").read_bytes()
