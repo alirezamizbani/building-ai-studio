@@ -201,6 +201,7 @@ jobs:
               await page.goto("http://127.0.0.1:8765/studio");
               await page.locator("#sample").click();
               await page.getByText("architecture: 4 · structure: 4", {exact:true}).waitFor();
+              await page.locator("#unit").press("Tab");
               await page.locator("#compare").click();
               await page.getByText("مقایسه انجام شد.", {exact:true}).waitFor();
               for (const status of ["MATCH","POSITION_DISCREPANCY","SIZE_DISCREPANCY","NO_MATCH"]) {
@@ -249,6 +250,14 @@ jobs:
               assert.equal(await page.locator("#ai").innerText(), "AI_UNAVAILABLE");
               assert.deepEqual(errors, []);
               console.log("PASS: studio overlay, eight questions, focus, comparison downloads and stale selection reset.");
+              const studioRejections = await page.evaluate(async () => {
+                const {csrf} = await (await fetch("/session")).json();
+                const send = (token, body) => fetch("/studio-api", {
+                  method: "POST", headers: {"Content-Type":"application/json", "X-CSRF-Token":token}, body,
+                }).then(result => result.status);
+                return [await send("invalid", "{}"), await send(csrf, "{")];
+              });
+              assert.deepEqual(studioRejections, [403, 400]);
               assert.deepEqual(errors, []);
               console.log("PASS: RTL, metrics, two SVG projections, HTTP 400/403, recovery, zero JS exceptions.");
             } finally {

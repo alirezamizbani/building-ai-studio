@@ -68,6 +68,12 @@ function render(focus = []) {
       });
     });
   }
+  for (const ref of focus) {
+    if (active.includes(ref.role) && ref.anchors) rows.push({
+      side: ref.role, kind: ref.kind, index: ref.index, points: ref.anchors,
+      entity: {layer: ref.layer, handle: ref.handle},
+    });
+  }
   const matches = row => focus.some(ref =>
     ref.role === row.side && ref.kind === row.kind && ref.index === row.index);
   const all = rows.flatMap(row => row.points);
@@ -88,7 +94,7 @@ function render(focus = []) {
     shape.setAttribute("points", row.points.map(([x,y]) => [x/scale,-y/scale].join(",")).join(" "));
     shape.classList.add(row.side);
     if (matches(row)) shape.classList.add("selected");
-    shape.addEventListener("click", () => showReferences([{
+    if (row.kind !== "dimension") shape.addEventListener("click", () => showReferences([{
       role: row.side, index: row.index, kind: row.kind, layer: row.entity.layer, handle: row.entity.handle,
     }]));
     svg.append(shape);
@@ -103,7 +109,7 @@ function showReferences(refs) {
   view = refs.some(item => item.role !== role) && comparison && !comparison.comparison_limitation
     ? "overlay" : role;
   get("selected").textContent = refs.map(item => [item.role,item.layer,item.handle ?? "—"].join(" / ")).join(" · ");
-  if (!["line", "polyline"].includes(ref.kind)) {
+  if (!ref.anchors && !["line", "polyline"].includes(ref.kind)) {
     get("selected").append(" · موقعیت نمایشی این نوع در پیش‌نمایش پشتیبانی نمی‌شود.");
   }
   render(refs);

@@ -27,11 +27,15 @@ _ROLES = ("architecture", "structure")
 
 
 def _drawings(payload):
+    if not isinstance(payload, dict) or not 1 <= len(payload) <= 2:
+        raise ValueError("Expected one or two drawings")
     result = {}
     for role, item in payload.items():
         if role not in _ROLES or not isinstance(item, dict):
             raise ValueError("Invalid drawing")
         _validate_filename(item["name"])
+        if len(item["data"]) > 4 * ((MAX_INPUT_BYTES + 2) // 3):
+            raise ValueError("Encoded drawing exceeds size limit")
         data = base64.b64decode(item["data"], validate=True)
         digest = sha256(data).hexdigest()
         if len(data) > MAX_INPUT_BYTES or digest != item["sha256"]:
@@ -44,15 +48,23 @@ def _drawings(payload):
 
 def _ref(role, entity, kind="polyline"):
     index = entity.get("polyline_index", entity.get("index"))
-    return {
+    reference = {
         "role": role, "kind": kind, "index": index, "layer": entity["layer"],
         "handle": entity.get("handle", entity.get("source_handle")),
     }
+    if kind == "dimension" and entity["layout_type"] == "MODELSPACE":
+        points = entity["definition_points"]
+        anchors = [points.get(name, {}).get("xyz") for name in ("defpoint2", "defpoint3")]
+        if all(point is not None for point in anchors):
+            reference["anchors"] = anchors
+    return reference
 
 
 def _route(question):
     if any(word in question for word in ("زلزله", "ایمن", "باربری", "آیین")):
         return "safety"
+    if "طول" in question and "خط" in question:
+        return "length"
     if "متن دستی" in question or "اندازه‌گذاری" in question:
         return "manual"
     if "مساحت" in question or "محیط" in question:
@@ -83,7 +95,7 @@ def _gemini_route(question):
         return None
     prompt = (
         "Classify the Persian drawing question. Return exactly one label: "
-        "safety, manual, area, maximum, position, size, source, count, focus, evidence, unknown. "
+        "safety, manual, area, maximum, position, size, source, count, focus, evidence, length, unknown. "
         "Never answer the question. Question: " + question
     )
     request = Request(
@@ -156,6 +168,8 @@ def execute(payload):
     selection = payload.get("selection") or {}
     if selection and selection.get("sha256") != digest:
         return answer | {"answer_fa": "انتخاب مربوط به نسخهٔ فعلی نقشه نیست."}
+    if route in {"maximum", "position", "size", "source"} and len(drawings) != 2:
+        return answer | {"answer_fa": "برای این مقایسه هر دو نقشه را وارد کنید."}
     if route == "safety":
         answer["answer_fa"] = (
             "ایمنی ارزیابی نشد. مشخصات سازه، بارگذاری، سیستم باربر، تحلیل و بررسی مهندس لازم است."
@@ -200,7 +214,7 @@ def execute(payload):
                 messages.append(f'فاصلهٔ مرکز {item["center_distance"]:g}، X={x:g}، Y={y:g}')
         respond("؛ ".join(messages) or "مورد یکتایی یافت نشد.", "مقایسهٔ ۰۴.۸", "columns",
                 refs, "واحد خام ترسیم", assumptions)
-    elif route in {"area", "focus"}:
+    elif route in {"area", "focus", "length"}:
         kind, index = selection.get("kind"), selection.get("index")
         if kind in {"polyline", "line"} and type(index) is int and index >= 0:
             geometry = TOOLS["geometry"](data)
@@ -210,7 +224,9 @@ def execute(payload):
                 ref = _ref(role, shape | {"index": index}, kind)
                 if route == "focus":
                     respond("شاهد انتخاب‌شده را در نقشه باز کنید.", "ارجاع به عنصر", "geometry", [ref])
-                elif shape.get("area") is not None:
+                elif route == "length" and kind == "line":
+                    respond(f'{shape["length"]:g} واحد خام', "طول سه‌بعدی خط", "geometry", [ref], "واحد خام")
+                elif route == "area" and shape.get("area") is not None:
                     metric = "perimeter" if "محیط" in question else "area"
                     units = "واحد خام مربع" if metric == "area" else "واحد خام"
                     respond(f"{shape[metric]:g} {units}", "اندازه‌گیری پلی‌لاین", "geometry", [ref], units)
