@@ -30,7 +30,7 @@ def _vector(value):
     return result
 
 
-def _read_document(data):
+def _read_document(data, *, handle_types=_TYPES):
     if not isinstance(data, bytes):
         raise TypeError("DXF input must be bytes")
     try:
@@ -48,7 +48,7 @@ def _read_document(data):
             for section in ("ENTITIES", "BLOCKS")
             for group in sections.get(section, ())
             for tag in group
-            if tag.code == 5 and group.dxftype() in _TYPES
+            if tag.code == 5 and group.dxftype() in handle_types
         }
         return ezdxf.read(StringIO(text, newline=None)), handles
     except (DXFError, ValueError, OverflowError, IndexError, LookupError) as error:
