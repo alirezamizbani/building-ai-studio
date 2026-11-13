@@ -16,6 +16,7 @@ function reset() {
   selection = comparison = null;
   for (const url of urls.splice(0)) URL.revokeObjectURL(url);
   for (const id of ["findings", "answer", "downloads", "selected", "status"]) get(id).replaceChildren();
+  delete get("answer").dataset.status;
   get("ai").textContent = "AI_UNAVAILABLE · ابزارهای محلی در دسترس‌اند.";
   if (view === "overlay") view = role;
   render();
@@ -136,6 +137,7 @@ function protect(work) {
 for (const side of ["architecture","structure"]) {
   get(side).addEventListener("change", async () => {
     delete drawings[side]; delete geometry[side];
+    for (const id of ["unit", "arch-frame", "struct-frame", "evidence"]) get(id).value = "";
     view = role = side;
     const current = reset();
     try { await load(side,get(side).files[0],current); }
@@ -160,6 +162,7 @@ get("sample").onclick = async () => {
     for (const side of ["architecture","structure"]) {
       const sample = side === "architecture" && get("dimension-sample").checked ? "dimensions" : side;
       const response = await fetch("/sample-"+sample);
+      if (!response.ok) throw new Error("نمونه دریافت نشد.");
       await load(side,new File([await response.blob()],sample+".dxf"),current);
       if (current !== version) return;
     }

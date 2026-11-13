@@ -200,7 +200,7 @@ jobs:
               console.log("PASS: findings, SVG selection, three linked downloads, invalid tolerance and reset.");
               await page.goto("http://127.0.0.1:8765/studio");
               await page.locator("#sample").click();
-              await page.waitForFunction(() => document.querySelector("#unit").value === "4");
+              await page.getByText("architecture: 4 · structure: 4", {exact:true}).waitFor();
               await page.locator("#compare").click();
               await page.getByText("مقایسه انجام شد.", {exact:true}).waitFor();
               for (const status of ["MATCH","POSITION_DISCREPANCY","SIZE_DISCREPANCY","NO_MATCH"]) {
@@ -243,7 +243,7 @@ jobs:
                 assert.equal(comparisonManifest.sources[role].sha256_hex, digest(bytes));
               }
               await page.locator("#dimension-sample").check();
-              await page.waitForFunction(() => document.querySelector("#units").textContent.includes("UNKNOWN"));
+              await page.getByText(/architecture: UNKNOWN/).waitFor();
               assert.equal(await page.locator("#answer p").count(), 0);
               await ask("در کدام اندازه‌گذاری متن دستی با هندسه متفاوت است؟", "999");
               assert.equal(await page.locator("#ai").innerText(), "AI_UNAVAILABLE");
