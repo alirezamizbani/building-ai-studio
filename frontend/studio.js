@@ -177,7 +177,10 @@ get("cad-mode").onclick = () => {
     try {
       const {showCad} = await import("/cad/viewer.js");
       if (ticket !== cadTicket) return;
-      await showCad(get("cad-view"), drawings[side], geometry[side].preview_bounding_box);
+      const drawing = drawings[side];
+      const prepared = await api("cad", {role: side, drawings: {[side]: drawing}});
+      if (ticket !== cadTicket || prepared.sha256 !== drawing.sha256) return;
+      await showCad(get("cad-view"), {...drawing, data: prepared.data}, geometry[side].preview_bounding_box);
       if (ticket === cadTicket) get("cad-status").textContent = "نمای CAD · MLightCAD";
     } catch {
       if (ticket === cadTicket) hideCad("نمای CAD در دسترس نیست؛ نمای تحلیلی نمایش داده شد.");

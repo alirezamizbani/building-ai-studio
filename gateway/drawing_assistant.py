@@ -4,6 +4,7 @@ import base64
 import json
 import os
 from hashlib import sha256
+from io import StringIO
 from types import MappingProxyType
 from urllib.request import Request, urlopen
 from uuid import NAMESPACE_URL, uuid5
@@ -11,7 +12,7 @@ from uuid import NAMESPACE_URL, uuid5
 from building_ai.drawing.column_crosscheck import _read, compare_column_boundaries
 from building_ai.drawing.crosscheck_dimensions import crosscheck_dimension_lines_bytes
 from building_ai.drawing.extract_dimensions import extract_dxf_dimensions_bytes
-from building_ai.drawing.extract_evidence import extract_dxf_evidence_bytes
+from building_ai.drawing.extract_evidence import _read_document, extract_dxf_evidence_bytes
 from building_ai.drawing.inspect_dxf import inspect_dxf_bytes
 
 from .dxf_file_job import MAX_INPUT_BYTES, _validate_filename
@@ -131,6 +132,18 @@ def execute(payload):
     ids = {name: str(uuid5(NAMESPACE_URL, value)) for name, value in hashes.items()}
     if action == "view":
         return {"sha256": digest, "geometry": TOOLS["geometry"](data)}
+    if action == "cad":
+        drawing, _ = _read_document(data, handle_types=())
+        for entity in drawing.modelspace():
+            layer = entity.dxf.layer
+            if not drawing.layers.has_entry(layer):
+                drawing.layers.new(layer)
+        stream = StringIO()
+        drawing.write(stream)
+        encoded = stream.getvalue().encode(drawing.output_encoding, errors="dxfreplace")
+        if len(encoded) > 4 * MAX_INPUT_BYTES:
+            raise ValueError("CAD display copy exceeds size limit")
+        return {"sha256": digest, "data": base64.b64encode(encoded).decode("ascii")}
     if action == "compare":
         report = _comparison(drawings, payload["settings"])
         encoded = (json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode()
