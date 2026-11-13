@@ -1,0 +1,19 @@
+{
+  "name": "building-ai-cad",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node assets.mjs"
+  },
+  "dependencies": {
+    "@mlightcad/cad-simple-ui-plugin": "1.7.8",
+    "@mlightcad/cad-simple-viewer": "1.7.8",
+    "@mlightcad/data-model": "1.15.21",
+    "@mlightcad/mtext-parser": "1.5.7",
+    "@mlightcad/mtext-renderer": "0.13.7",
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+  }
+}

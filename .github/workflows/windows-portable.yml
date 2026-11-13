@@ -1,0 +1,76 @@
+name: Windows Portable Studio
+
+on:
+  pull_request:
+    paths:
+      - packaging/windows/**
+      - frontend/**
+      - gateway/**
+      - src/**
+      - scripts/dxf-browser-acceptance.cjs
+      - uv.lock
+      - .github/workflows/windows-portable.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: "0.13.7"
+          enable-cache: false
+      - name: Install locked dependencies and build CAD
+        run: |
+          uv python install 3.12
+          uv sync --locked
+          npm ci --prefix frontend/cad --ignore-scripts
+          npm run --prefix frontend/cad build
+          npm install --prefix "$env:RUNNER_TEMP/dxf-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+      - name: Freeze and archive Windows x64
+        run: |
+          uv pip install --no-deps -r packaging/windows/build-requirements.txt
+          uv run --no-sync python -c "import struct; assert struct.calcsize('P') == 8"
+          uv run --no-sync python -m PyInstaller --noconfirm packaging/windows/BuildingAIStudio.spec
+          $studio = 'dist/Building-AI-Studio'
+          Copy-Item -LiteralPath 'packaging/windows/Launch Studio.cmd','packaging/windows/START.fa.txt' -Destination $studio
+          uv run --no-sync python packaging/windows/licenses.py "$studio/LICENSES"
+          $commit = git rev-parse HEAD
+          $version = uv run --no-sync python -c "import building_ai; print(building_ai.__version__)"
+          @{name='Building AI Studio'; version=$version; commit=$commit; platform='Windows x64'} |
+            ConvertTo-Json | Set-Content "$studio/BUILD.json" -Encoding utf8
+          $root = (Resolve-Path $studio).Path
+          Get-ChildItem -LiteralPath $root -Recurse -File | Sort-Object FullName | ForEach-Object {
+            $relative = [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\','/')
+            "$((Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant())  $relative"
+          } | Set-Content "$studio/SHA256SUMS.txt" -Encoding utf8
+          New-Item -ItemType Directory delivery
+          $zip = 'delivery/Building-AI-Studio-Windows-x64.zip'
+          Compress-Archive -LiteralPath $studio -DestinationPath $zip
+          $hash = (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
+          "$hash  Building-AI-Studio-Windows-x64.zip" | Set-Content "$zip.sha256" -Encoding utf8
+          "Commit $commit | Version $version | Bytes $((Get-Item $zip).Length) | SHA-256 $hash" |
+            Tee-Object -FilePath delivery/build-summary.txt
+      - name: Test extracted executable on Windows
+        run: ./packaging/windows/accept.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: Windows-portable-browser-evidence
+          path: browser-evidence/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Building-AI-Studio-Windows-x64
+          path: delivery/
+          retention-days: 7
+          if-no-files-found: error
