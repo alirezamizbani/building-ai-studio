@@ -7,6 +7,7 @@ from io import StringIO
 from math import isfinite
 
 import ezdxf
+from ezdxf.filemanagement import dxf_stream_info
 from ezdxf.lldxf.const import DXFError
 from ezdxf.lldxf.loader import load_dxf_structure
 from ezdxf.lldxf.tagger import ascii_tags_loader
@@ -31,7 +32,7 @@ def _read_document(data):
     if not isinstance(data, bytes):
         raise TypeError("DXF input must be bytes")
     try:
-        encoding = ezdxf.dxf_stream_info(StringIO(data.decode("latin-1"))).encoding
+        encoding = dxf_stream_info(StringIO(data.decode("latin-1"), newline=None)).encoding
         text = data.decode("utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else encoding)
         if "\x00" in text or [part.strip() for part in text.rstrip().rsplit("\n", 2)[-2:]] != [
             "0", "EOF",
@@ -61,11 +62,13 @@ class _Extraction:
         self.observations = []
         self.limitations = Counter()
         self.unsupported = Counter()
+        self.visited = 0
 
     def visit(self, entity, layout, path, chain=(), blocks=(), owner=None):
-        if len(self.observations) >= _MAX_OBSERVATIONS:
+        if self.visited >= _MAX_OBSERVATIONS:
             self.limitations["observation_budget"] += 1
             return False
+        self.visited += 1
         kind = entity.dxftype()
         if kind not in _TYPES:
             self.unsupported[kind] += 1
