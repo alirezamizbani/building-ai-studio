@@ -12,7 +12,10 @@ from uuid import NAMESPACE_URL, uuid5
 from building_ai.drawing.column_crosscheck import _read, compare_column_boundaries
 from building_ai.drawing.crosscheck_dimensions import crosscheck_dimension_lines_bytes
 from building_ai.drawing.extract_dimensions import extract_dxf_dimensions_bytes
-from building_ai.drawing.extract_evidence import _read_document, extract_dxf_evidence_bytes
+from building_ai.drawing.extract_evidence import (
+    _read_document,
+    extract_dxf_evidence_bytes,
+)
 from building_ai.drawing.inspect_dxf import inspect_dxf_bytes
 
 from .dxf_file_job import MAX_INPUT_BYTES, _validate_filename
