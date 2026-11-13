@@ -13,3 +13,7 @@ svg polygon,svg polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stro
 svg .selected{stroke:#ffcb70;stroke-width:4}#findings button{display:block;width:100%;text-align:right;margin-bottom:.4rem}
 #answer,#findings{overflow-wrap:anywhere}textarea{display:block;width:100%;margin-block:.4rem}
 @media(max-width:800px){main{grid-template-columns:1fr}svg{height:330px}}
+
+
+[hidden]{display:none!important}
+#cad-view{height:410px;position:relative;overflow:hidden;background:#091622;direction:ltr}

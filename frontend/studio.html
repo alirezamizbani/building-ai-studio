@@ -12,8 +12,9 @@
 <label>سازه <input id="structure" type="file" accept=".dxf"></label>
 <label>اندازه‌گذاری نمونه <input id="dimension-sample" type="checkbox"></label>
 </div>
-<nav><button id="show-architecture">معماری</button><button id="show-structure">سازه</button><button id="overlay">Overlay</button><button id="fit">نمای کامل</button></nav>
+<nav><button id="show-architecture">معماری</button><button id="show-structure">سازه</button><button id="overlay">Overlay</button><button id="cad-mode">نمای CAD</button><button id="analytic-mode">نمای هندسی تحلیلی</button><button id="fit">نمای کامل</button></nav>
 <p id="units"></p><p id="status" role="status"></p>
+<p id="cad-status" role="status"></p><div id="cad-view" hidden></div>
 <svg id="map" role="img" aria-label="نمای هندسی XY"></svg>
 <p id="selected"></p>
 <details open><summary>تنظیمات تطبیق محدوده‌ها</summary>

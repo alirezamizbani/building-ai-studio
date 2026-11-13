@@ -2,6 +2,8 @@
 const get = id => document.getElementById(id);
 const drawings = {};
 const geometry = {};
+let cadTicket = 0;
+let cadQueue = Promise.resolve();
 let role = "architecture", view = role, version = 0, selection = null, comparison = null;
 const urls = [];
 const ns = "http://www.w3.org/2000/svg";
@@ -12,6 +14,7 @@ const statuses = {
 };
 
 function reset() {
+  hideCad();
   version += 1;
   selection = comparison = null;
   for (const url of urls.splice(0)) URL.revokeObjectURL(url);
@@ -102,6 +105,7 @@ function render(focus = []) {
 }
 
 function showReferences(refs) {
+  if (!get("cad-view").hidden) hideCad("شاهد در نمای تحلیلی نمایش داده می‌شود.");
   const ref = refs[0];
   if (!ref || !drawings[ref.role]) return;
   role = ref.role;
@@ -149,15 +153,44 @@ for (const side of ["architecture","structure"]) {
     try { await load(side,get(side).files[0],current); }
     catch(error) { if (current === version) get("status").textContent = error.message; }
   });
-  get("show-"+side).onclick = () => { view = role = side; selection = null; get("selected").textContent = ""; render(); };
+  get("show-"+side).onclick = () => { hideCad(); view = role = side; selection = null; get("selected").textContent = ""; render(); };
 }
-get("fit").onclick = () => render();
+function hideCad(message = "") {
+  cadTicket += 1;
+  get("cad-view").hidden = true;
+  get("map").hidden = false;
+  get("cad-status").textContent = message;
+}
+
+get("analytic-mode").onclick = () => hideCad();
+get("cad-mode").onclick = () => {
+  if (view === "overlay" || !drawings[view]) {
+    hideCad("برای نمای CAD یکی از دو نقشه را انتخاب کنید.");
+    return;
+  }
+  const side = view, ticket = ++cadTicket;
+  get("cad-view").hidden = false;
+  get("map").hidden = true;
+  get("cad-status").textContent = "در حال بازکردن DXF…";
+  cadQueue = cadQueue.then(async () => {
+    if (ticket !== cadTicket) return;
+    try {
+      const {showCad} = await import("/cad/viewer.js");
+      if (ticket !== cadTicket) return;
+      await showCad(get("cad-view"), drawings[side], geometry[side].preview_bounding_box);
+      if (ticket === cadTicket) get("cad-status").textContent = "نمای CAD · MLightCAD";
+    } catch {
+      if (ticket === cadTicket) hideCad("نمای CAD در دسترس نیست؛ نمای تحلیلی نمایش داده شد.");
+    }
+  });
+};
+get("fit").onclick = () => { hideCad(); render(); };
 get("overlay").onclick = () => {
   if (!comparison || comparison.comparison_limitation) {
     get("status").textContent = "Overlay به تأیید واحد و دستگاه مشترک و اجرای مقایسه نیاز دارد.";
     return;
   }
-  view = "overlay"; render();
+  hideCad(); view = "overlay"; render();
 };
 get("sample").onclick = async () => {
   const current = reset();
@@ -213,7 +246,7 @@ get("compare").onclick = protect(async () => {
     button.onclick = () => showReferences(refs);
     get("findings").append(button);
   }
-  if (!report.comparison_limitation) view = "overlay";
+  if (!report.comparison_limitation) { hideCad(); view = "overlay"; }
   get("status").textContent = report.comparison_limitation ? "مقایسه ارزیابی نشد. واحد و دستگاه را بررسی کنید." : "مقایسه انجام شد.";
   render();
 });

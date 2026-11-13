@@ -33,6 +33,10 @@ jobs:
           uv python install 3.12
           uv sync --locked
           uv sync --locked --check
+      - name: Build locked DXF viewer
+        run: |
+          npm ci --prefix frontend/cad --ignore-scripts
+          npm run --prefix frontend/cad build
       - name: Exercise the window in headless Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/dxf-browser" --no-audit --no-fund playwright-core@1.51.1
@@ -201,6 +205,21 @@ jobs:
               await page.goto("http://127.0.0.1:8765/studio");
               await page.locator("#sample").click();
               await page.getByText("architecture: 4 · structure: 4", {exact:true}).waitFor();
+              const external = [];
+              page.on("request", request => {
+                if (/^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:8765/")) {
+                  external.push(request.url());
+                }
+              });
+              for (const role of ["architecture", "structure"]) {
+                await page.locator("#show-" + role).click();
+                await page.locator("#cad-mode").click();
+                await page.getByText("نمای CAD · MLightCAD", {exact:true}).waitFor({timeout:25000});
+                await page.locator("#cad-view canvas").first().waitFor({state:"visible"});
+                await page.screenshot({path:"browser-evidence/cad-" + role + ".png"});
+              }
+              await page.locator("#analytic-mode").click();
+              assert.deepEqual(external, []);
               await page.locator("#unit").press("Tab");
               await page.locator("#compare").click();
               await page.getByText("مقایسه انجام شد.", {exact:true}).waitFor();

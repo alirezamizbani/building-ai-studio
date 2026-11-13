@@ -20,6 +20,7 @@ _SAMPLES = {
     "/sample-structure": "structure-columns-r2000.dxf",
     "/sample-dimensions": "dimensions-r2000.dxf",
 }
+_CAD = _FRONTEND / "cad" / "dist"
 _ASSETS = {
     "/studio": ("studio.html", "text/html"),
     "/studio.js": ("studio.js", "text/javascript"),
@@ -79,6 +80,17 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 self._json(200, {"csrf": token})
             elif self.path in _SAMPLES:
                 self._send(200, (_FIXTURES / _SAMPLES[self.path]).read_bytes(), "application/octet-stream")
+            elif self.path.startswith("/cad/"):
+                relative = self.path.removeprefix("/cad/")
+                if not fullmatch(r"(?:assets/)?[A-Za-z0-9_-]+\.(?:js|txt|css)", relative):
+                    self._error(404, "مسیر پیدا نشد.")
+                    return
+                asset = _CAD / relative
+                if not asset.is_file():
+                    self._error(404, "نمایشگر CAD ساخته نشده است.")
+                    return
+                media = {".js": "text/javascript", ".css": "text/css", ".txt": "text/plain"}
+                self._send(200, asset.read_bytes(), media[asset.suffix])
             elif self.path in _ASSETS:
                 filename, media_type = _ASSETS[self.path]
                 self._send(200, (_FRONTEND / filename).read_bytes(), media_type)
