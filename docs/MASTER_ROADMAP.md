@@ -39,6 +39,48 @@ flowchart TD
 
 **قانون خطا:** عیب امنیتی، تخریب داده و نتیجه مهندسی/عددی غلط فوراً مسدودکننده است؛ ایرادات ظاهری غیرمسدودکننده در Backlog بمانند. READY_FOR_USER_TEST با پذیرش واقعی تفاوت دارد.
 
+## Revit Live Manager — هدف محصول و اتصال دیداری به Revit
+
+**نیاز محصول:** هوش مصنوعی گفت‌وگومحور در **Building AI Studio** باید در آینده به نسخهٔ نصب‌شده، قابل استفاده و دارای مجوز Revit روی Windows متصل شود، مدل RVT بازشده را بخواند، مثل دستیار/مدیر BIM در حوزه‌های معماری، سازه، شاسی‌کشی، زیرسازی و نمای ساختمان، تأسیسات مکانیکی و برقی و هماهنگی چندرشته‌ای کار کند و با تأیید کاربر عملیات مجاز را **در خود Revit، جلوی چشم او** اجرا کند. نمایش نتایج فقط در SVG/مرورگر یا تولید IFC به تنهایی پذیرش این هدف نیست. پنجرهٔ گفت‌وگوی Studio و در صورت نیاز یک Dockable Pane در Revit می‌توانند وضعیت عملیات مشترک را نشان دهند.
+
+### فهرست کارهای مورد انتظار — نقشه پوشش قابلیت، نه ادعای پیاده‌سازی
+
+| حوزه | نمونه قابلیت خواندن، کنترل یا ایجاد/ویرایش در صورت پشتیبانی واقعی |
+|---|---|
+| مدیریت BIM و پروژه | سند و View فعال، Levels/Grids، Worksets/Links/Phases، Families/Types/Parameters، Sheets/Schedules/Tags، Revision، Quantity و شواهد تغییر |
+| معماری | دیوار، در، پنجره، کف/سقف، بام، پله، اتاق و فضا؛ نماهای معماری، متریال، دتایل و کنترل هم‌جواری |
+| سازه | ستون، تیر، دال، فونداسیون، مهاربند، شاسی‌کشی و اجزای زیرسازی، هندسه و پارامترها؛ طراحی یا تأیید مقاومت فقط پس از حل‌گر معتبر و داوری |
+| نمای ساختمان | Curtain Wall، Panel/Mullion/Grid، متریال و تیپ‌بندی، فریم و زیرسازی قابل مدل‌سازی، مقدار مصالح، مستندات نما و اتصالات دارای مدل/خانواده معتبر |
+| تأسیسات MEP | HVAC، کانال و لوله و اتصالات، تجهیزات، لوله‌کشی آب و فاضلاب، برق، مدار، پنل، سینی/مسیر کابل و اجزای ایمنی حریق در حد مدل و API |
+| هماهنگی و خروجی | انتخاب/Highlight/Zoom عناصر و View، بررسی برخورد یا نبود فضای لازم، مقایسه نسخه‌ها، Schedule/Sheet/IFC و ذخیره RVT، گزارش قبل/بعد |
+
+«همه امکانات Revit» **هدف پوشش تدریجی** است؛ هر فرمان باید برای نسخه مشخص Revit به‌صورت `SUPPORTED_READ`، `SUPPORTED_WRITE_WITH_APPROVAL`، `READ_ONLY`، `UNSUPPORTED` یا `BLOCKED` طبقه‌بندی شود. امکانات وابسته به License، Family، Plugin شخص ثالث، تحلیل مهندسی یا تعامل محدود UI ممکن است از API عمومی در دسترس نباشند. شبیه‌سازی کنترل Revit در مرورگر با کنترل واقعی مدل اشتباه نشود.
+
+### معماری اتصال و کنترل امن
+
+```mermaid
+flowchart LR
+  USER["کاربر در Studio / Chat"] --> AI["06 Assistant / Coordinator"]
+  AI --> REG["Tool Registry + approval"]
+  REG --> BR["Windows localhost Bridge"]
+  BR --> ADD["Revit .NET Add-in"]
+  ADD --> EVT["ExternalEvent: API context"]
+  EVT --> RVT["Revit open RVT + UI"]
+  RVT --> OBS["Selection / View / Element IDs / Transaction Result"]
+  OBS --> AI
+  OBS --> USER
+```
+
+- **Build-vs-buy:** ابتدا Dynamo/Dynamo Player، ابزارهای آماده Revit و Add-inهای دارای مجوز مناسب را برای اتوماسیون معمولی بررسی کن؛ تنها یک `Thin Revit Add-in` و Bridge محلی برای عملیات لازم و پوشش‌نداده‌شده بساز. API/SDK/MCP واسط هستند، جایگزین Revit فعال روی Windows نیستند.
+- **زمان‌بندی و ایمنی API:** درخواست UI/AI روی نخ دلخواه Revit API اجرا نشود؛ فرمان‌های نیازمند Revit API در Context معتبر `ExternalEvent` اجرا شوند و تغییرات مدل با `Transaction` معتبر و نتیجه صریح Commit/Rollback مدیریت شوند. به جای اجرای آزاد Python/C#/Dynamo تولیدشده توسط مدل، تنها فرمان‌های Allowlist با Schema و Scope ثابت اجرا شوند.
+- **چارچوب عملیات:** `Inspect → Propose → Preview/Diff → User Approve → Execute In Revit → Read-back Verify → Audit/Undo plan`. پیش‌نمایش/خواندن بدون تغییر؛ تغییر مدل فقط پس از تأیید صریح و ثبت Document identity، مدل/نسخه، ElementId/UniqueId، واحد، Worksharing/Ownership، Permission، Target View، نتیجه Transaction و خطا. فایل اصلی پیش از تغییر با Revision/Backup مجاز حفاظت شود؛ Save/Sync/Publish مستقل نیازمند تأیید جدا است.
+- **امنیت:** Bridge فقط روی loopback یا IPC محافظت‌شده؛ Session/CSRF/authentication، عدم پذیرش فرمان‌های دریافتی از DXF/RVT به‌عنوان instruction، عدم اجرای Shell/کد دلخواه و عدم انتشار Credential در Add-in. پیام‌هایی مثل «تمام نقشه را اصلاح کن» ابتدا به برنامه تغییرات محدود، قابل بررسی و مرحله‌ای شکسته شوند.
+- **همگام‌سازی دیداری:** مدل و View واقعاً در Revit باز باشند؛ انتخاب/Highlight/Zoom/تغییر View و مشاهده نتیجه بلافاصله پس از Transaction/Refresh، با ابزار ردیابی Revit و اسکرین‌شات/لاگ آزمون. UI وب صرفاً کنترل/گفت‌وگو/گزارش است؛ برای مشاهده Revit روی کامپیوتر کاربر باید برنامه Revit در همان محیط در دسترس باشد.
+- **معیار پذیرش نسخه آزمایشی:** روی Revit مجاز Windows یک پروژه RVT نمونه باز شود؛ دستیار عناصر یک نما را بخواند، یک جزء را انتخاب/Highlight کند، یک تغییر پارامتریک کم‌خطر را پیشنهاد دهد؛ کاربر پیش‌نمایش و تأیید کند، تغییر **در Revit قابل مشاهده** باشد، read-back مقدار جدید را ثابت کند، Undo/rollback آزموده شود و هیچ فایل بدون مجوز ذخیره نگردد. آزمون صرفاً Mock، IFC یا Windows Runner بدون Revit واقعی = `NOT_TESTED_IN_REVIT`.
+- **اولویت و وضعیت:** طراحی قرارداد و بررسی ابزارهای آماده می‌تواند قبل از فراهم‌شدن مجوز انجام شود؛ اما اتصال زنده، خروجی بومی RVT و آزمون عملی تا **وجود Revit نصب‌شده و دسترسی مجاز** `DEFERRED` هستند. بدون اجازه خرید/نصب/دورزدن مجوز انجام نشود.
+
+منابع اولیه Autodesk: [External Events](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Advanced_Topics/Revit_API_Revit_API_Developers_Guide_Advanced_Topics_External_Events_html.html) · [Dockable Panes](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Advanced_Topics/Revit_API_Revit_API_Developers_Guide_Advanced_Topics_Dockable_Dialog_Panes_html.html) · [Dynamo Player](https://help.autodesk.com/cloudhelp/2026/ENU/RevitDynamo/files/RevitDynamo_Dynamo_Player_html.html)
+
 ## 01. Foundation & Engineering Contracts
 
 - **هدف و خروجی:** قرارداد نسخه‌دار، قابل نصب و قابل آزمون برای همهٔ بخش‌ها.
@@ -78,6 +120,11 @@ flowchart TD
 
 **Universal Engineering Workspace:** UI موجود و MLightCAD را حفظ؛ پروژه/نقشه/لایه/Overlay/IFC/یافته‌ها/نسخه/دانلود/اتصال ابزار و مدل در یک صفحه. دستیار «مشابه تجربه یک ChatGPT توانمند» باید پرسش عمومی و مهندسی آزاد، حافظه مجاز، گفت‌وگوی چندنوبتی، ابزارهای قابل فراخوانی، Streaming، جست‌وجوی مستندات، شاهد کلیک‌پذیر، هزینه و Approval داشته باشد؛ مدل، وب/صدا/تصویر و هر سرویس فقط در صورت Provider و مجوز آزموده‌شده فعال اعلام شوند. **گیت:** تست کاربر با DXF واقعی و سؤال آزاد/محاسباتی؛ PR #25 هنوز پذیرش نشده و 03 کامل نیست.
 
+
+### Revit Live Manager در UI
+
+از همان پنجره گفت‌وگوی Studio، وضعیت `Revit Connected / Not Installed / Needs Permission / Busy / Unsupported`، سند/نمای فعال، فهرست ابزارهای قابل اجرا و Preview/Diff/Approval/Audit نمایش داده شود. انتخاب نتیجه در UI باید با ElementId/UniqueId به انتخاب واقعی Revit و برعکس مرتبط شود؛ هیچ عملیات نوشتنی خودکار بدون تأیید کاربر. این هدف به بخش 06 و 08 متصل است و هنوز IMPLEMENTED نیست.
+
 ## 04. Drawing Intelligence Engine
 
 - **هدف و خروجی:** خواندن DXF/DWG واقعی و استخراج ابعاد، مساحت، دهانه‌ها و هندسه؛ تشخیص معنایی دیوار، در، ستون، تیر، آسانسور و فضا؛ ثبت ناسازگاری معماری و سازه و پاسخ مستند به پرسش مهندس.
@@ -104,6 +151,11 @@ flowchart TD
 
 **یک حقیقت مشترک:** Site/Building/Storey/Element/Relation با شناسه پایدار، SI، دستگاه مختصات، نسخه، SHA، Layer/Handle و روابط. برای BIM واقعی از IfcOpenShell API به‌جای نوشتن موتور IFC استفاده شود؛ IFC GlobalId، مصالح، خصوصیات، LOD/LOI و منشأ نگهداری شوند. **گیت:** DXF evidence → مدل → IFC → بازخوانی مستقل با مختصات/ID/ارتباط معتبر.
 
+
+### نگاشت زنده Revit به مدل مرجع
+
+شناسه عنصر مشترک باید ارتباط `Project/Document Version ↔ Revit UniqueId/ElementId ↔ IFC GlobalId ↔ DXF Evidence` را حفظ کند. تغییر Revit پس از Commit و read-back به‌صورت نسخه‌دار در Canonical Model منعکس شود؛ از هم‌ترازسازی حدسی، وابستگی مطلق به ElementId موقتی یا overwrite داده واقعی جلوگیری شود.
+
 ## 06. Multi-Agent Runtime
 
 - **هدف و خروجی:** Coordinator، نقش‌های توسعه‌پذیر و هستهٔ عمومی مستقل از ساختمان، با مدل‌های محلی و سرویس‌های AI قابل تعویض.
@@ -116,6 +168,11 @@ flowchart TD
 ### جهت‌گیری به‌روز / معیار پذیرش
 
 **یک Orchestrator منتخب:** Council فعلی را در برابر یک Runtime آماده (مثلاً LangGraph یا Agent سطح بالا) با آزمون یکسان بررسی کن؛ n8n فقط در صورت نیاز Workflow/Connector بیرونی باشد. Core شورا مستقل از ساختمان؛ Coordinator و Role Pluginهای معماری، سازه، MEP، مقررات، داور. Adapter مدل محلی (Ollama) و ابری مجاز (مانند Gemini) با tool-calling واقعی، budget، retry، checkpoint، توقف، approval و trace. **گیت:** یک وظیفه غیرساختمانی + یک گردش مهندسی با ۲ Agent و Judge و ابزارهای واقعی؛ بی‌کلید AI_UNAVAILABLE، نه Mock متصل.
+
+
+### کنترل عملیات Revit توسط Assistant
+
+Coordinator عمومی Revit را فقط در قالب ابزار Plugin اختصاصی دامنه بشناسد. Agentها درخواست نوع `inspect/select/preview/modify/verify` بدهند، اما اجرای واقعی از **Allowlisted Tool Adapter** در Bridge Windows و Add-in Revit بگذرد. Scope و Approval برای هر عمل حساس و بودجه زمانی/Queue/Retry قابل پیگیری باشند. Core شورا هیچ وابستگی Revit یا مهندسی نگیرد.
 
 ## 07. Research & Self-Learning Engine
 
@@ -143,6 +200,11 @@ flowchart TD
 
 **تولید به کمک ابزار آماده:** ezdxf برای DXF، IfcOpenShell برای IFC واقعی و مدل مشترک 05؛ چند گزینه پارامتریک با شواهد و محدودیت. Mesh را BIM معرفی نکن. DWG با Adapter قانونی؛ RVT فقط افزونه Revit در محیط مجاز و همچنان DEFERRED. **گیت:** ایجاد DXF و IFC قابل بازکردن با عناصر/خواص واقعی و round-trip مستقل؛ گزینه سازه بدون تحلیل 09 فقط پیشنهادی.
 
+
+### مسیر P08-3 و Revit Live Manager
+
+P08-3 تولید RVT با Revit واقعی را هدف دارد؛ P08-4 مدیریت زنده Revit و اتصال به دستیار داخل Studio را پوشش می‌دهد. ابتدا بررسی Dynamo Player و افزونه‌های موجود، سپس Thin Add-in با ExternalEvent و Transaction. شاسی‌کشی، نما و MEP به‌صورت بسته‌های عملیات قابل توسعه با آزمون و Permission جدا اجرا شوند. **DEFERRED** برای تست زنده باقی است؛ این تغییر مستندات، دسترسی واقعی یا اتصال Revit ایجاد نمی‌کند.
+
 ## 09. Structural Engineering Engine
 
 - **هدف و خروجی:** تحلیل و طراحی سازه با حل‌گر معتبر، گزارش محاسبات، پشتیبانی مقررات ایران و کاربری‌های گوناگون از جمله صنعتی و بیمارستانی؛ اتصال ETABS در صورت دسترسی مجاز.
@@ -169,6 +231,11 @@ flowchart TD
 
 **داور مستقل از تولیدکننده:** صحت هندسه، تطبیق معماری/سازه/MEP، مدل BIM، نتایج Solver، مقررات، اسناد و Artifact؛ شواهد با Hash/Version/Tool/Rule/Tolerance. تفاوت PASS نرم‌افزار، ACCEPTED کاربر و APPROVED مهندس حفظ شود. **گیت:** کشف عیوب تزریق‌شده، طبقه‌بندی UNKNOWN و بازبینی مهندس با audit/rollback.
 
+
+
+### QA مستقل اجرای Revit
+
+قبل/بعد هر عملیات دارای Revit Document Version، UniqueId، کاربر تأییدکننده، پارامتر یا هندسه تغییرکرده، نتیجه Transaction، نشانه Read-back و خروجی مشاهده در View واقعی باشد. تغییرهای پرخطر سازه/نما/MEP و عملیات Save/Sync بدون تأیید مستقل مهندس یا دسترسی لازم نباید APPROVED اعلام شوند.
 
 ## ترتیب اجرای وابستگی‌محور (ده بخش ثابت، موج‌ها متغیر)
 
@@ -232,6 +299,7 @@ flowchart TD
 | P08-1 | 08 | طرح‌های جایگزین معماری و سازه | `PLANNED` | P05-1، P06-1، P09-1 | — | — | — | چند گزینهٔ متمایز، قیود و دلیل مقایسهٔ قابل مشاهده |
 | P08-2 | 08 | خروجی واقعی DXF/DWG/IFC | `PLANNED` | P08-1، P05-1 | — | — | — | بازخوانی فایل‌ها، آزمون هندسه و دادهٔ BIM؛ تأیید ابزار مجاز DWG |
 | P08-3 | 08 | خروجی واقعی RVT از افزونهٔ Revit | `DEFERRED` | P08-2، دسترسی و مجوز Revit | — | — | — | نمونهٔ افزونه و بازکردن پروژهٔ تولیدشده در Revit مجاز |
+| P08-4 | 03 / 05 / 06 / 08 / 10 | Revit Live Manager: ابزارهای معماری، سازه، شاسی‌کشی، نما و MEP با کنترل زنده از Studio | `DEFERRED` | P06-2، P05-1، P08-3، قرارداد Approval و Revit Windows مجاز | — | [طرح API Autodesk](https://help.autodesk.com/cloudhelp/2026/ENU/Revit-API/files/Revit_API_Developers_Guide/Advanced_Topics/Revit_API_Revit_API_Developers_Guide_Advanced_Topics_External_Events_html.html) | — | نسخه اول: Inspect/Select/Preview/Approve/Modify/Read-back/Undo در Revit واقعی؛ گسترش دسته‌های مهندسی با Feature Matrix؛ نیازمند مجوز و آزمون مستقل |
 | P09-1 | 09 | مدل تحلیلی، حل‌گر و طراحی سازه | `PLANNED` | 01.3، P05-1 | — | — | — | نمونهٔ معیار، گزارش محاسبات و مقایسهٔ مستقل نتایج |
 | P09-2 | 09 | مقررات ایران و کاربری‌ها | `PLANNED` | P09-1، 01.4 | — | — | — | مراجع نسخه‌دار، آزمون صنعتی و بیمارستانی، و دادهٔ خاک در صورت نیاز |
 | P09-3 | 09 | اتصال ETABS | `DEFERRED` | P09-1، دسترسی و مجوز ETABS | — | — | — | ورود و خروج مدل در محیط مجاز و تطبیق نتیجه با نمونهٔ معیار |
