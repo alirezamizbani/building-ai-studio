@@ -5,7 +5,7 @@ const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
 mkdirSync("dist/assets", {recursive: true});
 cpSync("node_modules/@mlightcad/cad-simple-viewer/dist/mtext-renderer-worker.js",
   "dist/assets/mtext-renderer-worker.js");
-const notices = [];
+const notices = [readFileSync("MLightCAD-LICENSE.txt", "utf8")];
 for (const [path, dependency] of Object.entries(lock.packages)) {
   if (!path || dependency.dev) continue;
   if (!/^(MIT|ISC|Apache-2\.0|BSD-[23]-Clause|0BSD)$/.test(dependency.license ?? "")) {

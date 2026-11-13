@@ -216,6 +216,7 @@ jobs:
                 await page.locator("#cad-mode").click();
                 await page.getByText("نمای CAD · MLightCAD", {exact:true}).waitFor({timeout:25000});
                 await page.locator("#cad-view canvas").first().waitFor({state:"visible"});
+                assert.ok(await page.locator("#cad-view canvas").first().evaluate(c => c.width > 100 && c.height > 100));
                 await page.screenshot({path:"browser-evidence/cad-" + role + ".png"});
               }
               await page.locator("#analytic-mode").click();

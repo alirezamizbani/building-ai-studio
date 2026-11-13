@@ -53,7 +53,10 @@ def create_server(port: int) -> ThreadingHTTPServer:
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'none'; script-src 'self'; style-src 'self'; "
+                "default-src 'none'; script-src 'self'; "
+                + ("style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: blob:; "
+                   if self.path == "/studio" else "style-src 'self'; ")
+                +
                 "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             )
             self.end_headers()

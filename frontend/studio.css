@@ -7,12 +7,12 @@ aside{display:grid;gap:1rem;align-content:start}h2{margin:0 0 .6rem;font-size:1.
 button,input,textarea{font:inherit;color:inherit;background:#192c3e;border:1px solid #567084;border-radius:.4rem;padding:.35rem .6rem}
 button{cursor:pointer}button:hover{background:#29465b}button:disabled{opacity:.5}a{color:#8ce2d2}
 label{display:block}.controls label{display:grid;gap:.2rem}.controls input{max-width:15rem}
-svg{width:100%;height:410px;background:#091622;border:1px solid #34485a;display:block;direction:ltr}
-svg .architecture{stroke:#70dec8}svg .structure{stroke:#c6abff;stroke-dasharray:7 4}
-svg polygon,svg polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
-svg .selected{stroke:#ffcb70;stroke-width:4}#findings button{display:block;width:100%;text-align:right;margin-bottom:.4rem}
+#map{width:100%;height:410px;background:#091622;border:1px solid #34485a;display:block;direction:ltr}
+#map .architecture{stroke:#70dec8}#map .structure{stroke:#c6abff;stroke-dasharray:7 4}
+#map polygon,#map polyline{fill:none;stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
+#map .selected{stroke:#ffcb70;stroke-width:4}#findings button{display:block;width:100%;text-align:right;margin-bottom:.4rem}
 #answer,#findings{overflow-wrap:anywhere}textarea{display:block;width:100%;margin-block:.4rem}
-@media(max-width:800px){main{grid-template-columns:1fr}svg{height:330px}}
+@media(max-width:800px){main{grid-template-columns:1fr}#map{height:330px}}
 
 
 [hidden]{display:none!important}
