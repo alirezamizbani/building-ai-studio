@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from hmac import compare_digest
 from pathlib import Path
 
 from building_ai.contracts.artifacts import (
@@ -14,16 +15,19 @@ from building_ai.drawing.crosscheck_dimensions import crosscheck_dimension_lines
 from building_ai.foundation.identifiers import new_uuid
 from building_ai.foundation.time_utils import utc_now
 
-from .dxf_file_job import _read_input
+from .dxf_file_job import _read_input, _validate_filename
 
 _REPORT = "dxf-crosscheck.json"
 
 
-def run_crosscheck_job(
-    input_dir: Path, filename: str, output_dir: Path, *,
-    association_tolerance: float, measurement_tolerance: float,
-) -> None:
-    data = _read_input(input_dir, filename)
+def build_crosscheck_outputs(
+    data: bytes, filename: str, *, association_tolerance: float, measurement_tolerance: float,
+    expected_sha256: str | None = None,
+) -> dict[str, bytes]:
+    _validate_filename(filename)
+    digest = sha256_bytes(data)
+    if expected_sha256 is not None and not compare_digest(digest, expected_sha256):
+        raise ValueError("DXF differs from the geometry analysis input")
     findings = crosscheck_dimension_lines_bytes(
         data, association_tolerance=association_tolerance, measurement_tolerance=measurement_tolerance,
     )
@@ -35,7 +39,7 @@ def run_crosscheck_job(
         media_type="image/vnd.dxf",
         storage_key="dxf-input/source.dxf",
         size_bytes=len(data),
-        sha256_hex=sha256_bytes(data),
+        sha256_hex=digest,
         created_at=now,
     )
     findings["source_artifact"] = source.model_dump(mode="json")
@@ -51,11 +55,21 @@ def run_crosscheck_job(
         created_at=now,
         source_artifact_ids=(source.artifact_id,),
     )
-    outputs = {
+    return {
         "dxf-input-manifest.json": source.model_dump_json(indent=2).encode() + b"\n",
         "dxf-crosscheck-manifest.json": manifest.model_dump_json(indent=2).encode() + b"\n",
         _REPORT: report,
     }
+
+
+def run_crosscheck_job(
+    input_dir: Path, filename: str, output_dir: Path, *,
+    association_tolerance: float, measurement_tolerance: float,
+) -> None:
+    outputs = build_crosscheck_outputs(
+        _read_input(input_dir, filename), filename,
+        association_tolerance=association_tolerance, measurement_tolerance=measurement_tolerance,
+    )
     output_dir.mkdir(parents=True, exist_ok=True)
     paths = {output_dir / name: content for name, content in outputs.items()}
     for path in paths:

@@ -6,6 +6,8 @@ on:
       - frontend/**
       - src/building_ai/drawing/**
       - gateway/fixtures/rectangle-r2000.dxf
+      - gateway/dxf_crosscheck_job.py
+      - gateway/fixtures/dimension-line-crosscheck-r2000.dxf
       - gateway/dxf_web_app.py
       - gateway/dxf_file_job.py
       - .github/workflows/dxf-browser-acceptance.yml
@@ -137,6 +139,64 @@ jobs:
               await page.screenshot({ path: "browser-evidence/dxf-polylines.png", fullPage: true });
               await verifyDownloads(rectangle);
               console.log("PASS: rectangle perimeter 14, area 12, open path and six SVG segments.");
+              const fixtureReview = "gateway/fixtures/dimension-line-crosscheck-r2000.dxf";
+              await page.locator("#file").setInputFiles(fixtureReview);
+              await page.locator("#submit").click();
+              await page.locator("#review").waitFor({state: "visible"});
+              await page.locator("#review-submit").click();
+              await page.getByText("بررسی انجام شد.", {exact: true}).waitFor();
+              for (const [status, count] of Object.entries({
+                CANDIDATE_CONSISTENT: 2, CANDIDATE_DISCREPANCY: 1,
+                MULTIPLE_CANDIDATES: 1, NO_CANDIDATE: 1, NOT_EVALUATED: 2,
+              })) assert.equal(await page.locator('#findings [data-status="' + status + '"]').count(), count);
+              const difference = page.locator('[data-status="CANDIDATE_DISCREPANCY"]');
+              assert.match(await difference.innerText(), /DIMENSION: 5\.04/);
+              assert.match(await difference.innerText(), /LINE: 5 · اختلاف: 0\.04/);
+              assert.match(await page.locator("#findings").innerText(), /متن دستی نیازمند بررسی: 999/);
+              assert.equal(await page.locator('[data-status="MULTIPLE_CANDIDATES"] button').count(), 2);
+              await difference.locator("button").click();
+              assert.equal(await page.locator('#preview [data-line-index="2"].selected').count(), 1);
+              await page.screenshot({path: "browser-evidence/dxf-dimension-review.png", fullPage: true});
+              const downloaded = {};
+              for (const name of ["dxf-crosscheck.json", "dxf-input-manifest.json", "dxf-crosscheck-manifest.json"]) {
+                const pending = page.waitForEvent("download");
+                await page.locator('#review-downloads a[download="' + name + '"]').click();
+                const download = await pending;
+                assert.equal(download.suggestedFilename(), name);
+                assert.equal(await download.failure(), null);
+                downloaded[name] = await readFile(await download.path());
+              }
+              const reviewBytes = downloaded["dxf-crosscheck.json"];
+              const source = JSON.parse(downloaded["dxf-input-manifest.json"]);
+              const manifest = JSON.parse(downloaded["dxf-crosscheck-manifest.json"]);
+              assert.equal(manifest.sha256_hex, digest(reviewBytes));
+              assert.equal(manifest.size_bytes, reviewBytes.length);
+              assert.deepEqual(manifest.source_artifact_ids, [source.artifact_id]);
+              assert.deepEqual(JSON.parse(reviewBytes).source_artifact, source);
+              const bytes = await readFile(fixtureReview);
+              assert.equal(source.sha256_hex, digest(bytes));
+              assert.equal(source.size_bytes, bytes.length);
+              const rejected = await page.evaluate(async ({bytes, digest}) => {
+                const {csrf} = await (await fetch("/session")).json();
+                const headers = {
+                  "Content-Type": "application/octet-stream", "X-CSRF-Token": csrf,
+                  "X-DXF-Filename": "706c616e2e647866", "X-Input-SHA256": digest,
+                  "X-Association-Tolerance": "-1", "X-Measurement-Tolerance": "0.005",
+                };
+                return (await fetch("/crosscheck", {method: "POST", headers, body: new Uint8Array(bytes)})).status;
+              }, {bytes: [...bytes], digest: source.sha256_hex});
+              assert.equal(rejected, 400);
+              await page.locator("#submit").click();
+              await page.locator("#review").waitFor({state: "visible"});
+              assert.equal(await page.locator("#findings li").count(), 0);
+              await page.locator("#review-submit").click();
+              await page.getByText("بررسی انجام شد.", {exact: true}).waitFor();
+              await page.locator("#file").setInputFiles(fixture);
+              assert.equal(await page.locator("#review").isVisible(), false);
+              await page.locator("#submit").click();
+              await page.locator("#review").waitFor({state: "visible"});
+              assert.equal(await page.locator("#review-downloads a").count(), 0);
+              console.log("PASS: findings, SVG selection, three linked downloads, invalid tolerance and reset.");
               assert.deepEqual(errors, []);
               console.log("PASS: RTL, metrics, two SVG projections, HTTP 400/403, recovery, zero JS exceptions.");
             } finally {
