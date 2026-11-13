@@ -1,4 +1,5 @@
 import json
+from contextlib import closing
 from hashlib import sha256
 from http.client import HTTPConnection
 from pathlib import Path
@@ -22,7 +23,7 @@ def client(monkeypatch):
         thread.start()
         try:
             port = server.server_port
-            with HTTPConnection("127.0.0.1", port, timeout=10) as connection:
+            with closing(HTTPConnection("127.0.0.1", port, timeout=10)) as connection:
                 connection.request("GET", "/session")
                 token = json.loads(connection.getresponse().read())["csrf"]
 
