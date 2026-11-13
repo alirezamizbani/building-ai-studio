@@ -17,3 +17,12 @@ svg line { stroke: #005e52; stroke-width: 2; }
 svg circle { fill: #005e52; }
 a { color: #005e52; }
 :focus-visible { outline: 3px solid #9a4700; outline-offset: 3px; }
+
+
+#review { margin-top: 1rem; }
+#review input { width: 7rem; }
+#findings li { margin-block: .6rem; overflow-wrap: anywhere; }
+#findings button { margin-inline-start: .5rem; }
+#review-downloads { display: flex; flex-wrap: wrap; gap: 1rem; }
+#preview line.selected { stroke: #b34500; stroke-width: 6; }
+#preview circle.selected { fill: #b34500; stroke: #b34500; stroke-width: 4; }

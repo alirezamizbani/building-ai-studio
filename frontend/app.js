@@ -2,6 +2,9 @@
 
 const get = (id) => document.getElementById(id);
 const urls = [];
+const reviewUrls = [];
+let generation = 0;
+let analyzed = null;
 const svgNamespace = "http://www.w3.org/2000/svg";
 const files = {
   "dxf-analysis.json": "گزارش تحلیل",
@@ -23,7 +26,7 @@ function preview(analysis) {
   const segments = [];
   for (const line of analysis.lines) {
     if (segments.length === 2000) break;
-    segments.push([line.start, line.end]);
+    segments.push([line.start, line.end, segments.length]);
   }
   let count = analysis.line_count;
   for (const polyline of analysis.polylines) {
@@ -54,13 +57,14 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
-  for (const [start, end] of segments) {
+  for (const [start, end, index] of segments) {
     const [x1, y1] = project(start);
     const [x2, y2] = project(end);
     const samePoint = x1 === x2 && y1 === y2;
     const element = document.createElementNS(svgNamespace, samePoint ? "circle" : "line");
     const attrs = samePoint ? {cx: x1, cy: y1, r: 3} : {x1, y1, x2, y2};
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
+    if (index !== undefined) element.dataset.lineIndex = index;
     svg.append(element);
   }
 }
@@ -69,12 +73,9 @@ get("form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const file = get("file").files[0];
   if (!file) return;
+  const current = resetAnalysis();
   get("submit").disabled = true;
-  get("results").hidden = true;
   get("status").textContent = "در حال تحلیل…";
-  for (const url of urls.splice(0)) URL.revokeObjectURL(url);
-  get("downloads").replaceChildren();
-  get("metrics").replaceChildren();
   try {
     if (file.size > 2000000) throw new Error("حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.");
     const session = await fetch("/session");
@@ -90,7 +91,8 @@ get("form").addEventListener("submit", async (event) => {
     });
     const outputs = await response.json();
     if (!response.ok) throw new Error(outputs.error);
-    const {analysis} = JSON.parse(outputs["dxf-analysis.json"]);
+    if (current !== generation) return;
+    const {analysis, source_artifact: source} = JSON.parse(outputs["dxf-analysis.json"]);
     metric("تعداد LINE", analysis.line_count);
     metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count - analysis.polylines.length);
     for (const [kind, count] of Object.entries(analysis.unsupported_entity_counts)) metric(kind, count);
@@ -123,11 +125,141 @@ get("form").addEventListener("submit", async (event) => {
       link.textContent = label;
       get("downloads").append(link);
     }
+    analyzed = {file, digest: source.sha256_hex, csrf, filename};
+    get("review").hidden = false;
     get("results").hidden = false;
     get("status").textContent = "تحلیل انجام شد.";
   } catch (error) {
+    if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;
   } finally {
-    get("submit").disabled = false;
+    if (current === generation) get("submit").disabled = false;
+  }
+});
+
+
+const labels = {
+  CANDIDATE_CONSISTENT: "نامزد سازگار",
+  CANDIDATE_DISCREPANCY: "اختلاف عددی در نامزد هندسی؛ نیازمند بررسی",
+  MULTIPLE_CANDIDATES: "چند نامزد؛ ارتباط نیازمند بررسی",
+  NO_CANDIDATE: "بدون نامزد",
+  NOT_EVALUATED: "خارج از پوشش",
+  LIMIT_EXCEEDED: "سقف بررسی",
+};
+
+function clearReview() {
+  for (const url of reviewUrls.splice(0)) URL.revokeObjectURL(url);
+  for (const id of ["review-counts", "findings", "review-downloads"]) get(id).replaceChildren();
+  get("preview").querySelector(".selected")?.classList.remove("selected");
+  get("candidate-preview").textContent = "";
+  get("review-status").textContent = "";
+}
+
+function resetAnalysis() {
+  generation += 1;
+  analyzed = null;
+  clearReview();
+  get("review").hidden = true;
+  get("review-submit").disabled = false;
+  get("results").hidden = true;
+  for (const url of urls.splice(0)) URL.revokeObjectURL(url);
+  get("downloads").replaceChildren();
+  get("metrics").replaceChildren();
+  get("preview").replaceChildren();
+  return generation;
+}
+
+get("file").addEventListener("change", () => {
+  resetAnalysis();
+  get("submit").disabled = false;
+  get("status").textContent = "";
+});
+
+function showFindings(report) {
+  const counts = Object.fromEntries(Object.keys(labels).map((status) => [status, 0]));
+  for (const {dimension, status, candidates} of report.findings) {
+    counts[status] += 1;
+    const item = document.createElement("li");
+    item.dataset.status = status;
+    const summary = document.createElement("strong");
+    summary.textContent = labels[status];
+    item.append(summary);
+    const evidence = document.createElement("p");
+    evidence.textContent = [
+      `DIMENSION: ${dimension.geometry_measurement ?? "—"}`,
+      `لایه: ${dimension.layer} · Handle: ${dimension.source_handle ?? "—"}`,
+      dimension.display_value_status === "TEXT_OVERRIDE_REVIEW_REQUIRED"
+        ? `متن دستی نیازمند بررسی: ${dimension.raw_dimension_text}` : "",
+    ].filter(Boolean).join(" | ");
+    item.append(evidence);
+    for (const candidate of candidates) {
+      const {line, modelspace_line_index: index, absolute_length_difference: difference} = candidate;
+      const row = document.createElement("p");
+      row.textContent = `LINE: ${line.length} · اختلاف: ${Number(difference.toPrecision(12))} · لایه: ${line.layer} · Handle: ${line.handle ?? "—"}`;
+      const segment = get("preview").querySelector(`[data-line-index="${index}"]`);
+      if (segment) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "نمایش خط در پیش‌نمایش";
+        button.addEventListener("click", () => {
+          get("preview").querySelector(".selected")?.classList.remove("selected");
+          segment.classList.add("selected");
+          get("candidate-preview").textContent = `خط انتخاب‌شده: ${line.handle ?? index + 1}`;
+          get("preview").scrollIntoView({block: "nearest"});
+        });
+        row.append(button);
+      } else {
+        row.append(" · خارج از محدوده پیش‌نمایش");
+      }
+      item.append(row);
+    }
+    get("findings").append(item);
+  }
+  for (const [status, label] of Object.entries(labels)) {
+    const item = document.createElement("li");
+    item.textContent = `${label} (${counts[status]})`;
+    get("review-counts").append(item);
+  }
+}
+
+get("review-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!analyzed) return;
+  const current = generation;
+  const {file, digest, csrf, filename} = analyzed;
+  clearReview();
+  get("review-submit").disabled = true;
+  get("review-status").textContent = "در حال بررسی…";
+  try {
+    const response = await fetch("/crosscheck", {
+      method: "POST",
+      headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": csrf,
+        "X-DXF-Filename": filename, "X-Input-SHA256": digest,
+        "X-Association-Tolerance": get("association").value,
+        "X-Measurement-Tolerance": get("measurement").value},
+      body: file,
+    });
+    const outputs = await response.json();
+    if (current !== generation) return;
+    if (!response.ok) throw new Error(outputs.error);
+    const report = JSON.parse(outputs["dxf-crosscheck.json"]);
+    const source = JSON.parse(outputs["dxf-input-manifest.json"]);
+    if (report.sha256_hex !== digest || source.sha256_hex !== digest) {
+      throw new Error("هش فایل با تحلیل فعلی تطبیق ندارد.");
+    }
+    showFindings(report);
+    for (const [name, content] of Object.entries(outputs)) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([content], {type: "application/json"}));
+      reviewUrls.push(link.href);
+      link.download = name;
+      link.textContent = name;
+      get("review-downloads").append(link);
+    }
+    get("review-status").textContent = "بررسی انجام شد.";
+  } catch (error) {
+    if (current === generation) get("review-status").textContent = error.message;
+  } finally {
+    if (current === generation) get("review-submit").disabled = false;
   }
 });

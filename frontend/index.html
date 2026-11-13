@@ -22,8 +22,24 @@
     <h2>پیش‌نمایش خطوط در صفحهٔ XY</h2>
     <p id="preview-note"></p>
     <svg id="preview" viewBox="0 0 800 440" role="img" aria-label="پیش‌نمایش دوبعدی خطوط"></svg>
+    <p id="candidate-preview" role="status"></p>
     <h2>دانلود JSON</h2>
     <div id="downloads"></div>
+  </section>
+  <section id="review" hidden aria-labelledby="review-title">
+    <h2 id="review-title">بررسی اندازه‌گذاری نقشه</h2>
+    <p>تلرانس‌ها آزمایشی و در واحد خام ترسیم‌اند.</p>
+    <form id="review-form">
+      <label for="association">تلرانس اتصال</label>
+      <input id="association" type="number" min="0" step="any" value="0.05" required>
+      <label for="measurement">تلرانس اندازه‌گیری</label>
+      <input id="measurement" type="number" min="0" step="any" value="0.005" required>
+      <button id="review-submit" type="submit">اجرای بررسی</button>
+    </form>
+    <p id="review-status" role="status"></p>
+    <ul id="review-counts"></ul>
+    <ol id="findings"></ol>
+    <div id="review-downloads"></div>
   </section>
 </main>
 </body>

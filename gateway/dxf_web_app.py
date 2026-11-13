@@ -6,7 +6,9 @@ import secrets
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from re import fullmatch
 
+from .dxf_crosscheck_job import build_crosscheck_outputs
 from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
 
 _FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
@@ -72,7 +74,7 @@ def create_server(port: int) -> ThreadingHTTPServer:
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
-            if self.path != "/analyze":
+            if self.path not in {"/analyze", "/crosscheck"}:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
@@ -117,9 +119,28 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 self._error(400, "دریافت فایل کامل نشد.")
                 return
             try:
-                outputs = build_dxf_outputs(data, filename)
+                if self.path == "/crosscheck":
+                    values = []
+                    for name in ("X-Association-Tolerance", "X-Measurement-Tolerance", "X-Input-SHA256"):
+                        header = self.headers.get_all(name, [])
+                        if len(header) != 1 or len(header[0]) > 64:
+                            raise ValueError
+                        values.append(header[0])
+                    association, measurement, digest = values
+                    if not fullmatch("[0-9a-f]{64}", digest):
+                        raise ValueError
+                    outputs = build_crosscheck_outputs(
+                        data, filename, association_tolerance=float(association),
+                        measurement_tolerance=float(measurement), expected_sha256=digest,
+                    )
+                else:
+                    outputs = build_dxf_outputs(data, filename)
             except ValueError:
-                self._error(400, "نام فایل یا محتوای DXF معتبر نیست.")
+                message = (
+                    "فایل باید با تحلیل فعلی یکسان و تلرانس‌ها متناهی و نامنفی باشند."
+                    if self.path == "/crosscheck" else "نام فایل یا محتوای DXF معتبر نیست."
+                )
+                self._error(400, message)
                 return
             self._json(200, {name: content.decode("utf-8") for name, content in outputs.items()})
 
