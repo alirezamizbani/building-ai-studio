@@ -7,12 +7,23 @@ from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from re import fullmatch
+from threading import BoundedSemaphore
 
+from .drawing_assistant import execute
 from .dxf_crosscheck_job import build_crosscheck_outputs
 from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
 
 _FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+_FIXTURES = Path(__file__).resolve().parent / "fixtures"
+_SAMPLES = {
+    "/sample-architecture": "architecture-columns-r2000.dxf",
+    "/sample-structure": "structure-columns-r2000.dxf",
+    "/sample-dimensions": "dimensions-r2000.dxf",
+}
 _ASSETS = {
+    "/studio": ("studio.html", "text/html"),
+    "/studio.js": ("studio.js", "text/javascript"),
+    "/studio.css": ("studio.css", "text/css"),
     "/": ("index.html", "text/html"),
     "/app.js": ("app.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),
@@ -22,6 +33,7 @@ _ASSETS = {
 def create_server(port: int) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
+    slots = BoundedSemaphore(2)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
@@ -65,6 +77,8 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 return
             if self.path == "/session":
                 self._json(200, {"csrf": token})
+            elif self.path in _SAMPLES:
+                self._send(200, (_FIXTURES / _SAMPLES[self.path]).read_bytes(), "application/octet-stream")
             elif self.path in _ASSETS:
                 filename, media_type = _ASSETS[self.path]
                 self._send(200, (_FRONTEND / filename).read_bytes(), media_type)
@@ -74,7 +88,7 @@ def create_server(port: int) -> ThreadingHTTPServer:
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
-            if self.path not in {"/analyze", "/crosscheck"}:
+            if self.path not in {"/analyze", "/crosscheck", "/studio-api"}:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
@@ -95,6 +109,9 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
+            if self.path == "/studio-api":
+                self._studio(length)
+                return
             if length > MAX_INPUT_BYTES:
                 self._error(413, "حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.")
                 return
@@ -143,6 +160,28 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 self._error(400, message)
                 return
             self._json(200, {name: content.decode("utf-8") for name, content in outputs.items()})
+
+        def _studio(self, length: int) -> None:
+            if length > 5_350_000:
+                self._error(413, "حجم درخواست بیش از حد مجاز است.")
+                return
+            if self.headers.get_all("Content-Type") != ["application/json"]:
+                self._error(415, "درخواست JSON لازم است.")
+                return
+            if not slots.acquire(blocking=False):
+                self._error(429, "سرویس مشغول است.")
+                return
+            try:
+                data = self.rfile.read(length)
+                if len(data) != length:
+                    raise ValueError
+                result = execute(json.loads(data))
+            except (ValueError, KeyError, TypeError, AttributeError, ArithmeticError, OSError):
+                self._error(400, "فایل یا تنظیمات درخواست معتبر نیست.")
+            else:
+                self._json(200, result)
+            finally:
+                slots.release()
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 

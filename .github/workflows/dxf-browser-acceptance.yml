@@ -9,6 +9,7 @@ on:
       - gateway/dxf_crosscheck_job.py
       - gateway/fixtures/dimension-line-crosscheck-r2000.dxf
       - gateway/dxf_web_app.py
+      - gateway/drawing_assistant.py
       - gateway/dxf_file_job.py
       - .github/workflows/dxf-browser-acceptance.yml
 
@@ -197,6 +198,57 @@ jobs:
               await page.locator("#review").waitFor({state: "visible"});
               assert.equal(await page.locator("#review-downloads a").count(), 0);
               console.log("PASS: findings, SVG selection, three linked downloads, invalid tolerance and reset.");
+              await page.goto("http://127.0.0.1:8765/studio");
+              await page.locator("#sample").click();
+              await page.waitForFunction(() => document.querySelector("#unit").value === "4");
+              await page.locator("#compare").click();
+              await page.getByText("مقایسه انجام شد.", {exact:true}).waitFor();
+              for (const status of ["MATCH","POSITION_DISCREPANCY","SIZE_DISCREPANCY","NO_MATCH"]) {
+                assert.equal(await page.locator('#findings [data-status="' + status + '"]').count(), 1);
+              }
+              assert.equal(await page.locator("#map polygon").count(), 7);
+              await page.locator('[data-status="POSITION_DISCREPANCY"]').click();
+              assert.equal(await page.locator("#map .selected").count(), 2);
+              const ask = async (question, expected, status = "ANSWERED") => {
+                await page.locator("#question").fill(question);
+                await page.locator("#chat button").click();
+                await page.locator("#answer p").waitFor();
+                assert.equal(await page.locator("#answer").getAttribute("data-status"), status);
+                assert.ok((await page.locator("#answer p").innerText()).includes(expected));
+              };
+              await ask("این نقشه چند ستون معرفی‌شده دارد؟", "4 محدوده");
+              await ask("کدام ستون‌های معماری و سازه اختلاف موقعیت دارند؟", "50");
+              await ask("بزرگ‌ترین جابه‌جایی مرکز ستون‌ها چقدر است؟", "50");
+              await ask("ابعاد ستون متفاوت در دو نقشه چقدر است؟", "500 × 700");
+              await ask("این اختلاف از کدام فایل و Layer و Handle استخراج شده؟", "architecture.dxf");
+              await page.screenshot({path:"browser-evidence/drawing-assistant.png", fullPage:true});
+              await page.locator("#answer button").first().click();
+              await ask("همان ستون را روی نقشه نشان بده", "شاهد انتخاب‌شده");
+              await page.locator('[data-status="MATCH"]').click();
+              await ask("مساحت مستطیل بسته انتخاب‌شده چقدر است؟", "240000");
+              await ask("آیا این سازه در برابر زلزله ایمن است؟", "سیستم باربر", "NOT_EVALUATED");
+              const artifacts = {};
+              for (const name of ["column-crosscheck.json","column-crosscheck-manifest.json"]) {
+                const event = page.waitForEvent("download");
+                await page.locator('#downloads a[download="' + name + '"]').click();
+                const download = await event;
+                artifacts[name] = await readFile(await download.path());
+              }
+              const comparisonBytes = artifacts["column-crosscheck.json"];
+              const comparisonManifest = JSON.parse(artifacts["column-crosscheck-manifest.json"]);
+              assert.equal(comparisonManifest.sha256_hex, digest(comparisonBytes));
+              assert.equal(comparisonManifest.size_bytes, comparisonBytes.length);
+              for (const role of ["architecture","structure"]) {
+                const bytes = await readFile("gateway/fixtures/" + role + "-columns-r2000.dxf");
+                assert.equal(comparisonManifest.sources[role].sha256_hex, digest(bytes));
+              }
+              await page.locator("#dimension-sample").check();
+              await page.waitForFunction(() => document.querySelector("#units").textContent.includes("UNKNOWN"));
+              assert.equal(await page.locator("#answer p").count(), 0);
+              await ask("در کدام اندازه‌گذاری متن دستی با هندسه متفاوت است؟", "999");
+              assert.equal(await page.locator("#ai").innerText(), "AI_UNAVAILABLE");
+              assert.deepEqual(errors, []);
+              console.log("PASS: studio overlay, eight questions, focus, comparison downloads and stale selection reset.");
               assert.deepEqual(errors, []);
               console.log("PASS: RTL, metrics, two SVG projections, HTTP 400/403, recovery, zero JS exceptions.");
             } finally {

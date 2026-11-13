@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building AI Studio</title><link rel="stylesheet" href="/studio.css"><script defer src="/studio.js"></script></head>
+<body>
+<header><h1>استودیوی نقشهٔ ساختمان</h1><button id="sample">باز کردن پروژه نمونه</button><a href="/">تحلیل تک‌نقشه</a></header>
+<main>
+<section>
+<h2>نقشه‌ها</h2>
+<div class="controls">
+<label>معماری <input id="architecture" type="file" accept=".dxf"></label>
+<label>سازه <input id="structure" type="file" accept=".dxf"></label>
+<label>اندازه‌گذاری نمونه <input id="dimension-sample" type="checkbox"></label>
+</div>
+<nav><button id="show-architecture">معماری</button><button id="show-structure">سازه</button><button id="overlay">Overlay</button><button id="fit">نمای کامل</button></nav>
+<p id="units"></p><p id="status" role="status"></p>
+<svg id="map" role="img" aria-label="نمای هندسی XY"></svg>
+<p id="selected"></p>
+<details open><summary>تنظیمات تطبیق محدوده‌ها</summary>
+<div class="controls">
+<label>لایهٔ معماری <input id="arch-layers"></label><label>لایهٔ سازه <input id="struct-layers"></label>
+<label>کد واحد تأییدشده <input id="unit" type="number" min="1" max="24"></label>
+<label>شناسهٔ دستگاه معماری <input id="arch-frame"></label><label>شناسهٔ دستگاه سازه <input id="struct-frame"></label>
+<label>مدرک مبدأ، محورها و تراز <input id="evidence"></label>
+<label>شعاع جست‌وجو <input id="radius" type="number" min="0" step="any" value="100"></label>
+<label>تلرانس موقعیت <input id="position" type="number" min="0" step="any" value="2"></label>
+<label>تلرانس ابعاد <input id="size" type="number" min="0" step="any" value="2"></label>
+</div>
+<p>آستانه‌ها آزمایشی و در واحد خام نقشه‌اند.</p><button id="compare">اجرای مقایسه</button>
+<div id="downloads"></div></details>
+</section>
+<aside>
+<section><h2>یافته‌ها</h2><div id="findings"></div></section>
+<section><h2>گفت‌وگو با نقشه</h2><p id="ai">AI_UNAVAILABLE · ابزارهای محلی در دسترس‌اند.</p>
+<form id="chat"><label for="question">پرسش فارسی</label><textarea id="question" required maxlength="500"></textarea>
+<label><input id="consent" type="checkbox"> اجازهٔ ارسال متن پرسش به Gemini در صورت نیاز</label>
+<button>پرسیدن</button></form><div id="answer" aria-live="polite"></div></section>
+</aside>
+</main>
+</body></html>
