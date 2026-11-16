@@ -1,0 +1,1075 @@
+{
+  "decision": "UNSUITABLE",
+  "before": {
+    "core": {
+      "rooms": [
+        {
+          "id": "L0.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 11.75,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 0.0
+        },
+        {
+          "id": "L0.1.1",
+          "valid": false,
+          "validity": "Self-intersection[-0.1 3.2]",
+          "shoelace_m2_not_accepted_if_invalid": 27.25,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        },
+        {
+          "id": "L0.1.2",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 20.125,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 2.0
+        },
+        {
+          "id": "L0.1.3",
+          "valid": false,
+          "validity": "Ring Self-intersection[0.5 6]",
+          "shoelace_m2_not_accepted_if_invalid": 2.875,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        },
+        {
+          "id": "L1.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 11.75,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 0.0
+        },
+        {
+          "id": "L1.1.1",
+          "valid": false,
+          "validity": "Self-intersection[-0.1 3.2]",
+          "shoelace_m2_not_accepted_if_invalid": 22.25,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        },
+        {
+          "id": "L1.1.2",
+          "valid": false,
+          "validity": "Ring Self-intersection[0.5 6]",
+          "shoelace_m2_not_accepted_if_invalid": 20.75,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        }
+      ],
+      "invalid_rooms": 4,
+      "positive_overlaps_among_valid_rooms": [
+        {
+          "ids": [
+            "L0.1",
+            "L0.1.2"
+          ],
+          "area_m2": 0.125
+        }
+      ]
+    },
+    "web": {
+      "rooms": [
+        {
+          "id": "L0.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 11.5,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 0.0
+        },
+        {
+          "id": "L0.1.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 28.375,
+          "outside_site_m2": 4.8625,
+          "inside_courtyard_m2": 0.0625
+        },
+        {
+          "id": "L0.1.2",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 20.0,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 1.3333333333333333
+        },
+        {
+          "id": "L0.1.3",
+          "valid": false,
+          "validity": "Self-intersection[1.25 6.25]",
+          "shoelace_m2_not_accepted_if_invalid": 3.375,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        },
+        {
+          "id": "L1.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 11.5,
+          "outside_site_m2": 0.0,
+          "inside_courtyard_m2": 0.0
+        },
+        {
+          "id": "L1.1.1",
+          "valid": true,
+          "validity": "Valid Geometry",
+          "shoelace_m2_not_accepted_if_invalid": 23.5,
+          "outside_site_m2": 3.820833333333333,
+          "inside_courtyard_m2": 0.0625
+        },
+        {
+          "id": "L1.1.2",
+          "valid": false,
+          "validity": "Ring Self-intersection[8 6.5]",
+          "shoelace_m2_not_accepted_if_invalid": 21.25,
+          "outside_site_m2": null,
+          "inside_courtyard_m2": null
+        }
+      ],
+      "invalid_rooms": 2,
+      "positive_overlaps_among_valid_rooms": [
+        {
+          "ids": [
+            "L0.1",
+            "L0.1.2"
+          ],
+          "area_m2": 0.20833333333333337
+        },
+        {
+          "ids": [
+            "L0.1.1",
+            "L0.1.2"
+          ],
+          "area_m2": 0.08333333333333337
+        }
+      ]
+    }
+  },
+  "after_diagnostic_cell_model": {
+    "topology_and_accounting_pass": true,
+    "errors": [],
+    "all_allocations_within_5_percent": false,
+    "rooms": [
+      {
+        "id": "L0.1",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 12.0,
+        "target_m2": 12.0,
+        "target_relative_error": 0.0,
+        "within_5_percent_target": true,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L0.1.1",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 23.0,
+        "target_m2": 28.0,
+        "target_relative_error": -0.17857142857142858,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L0.1.2",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 18.5,
+        "target_m2": 20.0,
+        "target_relative_error": -0.075,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L0.1.3",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 2.5,
+        "target_m2": 16.0,
+        "target_relative_error": -0.84375,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L1.1",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 12.0,
+        "target_m2": 32.0,
+        "target_relative_error": -0.625,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L1.1.1",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 19.0,
+        "target_m2": 24.0,
+        "target_relative_error": -0.20833333333333334,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      },
+      {
+        "id": "L1.1.2",
+        "valid": true,
+        "components": 1,
+        "measured_area_m2": 18.0,
+        "target_m2": 20.0,
+        "target_relative_error": -0.1,
+        "within_5_percent_target": false,
+        "outside_site_m2": 0.0,
+        "courtyard_intrusion_m2": 0.0
+      }
+    ],
+    "levels": [
+      {
+        "level_index": 0,
+        "domain_m2": 76.0,
+        "occupied_m2": 56.0,
+        "unassigned_m2": 20.0
+      },
+      {
+        "level_index": 1,
+        "domain_m2": 76.0,
+        "occupied_m2": 49.0,
+        "unassigned_m2": 27.0
+      }
+    ],
+    "verified_shared_boundary_contacts": [
+      [
+        "L0.1",
+        "L0.1.1"
+      ],
+      [
+        "L0.1",
+        "L0.1.2"
+      ],
+      [
+        "L0.1",
+        "L0.1.3"
+      ],
+      [
+        "L0.1.1",
+        "L0.1.2"
+      ],
+      [
+        "L0.1.2",
+        "L0.1.3"
+      ],
+      [
+        "L1.1",
+        "L1.1.1"
+      ],
+      [
+        "L1.1",
+        "L1.1.2"
+      ],
+      [
+        "L1.1.1",
+        "L1.1.2"
+      ]
+    ],
+    "architectural_plan_accepted": false,
+    "architectural_limitations": [
+      "Allocation targets not solved",
+      "No walls, doors, minimum widths or stairs verified"
+    ]
+  },
+  "strict_native_repair": {
+    "type": "FeatureCollection",
+    "mission": "SPIKE-HYWE-02",
+    "units": "metres",
+    "scenario": "courtyard_multilevel",
+    "construction": "Exact SVG nonzero fill; domain intersection; stable ID priority removes overlaps only",
+    "candidate_gate": "REJECTED",
+    "native_plan_accepted": false,
+    "core_contacts": [
+      [
+        "L0.1",
+        "L0.1.1"
+      ],
+      [
+        "L0.1",
+        "L0.1.2"
+      ],
+      [
+        "L0.1",
+        "L0.1.3"
+      ],
+      [
+        "L0.1.1",
+        "L0.1.2"
+      ],
+      [
+        "L0.1.2",
+        "L0.1.3"
+      ],
+      [
+        "L1.1",
+        "L1.1.1"
+      ],
+      [
+        "L1.1",
+        "L1.1.2"
+      ],
+      [
+        "L1.1.1",
+        "L1.1.2"
+      ]
+    ],
+    "after_contacts": [
+      [
+        "L0.1",
+        "L0.1.1"
+      ],
+      [
+        "L0.1",
+        "L0.1.2"
+      ],
+      [
+        "L0.1",
+        "L0.1.3"
+      ],
+      [
+        "L0.1.1",
+        "L0.1.2"
+      ],
+      [
+        "L1.1",
+        "L1.1.1"
+      ],
+      [
+        "L1.1",
+        "L1.1.2"
+      ]
+    ],
+    "lost_contacts": [
+      [
+        "L0.1.2",
+        "L0.1.3"
+      ],
+      [
+        "L1.1.1",
+        "L1.1.2"
+      ]
+    ],
+    "added_contacts": [],
+    "monotone_repair_impossibility_witnesses": [
+      {
+        "ids": [
+          "L0.1.2",
+          "L0.1.3"
+        ],
+        "intersection_type": "Point",
+        "intersection_geometry": {
+          "type": "Point",
+          "coordinates": [
+            2.0,
+            7.0
+          ]
+        },
+        "shared_length_m": 0.0,
+        "shared_area_m2": 0.0,
+        "proof": "Any area-monotone polygon subsets within the domain intersect in at most this set; no positive-length room interface can result"
+      },
+      {
+        "ids": [
+          "L1.1.1",
+          "L1.1.2"
+        ],
+        "intersection_type": "Point",
+        "intersection_geometry": {
+          "type": "Point",
+          "coordinates": [
+            6.5,
+            2.5
+          ]
+        },
+        "shared_length_m": 0.0,
+        "shared_area_m2": 0.0,
+        "proof": "Any area-monotone polygon subsets within the domain intersect in at most this set; no positive-length room interface can result"
+      }
+    ]
+  },
+  "metric_comparison": {
+    "L0.1": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 1.075,
+      "accepted_as_native_repair": false
+    },
+    "L0.1.1": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 1.0164062500000002,
+      "accepted_as_native_repair": false
+    },
+    "L0.1.2": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 0.8997855392156864,
+      "accepted_as_native_repair": false
+    },
+    "L0.1.3": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 0.25,
+      "accepted_as_native_repair": false
+    },
+    "L1.1": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 1.075,
+      "accepted_as_native_repair": false
+    },
+    "L1.1.1": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 0.5138020833333334,
+      "accepted_as_native_repair": false
+    },
+    "L1.1.2": {
+      "diagnostic_cell_model_area_outside_native_svg_fill_m2": 0.796875,
+      "accepted_as_native_repair": false
+    }
+  },
+  "count_diagnostics": [
+    {
+      "id": "L0.1",
+      "unassigned_legal_centres_on_level": 13,
+      "unassigned_centres_reachable_without_crossing_another_room": 0,
+      "requested_weight": 12,
+      "scaled_target_cells": 12,
+      "reported_size": 11,
+      "owned_hxls_count": 12,
+      "base_owner": "L0.1",
+      "base_in_own_hxls": true
+    },
+    {
+      "id": "L0.1.1",
+      "unassigned_legal_centres_on_level": 13,
+      "unassigned_centres_reachable_without_crossing_another_room": 13,
+      "requested_weight": 28,
+      "scaled_target_cells": 28,
+      "reported_size": 28,
+      "owned_hxls_count": 28,
+      "base_owner": "L0.1",
+      "base_in_own_hxls": false
+    },
+    {
+      "id": "L0.1.2",
+      "unassigned_legal_centres_on_level": 13,
+      "unassigned_centres_reachable_without_crossing_another_room": 12,
+      "requested_weight": 20,
+      "scaled_target_cells": 20,
+      "reported_size": 20,
+      "owned_hxls_count": 20,
+      "base_owner": "L0.1",
+      "base_in_own_hxls": false
+    },
+    {
+      "id": "L0.1.3",
+      "unassigned_legal_centres_on_level": 13,
+      "unassigned_centres_reachable_without_crossing_another_room": 0,
+      "requested_weight": 16,
+      "scaled_target_cells": 16,
+      "reported_size": 16,
+      "owned_hxls_count": 3,
+      "base_owner": "L0.1",
+      "base_in_own_hxls": false
+    },
+    {
+      "id": "L1.1",
+      "unassigned_legal_centres_on_level": 21,
+      "unassigned_centres_reachable_without_crossing_another_room": 0,
+      "requested_weight": 32,
+      "scaled_target_cells": 32,
+      "reported_size": 11,
+      "owned_hxls_count": 12,
+      "base_owner": "L1.1",
+      "base_in_own_hxls": true
+    },
+    {
+      "id": "L1.1.1",
+      "unassigned_legal_centres_on_level": 21,
+      "unassigned_centres_reachable_without_crossing_another_room": 21,
+      "requested_weight": 24,
+      "scaled_target_cells": 24,
+      "reported_size": 24,
+      "owned_hxls_count": 23,
+      "base_owner": "L1.1",
+      "base_in_own_hxls": false
+    },
+    {
+      "id": "L1.1.2",
+      "unassigned_legal_centres_on_level": 21,
+      "unassigned_centres_reachable_without_crossing_another_room": 20,
+      "requested_weight": 20,
+      "scaled_target_cells": 20,
+      "reported_size": 20,
+      "owned_hxls_count": 20,
+      "base_owner": "L1.1",
+      "base_in_own_hxls": false
+    }
+  ],
+  "boundary_probe": {
+    "afterRebase": [
+      [
+        0,
+        9
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        0,
+        10
+      ],
+      [
+        0,
+        11
+      ],
+      [
+        1,
+        12
+      ],
+      [
+        1,
+        13
+      ],
+      [
+        6,
+        13
+      ],
+      [
+        7,
+        12
+      ],
+      [
+        7,
+        11
+      ],
+      [
+        8,
+        10
+      ],
+      [
+        7,
+        9
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        6
+      ]
+    ],
+    "atParentLevel": [
+      [
+        0,
+        9
+      ],
+      [
+        1,
+        8
+      ],
+      [
+        0,
+        10
+      ],
+      [
+        0,
+        11
+      ],
+      [
+        1,
+        12
+      ],
+      [
+        1,
+        13
+      ],
+      [
+        6,
+        13
+      ],
+      [
+        7,
+        12
+      ],
+      [
+        7,
+        11
+      ],
+      [
+        8,
+        10
+      ],
+      [
+        7,
+        9
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        6,
+        6
+      ],
+      [
+        5,
+        5
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        1,
+        7
+      ],
+      [
+        2,
+        6
+      ]
+    ],
+    "atUpperLevel": [],
+    "parentLevel": 0
+  },
+  "count_probes": [
+    {
+      "baseGrid": [
+        10,
+        8,
+        0
+      ],
+      "hxls": [
+        [
+          11,
+          10,
+          0
+        ]
+      ],
+      "nativeCoreGrid": [
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          11,
+          11
+        ]
+      ],
+      "nativeWebGrid": [
+        [
+          12,
+          11
+        ],
+        [
+          11,
+          11
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ]
+      ],
+      "reportedCount": 1,
+      "rootOwnedHxlsCount": 1,
+      "rootReportedCount": 0,
+      "suppliedCount": 1
+    },
+    {
+      "baseGrid": [
+        10,
+        8,
+        0
+      ],
+      "hxls": [
+        [
+          11,
+          10,
+          0
+        ],
+        [
+          9,
+          10,
+          0
+        ]
+      ],
+      "nativeCoreGrid": [
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          11,
+          11
+        ]
+      ],
+      "nativeWebGrid": [
+        [
+          12,
+          11
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ]
+      ],
+      "reportedCount": 2,
+      "rootOwnedHxlsCount": 2,
+      "rootReportedCount": 1,
+      "suppliedCount": 2
+    },
+    {
+      "baseGrid": [
+        10,
+        8,
+        0
+      ],
+      "hxls": [
+        [
+          11,
+          10,
+          0
+        ],
+        [
+          9,
+          10,
+          0
+        ],
+        [
+          8,
+          8,
+          0
+        ]
+      ],
+      "nativeCoreGrid": [
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          11,
+          11
+        ]
+      ],
+      "nativeWebGrid": [
+        [
+          12,
+          11
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ]
+      ],
+      "reportedCount": 3,
+      "rootOwnedHxlsCount": 3,
+      "rootReportedCount": 2,
+      "suppliedCount": 3
+    },
+    {
+      "baseGrid": [
+        10,
+        8,
+        0
+      ],
+      "hxls": [
+        [
+          11,
+          10,
+          0
+        ],
+        [
+          9,
+          10,
+          0
+        ],
+        [
+          8,
+          8,
+          0
+        ],
+        [
+          9,
+          6,
+          0
+        ]
+      ],
+      "nativeCoreGrid": [
+        [
+          10,
+          6
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          8,
+          6
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          10
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          11,
+          11
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          11,
+          9
+        ],
+        [
+          10,
+          6
+        ]
+      ],
+      "nativeWebGrid": [
+        [
+          10,
+          6
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          10,
+          5
+        ],
+        [
+          10,
+          6
+        ]
+      ],
+      "reportedCount": 4,
+      "rootOwnedHxlsCount": 4,
+      "rootReportedCount": 3,
+      "suppliedCount": 4
+    }
+  ],
+  "repeat_identical": true,
+  "core_and_owned_and_reconstructed_contacts_identical": true,
+  "spike01_core_output_unchanged": true,
+  "native_stdout_sha256": "618bdf2778093a773d69720945734e6bb41a17ddf33e0dc49cd99b326d13e984",
+  "geometry_sha256": "3e71b27f250963efbb1d3ca75fb32f259ed315c5e9b8caa2bd8fa6f1691d2486"
+}

@@ -1,0 +1,11 @@
+{
+  "command": [
+    "git",
+    "-C",
+    "/workspace/Hywe",
+    "rev-parse",
+    "HEAD"
+  ],
+  "returncode": 0,
+  "elapsed_seconds": 0.0038
+}
