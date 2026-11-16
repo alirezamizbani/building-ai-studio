@@ -125,3 +125,15 @@ The pinned HYWE API is an integer-grid spatial growth and visualization engine. 
 No AI API, GPU, Codespaces, Revit or main-core modification was used. Network use is limited to GitHub and SDK/package installation. No PR is automatically merged.
 
 Final local measured evaluation: **7.946s** wall, **6.782s** child user CPU + **1.856s** system CPU, **251,928 KiB** maximum child RSS. See `evidence/resources.json`; setup, regression tests and persistent build-server accounting are excluded.
+
+## GitHub reproduction and review
+
+[PR #28](https://github.com/alirezamizbani/building-ai-studio/pull/28) targets **`spike/hywe-headless-bridge`**, dependent on #27 at `2954647`, and is open/unmerged. Implementation commit: `42b6ce8db31d8aaaf7538b61ba11cda6de48a19e`.
+
+- [Geometry Actions run 43843481296](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43843481296): **success**, **40 passed in 0.45s** on fresh Core/Web output. Assessment remains **UNSUITABLE**, native repair **REJECTED**; test success does not override either.
+- [Foundation run 43843481284](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43843481284): **544 passed in 21.18s**, Ruff successful, 2 Schema catalogs / 17 models verified.
+- [Artifact: 45 evidence files](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43843481296/artifacts/14214610841), 42,163-byte zip, retention until 2026-11-23. Download verified against SHA-256 `6edc8745b5d8f4b16d388aff890dc5ac324f1233cae10928e9d6ead24f474e98`.
+- Native stdout, diagnostic geometry JSON, rejected native repair JSON and comparison SVG are **byte-identical between local and Actions** for both scenarios. Verification, CI summary and resources are committed in `evidence/ci-*.json`.
+- CI evaluation: **17.559s** wall, child user **2.032s** + system **0.341s**, maximum child RSS **145,652 KiB** (~142 MiB). Both full PR workflows took approximately **38s** each, including setup/tests/upload; elapsed time is not a billing estimate.
+
+Changed files are contained in `spikes/hywe_geometry/` (separate runner, native repair attempt, diagnostic model, independent auditor/tests, report and JSON/SVG/log evidence, isolated pyproject/uv.lock), `.github/workflows/hywe-geometry-spike.yml`, root `.gitignore`, and the additive SPIKE-HYWE-02 roadmap entry. The inherited SPIKE-01 files and production core are unchanged.

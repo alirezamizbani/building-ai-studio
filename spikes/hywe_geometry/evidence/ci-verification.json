@@ -1,0 +1,27 @@
+{
+  "implementation_commit": "42b6ce8db31d8aaaf7538b61ba11cda6de48a19e",
+  "base_pr": 27,
+  "base_branch": "spike/hywe-headless-bridge",
+  "review_pr": 28,
+  "geometry_run": 43843481296,
+  "foundation_run": 43843481284,
+  "artifact_id": 14214610841,
+  "artifact_zip_sha256": "6edc8745b5d8f4b16d388aff890dc5ac324f1233cae10928e9d6ead24f474e98",
+  "geometry_tests": 40,
+  "foundation_tests": 544,
+  "foundation_seconds": 21.18,
+  "ruff": "PASS",
+  "schema_catalogs": 2,
+  "schema_models": 17,
+  "decision": "UNSUITABLE",
+  "local_vs_ci_byte_identical": {
+    "rectangle.0.stdout": true,
+    "rectangle.geometry.json": true,
+    "rectangle.native-repair.geometry.json": true,
+    "rectangle.comparison.svg": true,
+    "courtyard_multilevel.0.stdout": true,
+    "courtyard_multilevel.geometry.json": true,
+    "courtyard_multilevel.native-repair.geometry.json": true,
+    "courtyard_multilevel.comparison.svg": true
+  }
+}
