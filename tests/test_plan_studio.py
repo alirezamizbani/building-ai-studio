@@ -1,0 +1,311 @@
+"""Actual loopback API/solver/download and resource enforcement acceptance."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from http.client import HTTPConnection
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True, scope="module")
+def dependencies():
+    pytest.importorskip("ortools", reason="Planner acceptance requires --extra plan")
+    pytest.importorskip("shapely")
+
+
+@pytest.fixture
+def server(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT))
+    from gateway.dxf_web_app import create_server
+
+    with create_server(0, plan_studio=True) as instance:
+        thread = threading.Thread(target=instance.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield instance
+        finally:
+            instance.shutdown()
+            thread.join()
+
+
+def request(server, method, path, data=None, headers=None):
+    c = HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+    try:
+        c.request(method, path, body=data, headers=headers or {})
+        r = c.getresponse()
+        return r.status, dict(r.getheaders()), r.read()
+    finally:
+        c.close()
+
+
+def payload(server):
+    return json.loads(request(server, "GET", "/plan/brief")[2])["brief"]
+
+
+def headers(server):
+    token = json.loads(request(server, "GET", "/session")[2])["csrf"]
+    return {
+        "Origin": f"http://127.0.0.1:{server.server_port}",
+        "X-CSRF-Token": token,
+        "Content-Type": "application/json",
+    }
+
+
+def submit(server, brief):
+    status, _, data = request(
+        server, "POST", "/plan/jobs", json.dumps(brief), headers(server)
+    )
+    return status, json.loads(data)
+
+
+def terminal(server, ident):
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        status, _, raw = request(server, "GET", f"/plan/jobs/{ident}")
+        assert status == 200
+        job = json.loads(raw)
+        if job["state"] not in {"QUEUED", "RUNNING"}:
+            return job
+        time.sleep(0.02)
+    pytest.fail("Job failed to become terminal within test budget")
+
+
+def test_existing_dxf_and_new_page_remain_same_gateway(server):
+    assert server.server_address[0] == "127.0.0.1"
+    assert b"/plan/" in request(server, "GET", "/")[2]
+    for path in ("/plan/", "/plan/app.js", "/plan/style.css", "/app.js", "/style.css"):
+        status, h, body = request(server, "GET", path)
+        assert status == 200 and body
+        assert "Access-Control-Allow-Origin" not in h
+        assert h["Cross-Origin-Resource-Policy"] == "same-origin"
+    assert request(server, "GET", "/plan/brief")[0] == 200
+
+
+def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_check import verify_plan
+    from building_ai.verification.plan_dxf import verify_dxf
+
+    brief = payload(server)
+    status, start = submit(server, brief)
+    assert status == 202 and start["state"] == "QUEUED"
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED", job
+    assert job["transitions"] == ["QUEUED", "RUNNING", "COMPLETED"]
+    from building_ai.contracts.jobs import JobRecord
+
+    record = JobRecord.model_validate(job["job_record"])
+    assert record.status == "COMPLETED" and record.max_model_calls == 0
+    assert record.job_id.replace("-", "") == job["id"]
+    assert job["result"]["status"] == "LOCAL_GEOMETRY_PASS"
+    assert len(job["options"]) == 3
+    assert job["result"]["three_options_acceptance"] == "PASS"
+    assert job["limits"] == {
+        "cpu_seconds": 45,
+        "address_space_bytes": 4 * 1024**3,
+        "file_bytes": 2 * 1024**2,
+        "solver_workers": 1,
+    }
+    for option in job["options"]:
+        assert len(option["rooms"]) == 6
+        downloaded = {}
+        for name in option["files"]:
+            code, _, body = request(
+                server, "GET", f"/plan/jobs/{job['id']}/files/{name}"
+            )
+            assert code == 200
+            downloaded[Path(name).name] = body
+        model = BuildingPlan.model_validate_json(downloaded["model.json"])
+        assert (
+            verify_plan(model, PlanBrief.model_validate(brief))["status"]
+            == "GEOMETRY_PASS"
+        )
+        cad = tmp_path / f"option-{option['option']}.dxf"
+        cad.write_bytes(downloaded["plan.dxf"])
+        assert verify_dxf(model, cad)["status"] == "DXF_PASS"
+        assert [str(s.area_m2()) for s in model.floor.spaces] == [
+            r["area_m2"] for r in option["rooms"]
+        ]
+    assert job["history"]["status"] == "AVAILABLE"
+    assert (
+        job["history"]["diff"]
+        and job["history"]["parent_version_id"] == job["options"][0]["version_id"]
+    )
+    assert job["interactive_undo"] == "DEFERRED"
+    for bad in (
+        "../../brief.json",
+        "option-1/../model.json",
+        "%2e%2e/secret",
+        "stderr.log",
+    ):
+        assert request(server, "GET", f"/plan/jobs/{job['id']}/files/{bad}")[0] == 404
+    assert (
+        request(server, "POST", f"/plan/jobs/{job['id']}/undo", b"{}", headers(server))[
+            0
+        ]
+        == 404
+    )
+
+
+@pytest.mark.parametrize("outcome", ["UNKNOWN", "INFEASIBLE"])
+def test_native_no_solution_never_exposes_fake_views(server, outcome):
+    b = payload(server)
+    if outcome == "UNKNOWN":
+        b["solve_seconds_per_family"] = 1e-9
+    else:
+        b["spaces"][0].update(
+            min_area_m2="100", target_area_m2="100", max_area_m2="100"
+        )
+    status, start = submit(server, b)
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "NO_SOLUTION" and job["options"] == []
+    assert job["result"]["status"] == outcome
+    assert (
+        request(server, "GET", f"/plan/jobs/{job['id']}/files/option-1/plan.svg")[0]
+        == 404
+    )
+
+
+@pytest.mark.parametrize("kind", ["dimensions", "grid", "budget", "areas"])
+def test_invalid_brief_rejected_before_job_creation(server, kind):
+    b = payload(server)
+    if kind == "dimensions":
+        b["project"]["site"]["width_m"] = "0"
+    if kind == "grid":
+        b["grid_m"] = "0.2"
+    if kind == "budget":
+        b["solve_seconds_per_family"] = 6
+    if kind == "areas":
+        b["spaces"][0]["target_area_m2"] = "99"
+    assert submit(server, b)[0] == 400
+    assert server.plan_service.jobs == {}
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "code"),
+    [
+        ("Host", "localhost", 403),
+        ("Origin", "https://external.test", 403),
+        ("X-CSRF-Token", "wrong", 403),
+        ("Content-Type", "text/plain", 415),
+        ("Content-Length", "65537", 413),
+        ("Transfer-Encoding", "chunked", 400),
+    ],
+)
+def test_boundary_security(server, key, value, code):
+    h = headers(server)
+    h[key] = value
+    assert request(server, "POST", "/plan/jobs", b"{}", h)[0] == code
+    assert server.plan_service.jobs == {}
+
+
+def test_malformed_json_and_disabled_optional_routes(server):
+    assert request(server, "POST", "/plan/jobs", b"[", headers(server))[0] == 400
+    from gateway.dxf_web_app import create_server
+
+    with create_server(0) as base:
+        t = threading.Thread(target=base.serve_forever, daemon=True)
+        t.start()
+        try:
+            assert request(base, "GET", "/plan/")[0] == 404
+        finally:
+            base.shutdown()
+            t.join()
+
+
+def test_single_job_slot_and_session_quota(server, monkeypatch):
+    service = server.plan_service
+    release = threading.Event()
+    monkeypatch.setattr(service, "_execute", lambda ident: release.wait(3))
+    try:
+        assert submit(server, payload(server))[0] == 202
+        assert submit(server, payload(server))[0] == 409
+    finally:
+        release.set()
+        service.thread.join()
+    with service.lock:
+        service.active = None
+        service.jobs = {str(i): {"state": "FAILED"} for i in range(8)}
+    assert submit(server, payload(server))[0] == 429
+
+
+def test_wall_timeout_kills_and_reaps_actual_child(server, monkeypatch):
+    from gateway import plan_service
+
+    monkeypatch.setattr(plan_service, "WALL_SECONDS", 0.001)
+    original = plan_service.subprocess.Popen
+    processes = []
+
+    def spawn(*args, **kwargs):
+        p = original(*args, **kwargs)
+        processes.append(p)
+        return p
+
+    monkeypatch.setattr(plan_service.subprocess, "Popen", spawn)
+    status, start = submit(server, payload(server))
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "FAILED" and job["options"] == []
+    assert job["error"] and processes[0].poll() is not None
+    with pytest.raises(ProcessLookupError):
+        os.kill(processes[0].pid, 0)
+
+
+@pytest.mark.parametrize("kind", ["memory", "file", "cpu"])
+def test_real_os_resource_enforcement(kind, tmp_path):
+    scripts = {
+        "memory": "\ntry: bytearray(6*1024**3)\nexcept MemoryError: print('ENFORCED')",
+        "file": f"\ntry: open({str(tmp_path / 'limit.bin')!r},'wb').write(b'x'*(3*1024**2))\nexcept OSError as e: assert e.errno == 27; print('ENFORCED')",
+        "cpu": "\nimport resource\nresource.setrlimit(resource.RLIMIT_CPU,(1,1))\nwhile True: pass",
+    }
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from gateway.plan_worker import apply_limits; apply_limits()"
+            + scripts[kind],
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+        timeout=8,
+    )
+    if kind == "cpu":
+        assert result.returncode in {-signal.SIGKILL, -signal.SIGXCPU}
+    else:
+        assert b"ENFORCED" in result.stdout and result.returncode == 0
+    if kind == "file":
+        assert (tmp_path / "limit.bin").stat().st_size <= 2 * 1024**2
+
+
+def test_changed_dimensions_are_solved_not_fixed_example_data(server):
+    from building_ai.building_model.plan import BuildingPlan
+
+    b = payload(server)
+    b["project"]["site"]["width_m"] = "11"
+    code, start = submit(server, b)
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED" and job["options"], job
+    option = job["options"][0]["option"]
+    status, _, raw = request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-{option}/model.json"
+    )
+    assert status == 200
+    model = BuildingPlan.model_validate_json(raw)
+    assert str(model.project.site.width_m) == "11"
+    assert max(v.x for v in model.site_boundary.polygon.vertices) == 11
+    executed = json.loads(
+        request(server, "GET", f"/plan/jobs/{job['id']}/files/brief.json")[2]
+    )
+    assert executed["project"]["site"]["width_m"] == "11"

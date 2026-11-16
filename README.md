@@ -15,7 +15,7 @@ uv run pytest -q
 
 ## محدودهٔ پروژه
 
-main در `bd1b2b2` (با معماری ادغام‌شدهٔ #30) شامل قراردادهای 1.0.0، بنیاد SI/هویت، پذیرش و تحلیل محدود DXF، رابط محلی و کنترل‌های نامزد اندازه‌گذاری/ستون است؛ خط پایهٔ CI آن ۵۳۸ آزمون است. این به‌معنای تکمیل ده بخش نیست. موتور پلان، مدل نسخه‌دار و خروجی‌های MVP-PLAN-01 در **PR باز #29** هستند و هنوز قابلیت main نیستند.
+main در `fa6217a` (با ادغام محدود موتور #29 و معماری #30) شامل قراردادهای 1.0.0، بنیاد SI/هویت، پذیرش و تحلیل محدود DXF، رابط محلی و کنترل‌های نامزد اندازه‌گذاری/ستون است؛ خط پایهٔ CI آن ۵۳۸ آزمون است. این به‌معنای تکمیل ده بخش نیست. موتور محدود پلان، مدل نسخه‌دار و خروجی‌های MVP-PLAN-01 اکنون در main هستند؛ اجرای اختصاصی main شامل ۵۷۶ آزمون بدون Skip است. کیفیت معماری همچنان NEEDS_DESIGN_REVIEW و داده‌های نامعلوم UNVERIFIED است. اتصال Studio در شاخهٔ بازبینی مستقل PRODUCT-INTEGRATION-01 قرار دارد، نه main.
 
 برای شروع نشست: [وضعیت پروژه](docs/PROJECT_STATE.md) → [نقشهٔ راه رسمی](docs/MASTER_ROADMAP.md) → [درخت واقعی و هدف](docs/SYSTEM_ARCHITECTURE.md) → [مرزهای معماری](docs/architecture-boundaries.md). شواهد و PRها در این اسناد لینک شده‌اند. هدف، یک Studio با یک چت و Coordinator مشترک است؛ اتصال واقعی Revit/ETABS/SAFE هنوز اثبات نشده است.
 
@@ -45,3 +45,12 @@ for a rerun. Area/width/opening requirements are explicit in the Brief; this doe
 assert building-code compliance or professional architectural quality.
 See [product scope, independent acceptance and reproduction](docs/plan-mvp/README.md)
 and [executed engine comparison / license boundaries](docs/plan-mvp/engines.md).
+
+## Studio محلی پلان — پیشنهاد PRODUCT-INTEGRATION-01
+
+```bash
+uv sync --locked --extra plan
+uv run --extra plan python -m gateway.dxf_web_app --plan-studio --port 8765
+```
+
+در شاخهٔ این PR، `http://127.0.0.1:8765/plan/` فرم واقعی، Job، سه SVG و دانلود مدل/DXF/گزارش را دارد. [دامنه، محدودیت امنیت/منابع، شواهد و DEFERREDهای نسخه‌بندی](docs/plan-studio.md). بدون این flag، رابط DXF قبلی حفظ است. Undo تعاملی غیرفعال است؛ نمایش نسخه/Diff نمونه از Backend می‌آید. نسخهٔ محلیِ آزموده‌شده Linux/POSIX است؛ بستهٔ Windows و کنترل نرم‌افزارها ادعا نمی‌شود.

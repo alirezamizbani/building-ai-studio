@@ -1,0 +1,45 @@
+"""Bounded child process for the existing deterministic planner (POSIX only)."""
+
+import argparse
+import json
+import resource
+from pathlib import Path
+
+CPU_SECONDS = 45
+ADDRESS_BYTES = 4 * 1024**3
+FILE_BYTES = 2 * 1024**2
+
+
+def apply_limits():
+    for kind, value in (
+        (resource.RLIMIT_CPU, CPU_SECONDS),
+        (resource.RLIMIT_AS, ADDRESS_BYTES),
+        (resource.RLIMIT_FSIZE, FILE_BYTES),
+    ):
+        resource.setrlimit(kind, (value, value))
+    return {
+        "cpu_seconds": resource.getrlimit(resource.RLIMIT_CPU)[1],
+        "address_space_bytes": resource.getrlimit(resource.RLIMIT_AS)[1],
+        "file_bytes": resource.getrlimit(resource.RLIMIT_FSIZE)[1],
+        "solver_workers": 1,
+    }
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--brief", type=Path, required=True)
+    p.add_argument("--output", type=Path, required=True)
+    args = p.parse_args()
+    limits = apply_limits()
+    (args.output.parent / "limits.json").write_text(json.dumps(limits, indent=2))
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.design.plan_job import run_job
+
+    brief = PlanBrief.model_validate_json(args.brief.read_text())
+    report = run_job(brief, args.output)
+    print(json.dumps(report))
+    return 0 if report["accepted_plan_count"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
