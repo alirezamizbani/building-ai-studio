@@ -1,0 +1,75 @@
+{
+  "mission": "PRODUCT-REVIEW-01",
+  "source_commit": "3c34d9bea17c9fb91506052781212d0366b5f486",
+  "run": 43887150063,
+  "visual_artifact": 14235510941,
+  "visual_zip_sha256": "95fa267c6973143140acc82c45905c04e969273d49b3ea977fa1a2a2b937da52",
+  "full_artifact": 14235047763,
+  "full_zip_sha256": "1eb4ffadc23d96d8d2db7a475a9cf5152958019d2b7854bacf400d423004119a",
+  "review_status": "NEEDS_DESIGN_REVIEW",
+  "unverified_topics": [
+    "جهت شمال و اقلیم",
+    "پنجره، نور روز و تهویه",
+    "مبلمان و ظرفیت سکونت",
+    "کابینت و تجهیزات سرویس",
+    "در، حریم و دسترس‌پذیری",
+    "صوت، بو، سازه و مقررات"
+  ],
+  "numbered_images": 3,
+  "numbered_observations": 15,
+  "standalone_html_links": "VERIFIED",
+  "source_and_copy_and_report_hashes": "VERIFIED",
+  "committed_visuals_equal_ci": "VERIFIED",
+  "existing_mvp_acceptance": {
+    "status": "ACCEPTANCE_PASS",
+    "tests_passed": 576,
+    "tests_skipped": 0,
+    "minimum_mvp": "PASS",
+    "three_options": "PASS",
+    "undo": "PASS",
+    "repeat_model_svg_bytes": "PASS",
+    "rechecked_files": [
+      {
+        "folder": "option-1",
+        "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "option-2",
+        "model_digest": "4ded424b24bb165ea554f577f8bef0af4b92afbe5a7f290a8d670c2fedc8fdc3",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "option-3",
+        "model_digest": "75504f8e09c0abe2e03b5b813fa329b0edaf329f550219424ce2677a93099b63",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "version-2",
+        "model_digest": "83c49d12cd6b86dba3770795293fc46293be89a10748022e1b0b9b7427a69149",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "undo-restored",
+        "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      }
+    ],
+    "negative_cases": {
+      "infeasible": {
+        "status": "INFEASIBLE",
+        "no_fabricated_geometry": true
+      },
+      "unknown": {
+        "status": "UNKNOWN",
+        "no_fabricated_geometry": true
+      }
+    }
+  },
+  "product_status_not_architectural_approval": true
+}

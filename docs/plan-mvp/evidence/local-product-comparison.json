@@ -1,0 +1,28 @@
+{
+  "option_count": 3,
+  "pairs": [
+    {
+      "first": "horizontal_services_north",
+      "second": "vertical_spine",
+      "changed_spatial_relations": 14,
+      "sum_space_symmetric_difference_m2": 97.29,
+      "distinct": true
+    },
+    {
+      "first": "horizontal_services_north",
+      "second": "horizontal_kitchen_north",
+      "changed_spatial_relations": 9,
+      "sum_space_symmetric_difference_m2": 53.36000000000002,
+      "distinct": true
+    },
+    {
+      "first": "vertical_spine",
+      "second": "horizontal_kitchen_north",
+      "changed_spatial_relations": 13,
+      "sum_space_symmetric_difference_m2": 96.67000000000002,
+      "distinct": true
+    }
+  ],
+  "comparison_policy": "Best match after whole-site reflections and interchangeable bedroom swap",
+  "three_options_acceptance": "PASS"
+}

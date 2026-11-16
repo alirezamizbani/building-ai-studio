@@ -1,0 +1,73 @@
+{
+  "mission": "MVP-PLAN-01",
+  "status": "LOCAL_GEOMETRY_PASS",
+  "accepted_plan_count": 3,
+  "three_options_acceptance": "PASS",
+  "undo_acceptance": "PASS",
+  "options": [
+    {
+      "option": 1,
+      "family": "horizontal_services_north",
+      "solver": {
+        "family": "horizontal_services_north",
+        "status": "OPTIMAL",
+        "scope": "This topology family, exact input constraints and finite grid only",
+        "wall_time_seconds": 0.020205371,
+        "branches": 176,
+        "conflicts": 50,
+        "workers": 1,
+        "objective_area_deviation_m2": "5.90"
+      },
+      "accepted": true,
+      "geometry_status": "GEOMETRY_PASS",
+      "dxf_status": "DXF_PASS"
+    },
+    {
+      "option": 2,
+      "family": "vertical_spine",
+      "solver": {
+        "family": "vertical_spine",
+        "status": "OPTIMAL",
+        "scope": "This topology family, exact input constraints and finite grid only",
+        "wall_time_seconds": 0.00216058,
+        "branches": 3,
+        "conflicts": 0,
+        "workers": 1,
+        "objective_area_deviation_m2": "6.19"
+      },
+      "accepted": true,
+      "geometry_status": "GEOMETRY_PASS",
+      "dxf_status": "DXF_PASS"
+    },
+    {
+      "option": 3,
+      "family": "horizontal_kitchen_north",
+      "solver": {
+        "family": "horizontal_kitchen_north",
+        "status": "OPTIMAL",
+        "scope": "This topology family, exact input constraints and finite grid only",
+        "wall_time_seconds": 0.003952155000000001,
+        "branches": 4,
+        "conflicts": 1,
+        "workers": 1,
+        "objective_area_deviation_m2": "5.94"
+      },
+      "accepted": true,
+      "geometry_status": "GEOMETRY_PASS",
+      "dxf_status": "DXF_PASS"
+    }
+  ],
+  "regulatory_approval": false,
+  "professional_architectural_quality_approval": false,
+  "scope": "Three explicit topology families on the brief grid, not all possible architectural plans",
+  "acceptance_environment": "local; MVP_PASS requires Actions evidence",
+  "github_run_id": null,
+  "elapsed_seconds": 1.2152379119997931,
+  "max_rss_kib": 124752,
+  "cpu_user_seconds": 1.148739,
+  "cpu_system_seconds": 0.382916,
+  "resource_limits": {
+    "solver_workers": 1,
+    "seconds_per_family": 5.0
+  }
+}

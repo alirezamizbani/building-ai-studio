@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "before_version": "702840bf-d0dc-5b72-b630-3816459821b6",
+  "after_version": "4886d341-24e1-5693-b02f-145cfe6448a2",
+  "original_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+  "restored_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+  "stable_space_ids_preserved": true,
+  "changed_fields": 127
+}

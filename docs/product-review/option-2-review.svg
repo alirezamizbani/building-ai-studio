@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.7 -1.7 11.4 11" role="img">
+<rect x="-0.7" y="-1.7" width="11.4" height="11" fill="white" /><title>Validated concept geometry; not regulatory approval</title>
+<rect x="-1" y="-1" width="100%" height="100%" fill="white" />
+<g transform="translate(0 8.0) scale(1 -1)">
+<path d="M 0.200000,0.200000 L 4.700000,0.200000 L 4.700000,5.300000 L 0.200000,5.300000 L 0.200000,0.200000 Z" fill="#e9b85c" stroke="none" />
+<path d="M 6.100000,0.200000 L 9.800000,0.200000 L 9.800000,3.200000 L 6.100000,3.200000 L 6.100000,0.200000 Z" fill="#8bb9d5" stroke="none" />
+<path d="M 6.100000,3.300000 L 9.800000,3.300000 L 9.800000,6.100000 L 6.100000,6.100000 L 6.100000,3.300000 Z" fill="#abd1e6" stroke="none" />
+<path d="M 0.200000,5.400000 L 4.700000,5.400000 L 4.700000,7.800000 L 0.200000,7.800000 L 0.200000,5.400000 Z" fill="#91c8a0" stroke="none" />
+<path d="M 6.100000,6.200000 L 9.800000,6.200000 L 9.800000,7.800000 L 6.100000,7.800000 L 6.100000,6.200000 Z" fill="#c8b4dd" stroke="none" />
+<path d="M 4.800000,0.200000 L 6.000000,0.200000 L 6.000000,7.800000 L 4.800000,7.800000 L 4.800000,0.200000 Z" fill="#e0e3e8" stroke="none" />
+<path d="M 0.000000,0.000000 L 0.000000,8.000000 L 0.200000,8.000000 L 9.800000,8.000000 L 10.000000,8.000000 L 10.000000,0.000000 L 9.800000,0.000000 L 6.000000,0.000000 L 6.000000,0.200000 L 6.000000,1.200000 L 6.100000,1.200000 L 6.100000,0.200000 L 9.800000,0.200000 L 9.800000,3.200000 L 6.100000,3.200000 L 6.100000,2.200000 L 6.000000,2.200000 L 6.000000,4.200000 L 6.100000,4.200000 L 6.100000,3.300000 L 9.800000,3.300000 L 9.800000,6.100000 L 6.100000,6.100000 L 6.100000,5.200000 L 6.000000,5.200000 L 6.000000,6.500000 L 6.100000,6.500000 L 6.100000,6.200000 L 9.800000,6.200000 L 9.800000,7.800000 L 6.100000,7.800000 L 6.100000,7.500000 L 6.000000,7.500000 L 6.000000,7.800000 L 4.800000,7.800000 L 4.800000,7.100000 L 4.700000,7.100000 L 4.700000,7.800000 L 0.200000,7.800000 L 0.200000,5.400000 L 4.700000,5.400000 L 4.700000,6.100000 L 4.800000,6.100000 L 4.800000,3.250000 L 4.700000,3.250000 L 4.700000,5.300000 L 0.200000,5.300000 L 0.200000,0.200000 L 4.700000,0.200000 L 4.700000,2.250000 L 4.800000,2.250000 L 4.800000,0.200000 L 5.000000,0.200000 L 5.000000,0.000000 L 0.200000,0.000000 L 0.000000,0.000000 Z" fill="#26323b" fill-rule="evenodd" />
+<path d="M 4.700000,2.250000 L 4.800000,2.250000 L 4.800000,3.250000 L 4.700000,3.250000 L 4.700000,2.250000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+<path d="M 6.000000,1.200000 L 6.100000,1.200000 L 6.100000,2.200000 L 6.000000,2.200000 L 6.000000,1.200000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+<path d="M 6.000000,4.200000 L 6.100000,4.200000 L 6.100000,5.200000 L 6.000000,5.200000 L 6.000000,4.200000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+<path d="M 4.700000,6.100000 L 4.800000,6.100000 L 4.800000,7.100000 L 4.700000,7.100000 L 4.700000,6.100000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+<path d="M 6.000000,6.500000 L 6.100000,6.500000 L 6.100000,7.500000 L 6.000000,7.500000 L 6.000000,6.500000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+<path d="M 5.000000,0.000000 L 6.000000,0.000000 L 6.000000,0.200000 L 5.000000,0.200000 L 5.000000,0.000000 Z" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08" />
+</g>
+<text x="2.45" y="5.13" text-anchor="middle" font-family="sans-serif" font-size="0.28">Living</text>
+<text x="2.45" y="5.43" text-anchor="middle" font-family="sans-serif" font-size="0.24">22.95 m²</text>
+<text x="7.949999999999999" y="6.18" text-anchor="middle" font-family="sans-serif" font-size="0.28">Bedroom A</text>
+<text x="7.949999999999999" y="6.4799999999999995" text-anchor="middle" font-family="sans-serif" font-size="0.24">11.10 m²</text>
+<text x="7.950000000000001" y="3.1800000000000006" text-anchor="middle" font-family="sans-serif" font-size="0.28">Bedroom B</text>
+<text x="7.950000000000001" y="3.480000000000001" text-anchor="middle" font-family="sans-serif" font-size="0.24">10.36 m²</text>
+<text x="2.45" y="1.2799999999999994" text-anchor="middle" font-family="sans-serif" font-size="0.28">Kitchen</text>
+<text x="2.45" y="1.5799999999999994" text-anchor="middle" font-family="sans-serif" font-size="0.24">10.80 m²</text>
+<text x="7.949999999999999" y="0.88" text-anchor="middle" font-family="sans-serif" font-size="0.28">Bathroom</text>
+<text x="7.949999999999999" y="1.18" text-anchor="middle" font-family="sans-serif" font-size="0.24">5.92 m²</text>
+<text x="5.4" y="3.879999999999999" text-anchor="middle" font-family="sans-serif" font-size="0.28">Circulation</text>
+<text x="5.4" y="4.179999999999999" text-anchor="middle" font-family="sans-serif" font-size="0.24">9.12 m²</text>
+<text x="5.0" y="-0.35" text-anchor="middle" font-family="sans-serif" font-size="0.24">10 m × 8 m · concept only</text>
+<text x="5.0" y="8.45" font-family="sans-serif" font-size="0.22">↑ ENTRY · 1.0 m clear</text>
+<text x="5" y="-1.15" text-anchor="middle" font-family="sans-serif" font-size="0.22" fill="#183447">OPTION 2 - PRODUCT-REVIEW-01</text><text x="5" y="-0.78" text-anchor="middle" font-family="sans-serif" font-size="0.22" fill="#183447">LOCAL XY: +Y is up; geographic NORTH is UNVERIFIED</text><line x1="4.8" y1="1.2" x2="6.0" y2="1.2" stroke="#b82a39" stroke-width="0.04" stroke-dasharray="0.09 0.06" /><circle cx="5.5" cy="7.45" r="0.18" fill="#15624d" stroke="white" stroke-width="0.025" /><text x="5.5" y="7.515" text-anchor="middle" font-family="sans-serif" font-size="0.20" font-weight="bold" fill="white">1</text><circle cx="5.4" cy="2.860" r="0.18" fill="#a02c39" stroke="white" stroke-width="0.025" /><text x="5.4" y="2.925" text-anchor="middle" font-family="sans-serif" font-size="0.20" font-weight="bold" fill="white">2</text><circle cx="0.65" cy="7.35" r="0.18" fill="#15624d" stroke="white" stroke-width="0.025" /><text x="0.65" y="7.415" text-anchor="middle" font-family="sans-serif" font-size="0.20" font-weight="bold" fill="white">3</text><circle cx="5.4" cy="1.2" r="0.18" fill="#a02c39" stroke="white" stroke-width="0.025" /><text x="5.4" y="1.265" text-anchor="middle" font-family="sans-serif" font-size="0.20" font-weight="bold" fill="white">4</text><circle cx="6.55" cy="7.35" r="0.18" fill="#15624d" stroke="white" stroke-width="0.025" /><text x="6.55" y="7.415" text-anchor="middle" font-family="sans-serif" font-size="0.20" font-weight="bold" fill="white">5</text></svg>

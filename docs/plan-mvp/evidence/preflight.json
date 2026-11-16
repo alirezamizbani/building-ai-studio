@@ -1,0 +1,50 @@
+{
+  "checked_on": "2026-11-16",
+  "main_sha": "3416e184ae78a61c2fd5cc4a89161998b9dd6943",
+  "main_foundation_run": 43412346044,
+  "main_foundation_status": "success",
+  "main_test_baseline": 538,
+  "open_prs": [
+    {
+      "number": 12,
+      "head_sha": "c35025345d275987e8e0a49f2cce1b0f947d9f0e",
+      "latest_foundation_run": 43309290419,
+      "state": "open",
+      "merged": false
+    },
+    {
+      "number": 25,
+      "head_sha": "e2c3ba432c370d2731d70b4fe5c3e8e3c957701c",
+      "latest_foundation_run": 43419377667,
+      "state": "open",
+      "merged": false
+    },
+    {
+      "number": 26,
+      "head_sha": "e371d2a11753bbfb89303bc75648783c8c098273",
+      "latest_foundation_run": 43442263743,
+      "state": "open",
+      "draft": true,
+      "merged": false
+    },
+    {
+      "number": 27,
+      "head_sha": "2954647acdb14a7468ef1c1a9c34f834c7b9d37b",
+      "latest_foundation_run": 43838337445,
+      "state": "open",
+      "merged": false
+    },
+    {
+      "number": 28,
+      "head_sha": "ab6b48c90fdf946938bfed70ed3a6ff9bc404ff4",
+      "latest_foundation_run": 43843969898,
+      "state": "open",
+      "base": "spike/hywe-headless-bridge",
+      "merged": false
+    }
+  ],
+  "all_listed_latest_foundation_runs": "success",
+  "prior_prs_merged_or_changed_by_this_mission": false,
+  "branch": "mvp/plan-01",
+  "branch_base": "latest fetched main; not either HYWE branch"
+}

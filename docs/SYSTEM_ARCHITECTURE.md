@@ -1,6 +1,6 @@
 # System architecture — physical and target trees
 
-Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Snapshot main `3416e184`, PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
+Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Historical runtime-tree snapshot `3416e184`; current main `bd1b2b2` adds merged #30 knowledge documents with no runtime changes. Original PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
 
 ## Product intent and runtime boundary
 
@@ -25,7 +25,7 @@ building-ai-studio/                         IN_MAIN, one repository
 └── docs/                                  IN_MAIN historical docs/official roadmap
 ```
 
-Additions in this docs-only proposal (IN_PR until merged): PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories added or imports moved.
+Merged IN_MAIN through #30 at bd1b2b2: PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories were added or imports moved. #29 remains IN_PR during reconciliation.
 
 ```text
 Separate unmerged branches (NOT part of main above)

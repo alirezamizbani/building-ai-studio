@@ -15,7 +15,7 @@ uv run pytest -q
 
 ## محدودهٔ پروژه
 
-main در `3416e184` شامل قراردادهای 1.0.0، بنیاد SI/هویت، پذیرش و تحلیل محدود DXF، رابط محلی و کنترل‌های نامزد اندازه‌گذاری/ستون است؛ خط پایهٔ CI آن ۵۳۸ آزمون است. این به‌معنای تکمیل ده بخش نیست. موتور پلان، مدل نسخه‌دار و خروجی‌های MVP-PLAN-01 در **PR باز #29** هستند و هنوز قابلیت main نیستند.
+main در `bd1b2b2` (با معماری ادغام‌شدهٔ #30) شامل قراردادهای 1.0.0، بنیاد SI/هویت، پذیرش و تحلیل محدود DXF، رابط محلی و کنترل‌های نامزد اندازه‌گذاری/ستون است؛ خط پایهٔ CI آن ۵۳۸ آزمون است. این به‌معنای تکمیل ده بخش نیست. موتور پلان، مدل نسخه‌دار و خروجی‌های MVP-PLAN-01 در **PR باز #29** هستند و هنوز قابلیت main نیستند.
 
 برای شروع نشست: [وضعیت پروژه](docs/PROJECT_STATE.md) → [نقشهٔ راه رسمی](docs/MASTER_ROADMAP.md) → [درخت واقعی و هدف](docs/SYSTEM_ARCHITECTURE.md) → [مرزهای معماری](docs/architecture-boundaries.md). شواهد و PRها در این اسناد لینک شده‌اند. هدف، یک Studio با یک چت و Coordinator مشترک است؛ اتصال واقعی Revit/ETABS/SAFE هنوز اثبات نشده است.
 
@@ -29,3 +29,19 @@ main در `3416e184` شامل قراردادهای 1.0.0، بنیاد SI/هوی�
 8. تولید نقشه، خروجی طراحی و قالب‌های تحویل را تولید می‌کند.
 9. تحلیل سازه، محاسبات قطعی مهندسی را انجام می‌دهد.
 10. راستی‌آزمایی، نتایج و شواهد را مستقل ارزیابی می‌کند.
+
+## First concept-plan product (MVP-PLAN-01)
+
+A bounded, deterministic path from an explicit rectangular test Brief to a canonical
+building model, independently checked SVG/DXF plans and a lightweight HTML preview:
+
+```bash
+uv sync --locked --extra plan
+uv run --extra plan building-ai-plan --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product
+```
+
+Open `plan-artifacts/product/index.html` after generation. Use a new output directory
+for a rerun. Area/width/opening requirements are explicit in the Brief; this does not
+assert building-code compliance or professional architectural quality.
+See [product scope, independent acceptance and reproduction](docs/plan-mvp/README.md)
+and [executed engine comparison / license boundaries](docs/plan-mvp/engines.md).
