@@ -1,0 +1,97 @@
+{
+  "project": {
+    "project_id": "df00af73-6c4d-52a7-8571-8f0720f5e5e8",
+    "name": "MVP-PLAN-01 public rectangular test brief",
+    "created_at": "2026-11-16T00:00:00Z",
+    "storey_count": 1,
+    "site": {
+      "site_id": "eb1667cd-e4de-5481-9355-dda17b63a958",
+      "frame_id": "5f2b7a6e-0917-5a3e-9c70-f8126427ce05",
+      "boundary_kind": "RECTANGLE",
+      "width_m": "10",
+      "length_m": "8"
+    },
+    "design_code_references": []
+  },
+  "floor_elevation_m": "0",
+  "grid_m": "0.1",
+  "exterior_wall_m": "0.2",
+  "partition_m": "0.1",
+  "corridor_clear_width_m": "1.2",
+  "door_clear_width_m": "1.0",
+  "entry_center": {
+    "x": "5.5",
+    "y": "0"
+  },
+  "entry_clear_width_m": "1.0",
+  "passage_probe_diameter_m": "0.6",
+  "outside_approach_depth_m": "1.0",
+  "solve_seconds_per_family": 1e-09,
+  "spaces": [
+    {
+      "role": "living",
+      "label": "Living",
+      "min_area_m2": "20",
+      "target_area_m2": "24",
+      "max_area_m2": "28",
+      "min_side_m": "3",
+      "max_aspect": "3"
+    },
+    {
+      "role": "bedroom_a",
+      "label": "Bedroom A",
+      "min_area_m2": "10",
+      "target_area_m2": "12",
+      "max_area_m2": "16",
+      "min_side_m": "2.8",
+      "max_aspect": "2.5"
+    },
+    {
+      "role": "bedroom_b",
+      "label": "Bedroom B",
+      "min_area_m2": "10",
+      "target_area_m2": "12",
+      "max_area_m2": "16",
+      "min_side_m": "2.8",
+      "max_aspect": "2.5"
+    },
+    {
+      "role": "kitchen",
+      "label": "Kitchen",
+      "min_area_m2": "8",
+      "target_area_m2": "10",
+      "max_area_m2": "14",
+      "min_side_m": "2.4",
+      "max_aspect": "3"
+    },
+    {
+      "role": "bathroom",
+      "label": "Bathroom",
+      "min_area_m2": "4",
+      "target_area_m2": "5",
+      "max_area_m2": "6",
+      "min_side_m": "1.6",
+      "max_aspect": "3"
+    },
+    {
+      "role": "circulation",
+      "label": "Circulation",
+      "min_area_m2": "8",
+      "target_area_m2": "10",
+      "max_area_m2": "18",
+      "min_side_m": "1.2",
+      "max_aspect": "9"
+    }
+  ],
+  "assumptions": [
+    "All dimensions and targets are explicit test choices, not inferred regulations.",
+    "The 10x8 rectangle is the permitted experimental floor envelope; site setbacks are not evaluated.",
+    "One floor, orthogonal rectangular clear spaces, 0.2m external and 0.1m internal walls.",
+    "Unobstructed 1m clear openings; no door swing, furniture, daylight, structure or services acceptance.",
+    "A 0.6m diameter passage probe and a clear 1m exterior entrance approach are experimental access assumptions.",
+    "Three predefined topology families are searched on a 0.1m grid; this is not unrestricted architectural optimization.",
+    "Acceptance-only timeout probe: 1 nanosecond solver budget per family; UNKNOWN is not a proof of infeasibility. No geometry may be fabricated."
+  ],
+  "min_changed_spatial_relations": 3,
+  "min_layout_difference_m2": "5"
+}

@@ -8,6 +8,7 @@ import resource
 import time
 from html import escape
 from pathlib import Path
+from xml.etree import ElementTree
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.history import ChangeSet
@@ -34,6 +35,16 @@ def _publish(model, brief, directory):
         return False, checked, None
     write_svg(model, directory / "plan.svg")
     write_dxf(model, directory / "plan.dxf")
+    # Check the actual published model/SVG, not just the in-memory model.
+    restored = type(model).model_validate_json((directory / "model.json").read_text())
+    if restored != model:
+        raise ValueError("Exported model JSON differs from the accepted model")
+    try:
+        svg = ElementTree.parse(directory / "plan.svg").getroot()
+    except ElementTree.ParseError as error:
+        raise ValueError("Exported SVG is not readable XML") from error
+    if svg.tag != "{http://www.w3.org/2000/svg}svg":
+        raise ValueError("Exported file is not an SVG document")
     cad = verify_dxf(model, directory / "plan.dxf")
     write_json(directory / "dxf-validation.json", cad)
     if cad["status"] != "DXF_PASS":
@@ -124,6 +135,9 @@ def run_job(brief: PlanBrief, output: Path):
     write_json(output / "undo.json", undo)
     is_ci = os.environ.get("GITHUB_ACTIONS") == "true"
     infeasible = all(r["solver"]["status"] == "INFEASIBLE" for r in results)
+    unresolved = all(
+        r["solver"]["status"] in {"INFEASIBLE", "UNKNOWN"} for r in results
+    )
     status = (
         "MVP_PASS"
         if accepted and is_ci
@@ -131,6 +145,8 @@ def run_job(brief: PlanBrief, output: Path):
         if accepted
         else "INFEASIBLE"
         if infeasible
+        else "UNKNOWN"
+        if unresolved
         else "NOT_ACCEPTED"
     )
     run = {

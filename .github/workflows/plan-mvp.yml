@@ -45,6 +45,7 @@ jobs:
           ulimit -v 4194304
           timeout 60s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product 2> plan-artifacts/logs/product.stderr | tee plan-artifacts/logs/product.stdout
           uv run --extra plan python -c 'import json; r=json.load(open("plan-artifacts/product/run.json")); assert r["status"]=="MVP_PASS"; assert r["accepted_plan_count"]>=1; assert r["three_options_acceptance"]=="PASS"; assert r["undo_acceptance"]=="PASS"'
+          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/brief.json --output plan-artifacts/repeat 2> plan-artifacts/logs/repeat.stderr | tee plan-artifacts/logs/repeat.stdout
       - name: Prove infeasible input produces no made-up plan
         run: |
           set +e
@@ -53,6 +54,18 @@ jobs:
           set -e
           test "$plan_infeasible_exit" -eq 2
           uv run --extra plan python -c 'import json,pathlib; p=pathlib.Path("plan-artifacts/infeasible"); assert json.load(open(p/"run.json"))["status"]=="INFEASIBLE"; assert not list(p.rglob("*.dxf")); assert not list(p.rglob("*.svg")); assert not list(p.rglob("model.json"))'
+      - name: Prove native UNKNOWN is not infeasibility or invented geometry
+        run: |
+          set +e
+          timeout 30s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/unknown.json --output plan-artifacts/unknown > plan-artifacts/logs/unknown.stdout 2> plan-artifacts/logs/unknown.stderr
+          plan_unknown_exit=$?
+          set -e
+          test "$plan_unknown_exit" -eq 2
+      - name: Independent file readback, zero-skip JUnit and repeat acceptance
+        run: |
+          ulimit -t 120
+          ulimit -v 4194304
+          timeout 60s uv run --extra plan python tools/plan_acceptance.py --root plan-artifacts 2> plan-artifacts/logs/acceptance.stderr | tee plan-artifacts/logs/acceptance.stdout
       - name: Check out AGPL planner for isolated evaluation only
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

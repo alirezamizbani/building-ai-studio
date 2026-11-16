@@ -69,7 +69,7 @@ For every accepted candidate, the auditor reconstructs geometry from model coord
 
 Adversarial tests introduce overlap, out-of-bounds geometry, bad area/width, a point-only door, a narrow aperture, missing entry, wrong Brief, orphan IDs, CAD coordinate/unit/elevation/material tampering and impossible constraints. Software pass flags explicitly leave **regulatory approval and professional architectural-quality approval false**. The generator is not the authority declaring its own output acceptable.
 
-If all bounded models are proven INFEASIBLE, the run returns `INFEASIBLE` (CLI exit 2) with no model/SVG/DXF plan. UNKNOWN/timeouts/invalid candidates are not reclassified as a proof of infeasibility. The impossibility claim is scoped to these topology families/grid; a separate fixture with a 100 m² Living request within 80 m² proves genuinely impossible input without fabricated coordinates. Invalid CAD is named as rejected evidence and excluded from accepted downloads. Existing output directories are never overwritten, preventing stale plans from masquerading as a new solve.
+If all bounded models are proven INFEASIBLE, the run returns `INFEASIBLE` (CLI exit 2) with no model/SVG/DXF plan. If no model is accepted and all families are INFEASIBLE/UNKNOWN with at least one UNKNOWN, the run returns `UNKNOWN` (CLI exit 2), never a proof of infeasibility. Invalid candidates remain `NOT_ACCEPTED`. The impossibility claim is scoped to these topology families/grid; a separate fixture with a 100 m² Living request within 80 m² proves genuinely impossible input without fabricated coordinates. Invalid CAD is named as rejected evidence and excluded from accepted downloads. Existing output directories are never overwritten, preventing stale plans from masquerading as a new solve.
 
 ## Run the product
 
@@ -83,7 +83,7 @@ uv run --extra plan ruff check .
 uv run --extra plan python -m building_ai.contracts.schema_export --check
 ```
 
-Python 3.12; root `plan` extra pins OR-Tools and Shapely. Existing DXF consumers need not install that extra. Legacy Foundation CI continues its previous suite and skips optional planner tests; the dedicated MVP workflow installs the extra and **really runs all 538 old + 30 new tests**, rather than counting skips as planner acceptance.
+Python 3.12; root `plan` extra pins OR-Tools and Shapely. Existing DXF consumers need not install that extra. Legacy Foundation CI continues its previous suite and skips optional planner tests; the dedicated MVP workflow installs the extra and **really runs all 538 old + 38 planner tests (576 total after reconciliation)**, rather than counting skips as planner acceptance.
 
 The isolated comparison can be reproduced without linking either planner into the product:
 
@@ -124,3 +124,11 @@ Actual product generation: **0.498s**, **152,256 KiB peak process RSS**, CPU use
 The isolated CI comparison returned FloorPlan6 apartment FEASIBLE (~6.28s / 163,356 KiB), but its house attempt returned UNKNOWN after the bounded solve (~10.42s / 161,592 KiB), with no rooms. Local successful house attempts are not a reliability claim. Concept native build succeeded (~4.23s / 213,948 KiB); its predefined sample is not acceptance of the common MVP Brief. Exact native outputs/resources are in the artifact and [CI summary](evidence/ci-engine-summary.json). These are capability probes with different native inputs, not an equal-Brief performance benchmark.
 
 No merge was performed. Minimum, three-option and Undo acceptance are separately satisfied for this explicit bounded scenario; regulatory and professional architectural approval remain false.
+
+## Reconciliation acceptance gates
+
+See [current reconciliation report](reconciliation.md). The limited engine/model/geometry/DXF/history code is retained. Only the publication/status path is corrected: actual exported model JSON must round-trip unchanged and SVG must be readable SVG XML before an accepted result; unreadable exports fail with a nonzero command and no successful run report. All-native UNKNOWN and mixed proven-INFEASIBLE/UNKNOWN without an accepted model now have explicit top-level UNKNOWN. A real 1-nanosecond CP-SAT budget fixture exercises the native UNKNOWN path without mocked coordinates.
+
+Minimum `MVP_PASS` still means **at least one** canonical model with independently valid geometry, readable model JSON/SVG and successful DXF readback, generated in the Actions execution context. Three distinct options and Undo have **separate** flags; a minimum pass does not imply either. The dedicated workflow requires all three flags, zero skipped/failed/error JUnit cases across at least the full 576-test suite, two actual product runs, native INFEASIBLE/UNKNOWN no-geometry cases and a fresh disk readback of models/CAD/reports/history/manifest/HTML links. `tools/plan_acceptance.py` writes `acceptance.json` only after those checks pass. A locally set `GITHUB_ACTIONS` variable or an isolated unit-test flag is not proof of GitHub execution: the actual run/commit and downloaded artifact verification remain required evidence.
+
+Default legacy Foundation CI continues to omit the optional planner dependencies and visibly skips 38 planner cases; it is not used as planner acceptance. The dedicated workflow installs the locked extra and rejects **any** skip. Public contracts/imports, solver constraints/topology, geometry generation, model identities/history, exporters and independent geometry/DXF calculations are unchanged.

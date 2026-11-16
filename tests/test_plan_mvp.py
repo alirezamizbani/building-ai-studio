@@ -376,6 +376,7 @@ def test_bad_cad_cannot_be_published_as_a_success(brief, tmp_path, monkeypatch):
 
     from building_ai.design import plan_job
 
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     original = plan_job.write_dxf
 
     def wrong_units(model, path):
@@ -409,3 +410,75 @@ def test_cad_arcs_and_hatch_material_cannot_hide_geometry_changes(models, tmp_pa
     errors = verify_dxf(models[0], path)["errors"]
     assert any("bulge" in e for e in errors)
     assert any("hatch material" in e for e in errors)
+
+
+@pytest.mark.parametrize("family", FAMILIES)
+def test_real_solver_unknown_has_no_geometry(brief, family):
+    limited = brief.model_copy(update={"solve_seconds_per_family": 1e-9})
+    report, model = solve(limited, family)
+    assert report["status"] == "UNKNOWN" and model is None
+
+
+def test_unknown_job_is_not_infeasible_or_ci_success(brief, tmp_path, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    limited = brief.model_copy(update={"solve_seconds_per_family": 1e-9})
+    root = tmp_path / "unknown"
+    report = run_job(limited, root)
+    assert report["status"] == "UNKNOWN" and report["accepted_plan_count"] == 0
+    assert all(r["solver"]["status"] == "UNKNOWN" for r in report["options"])
+    assert report["three_options_acceptance"] != "PASS"
+    assert report["undo_acceptance"] != "PASS"
+    assert not list(root.rglob("*.dxf")) + list(root.rglob("*.svg"))
+    assert not list(root.rglob("model.json"))
+
+
+def test_mixed_unknown_and_proven_infeasible_stays_unknown(
+    brief, tmp_path, monkeypatch
+):
+    from building_ai.design import plan_job
+
+    def unresolved(brief, family):
+        return {
+            "family": family,
+            "status": "INFEASIBLE" if family == FAMILIES[0] else "UNKNOWN",
+        }, None
+
+    monkeypatch.setattr(plan_job, "solve", unresolved)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    report = run_job(brief, tmp_path / "mixed")
+    assert report["status"] == "UNKNOWN"
+    assert report["accepted_plan_count"] == 0
+
+
+def test_one_accepted_plan_is_minimum_not_three_option_acceptance(
+    brief, tmp_path, monkeypatch
+):
+    from building_ai.design import plan_job
+
+    real_solve = plan_job.solve
+
+    def one_family(brief, family, **kwargs):
+        if family != FAMILIES[0]:
+            return {"family": family, "status": "UNKNOWN"}, None
+        return real_solve(brief, family, **kwargs)
+
+    monkeypatch.setattr(plan_job, "solve", one_family)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    report = run_job(brief, tmp_path / "one")
+    assert report["status"] == "MVP_PASS" and report["accepted_plan_count"] == 1
+    assert report["three_options_acceptance"] != "PASS"
+    assert report["undo_acceptance"] == "PASS"
+
+
+@pytest.mark.parametrize("payload", ["broken xml", "<html/>"])
+def test_ci_cannot_claim_success_for_unreadable_svg(
+    brief, tmp_path, monkeypatch, payload
+):
+    from building_ai.design import plan_job
+
+    monkeypatch.setattr(plan_job, "write_svg", lambda m, p: p.write_text(payload))
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    root = tmp_path / "bad-svg"
+    with pytest.raises(ValueError, match="Exported"):
+        run_job(brief, root)
+    assert not (root / "run.json").exists()

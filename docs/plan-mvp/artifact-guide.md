@@ -8,9 +8,12 @@ Extract this artifact and open **`product/index.html`** locally. No server or ne
 - `product/changeset.json` / `diff.json`: parent/new snapshots and complete changed-field list.
 - `product/undo-restored/` / `undo.json`: restored original model and regenerated files; model digest must equal the original.
 - `product/brief.json` / `edited-brief.json`: exact experimental inputs and assumptions.
-- `product/run.json`: independent statuses for minimum MVP acceptance, three options and Undo. `MVP_PASS` is emitted only in Actions after at least one geometry/DXF-accepted model exists.
+- `product/run.json`: independent statuses for minimum MVP acceptance, three options and Undo. `MVP_PASS` is the minimum (at least one independently accepted model with readable JSON/SVG and valid DXF), distinct from three-option/Undo flags; final acceptance additionally requires the actual Actions and file-readback evidence.
 - `product/manifest.json`: relative paths, sizes and SHA-256 hashes. DXF metadata may differ between writes; geometric readback, model JSON and SVG are tested for reproducibility.
 - `infeasible/`: deliberately impossible 100 m² living-room request within the 80 m² envelope. No model/SVG/DXF plan is generated.
+- `unknown/`: native CP-SAT budget-exhaustion fixture; explicit UNKNOWN, not INFEASIBLE, with no model/SVG/DXF.
+- `repeat/`: a second real run; all model/SVG bytes must match the first, with independent DXF readback.
+- `acceptance.json`: strict disk-readback result, actual test count, zero skips, distinct layouts, real change/Undo, hashes, HTML links and both negative cases.
 - `engine-comparison/`: isolated third-party capability benchmarks. Its native example drawings are **not** the accepted MVP product and do not share the same brief.
 - `logs/`: actual command output, regressions and JUnit report.
 
