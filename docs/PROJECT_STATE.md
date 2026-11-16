@@ -28,7 +28,7 @@ All six are OPEN, none merged at snapshot. CI links and exact full heads are in 
 
 ## Active mission and next permitted action
 
-**ARCH-TREE-01**: documentation/instruction-only review on `architecture/arch-tree-01`, based on main above. Stop after its review delivery. No merges or next-mission implementation authorized by this state file.
+**ARCH-TREE-01** ([PR #30](https://github.com/alirezamizbani/building-ai-studio/pull/30)): documentation/instruction-only review on `architecture/arch-tree-01`, based on main above. Stop after its review delivery. No merges or next-mission implementation authorized by this state file.
 
 Next priority **after human acceptance and merge of #29**: a separately scoped adapter exposing accepted model/run/artifact data to Studio; first recheck #25 UI acceptance and choose an accepted UI base. If #29 remains open, the next action is review/reconciliation, not copying its code or claiming the product is in main. Define mission ID and tests in the existing roadmap before implementation; no new sequential ID is invented here.
 
