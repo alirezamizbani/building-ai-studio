@@ -133,7 +133,7 @@ def preview(root, report):
     manifest = {
         str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(root.rglob("*"))
-        if p.is_file()
+        if p.is_file() and p.name != "manifest.json"
     }
     (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 

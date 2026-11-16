@@ -52,7 +52,11 @@ jobs:
           trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8766/plan/ > /dev/null
           timeout 180s node scripts/plan-studio-acceptance.cjs 2> studio-evidence/browser.stderr | tee studio-evidence/browser.stdout
-          uv run --no-sync --extra plan python tools/check_studio_evidence.py --root studio-evidence | tee studio-evidence/readback.stdout
+          kill "$studio_pid"
+          wait "$studio_pid" || true
+          trap - EXIT
+          uv run --no-sync --extra plan python tools/check_studio_evidence.py --root studio-evidence
+          uv run --no-sync --extra plan python -c 'import hashlib,json,pathlib; p=pathlib.Path("studio-evidence"); assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in json.load(open(p/"manifest.json")).items())'
       - name: Download screenshots, actual CAD/model downloads and evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
