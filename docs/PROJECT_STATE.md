@@ -19,7 +19,7 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 | [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | `spike/hywe-plan-geometry` / `ab6b48c9` | Base is #27 branch; native-plan engine UNSUITABLE under tested constraints |
 | [#29](https://github.com/alirezamizbani/building-ai-studio/pull/29) | `mvp/plan-01` / `95c86297` | Bounded MVP_PASS; three options PASS / Undo PASS; unmerged |
 
-All six are OPEN, none merged at snapshot. CI links and exact full heads are in the audit. PR #29 has **568** tests with optional planner installed, not a new main baseline; 538 + 30 skipped in its default environment is not equivalent to running those 30. #27/#28 have their own distinct test environments.
+The six predecessor PRs in this table are OPEN and unmerged. Active #30 is listed below; the independent final-review snapshot found seven open PRs in total. CI links and exact full heads are in the audit. PR #29 has **568** tests with optional planner installed, not a new main baseline; 538 + 30 skipped in its default environment is not equivalent to running those 30. #27/#28 have their own distinct test environments.
 
 ## Tested knowledge and effective decisions
 
@@ -35,6 +35,8 @@ All six are OPEN, none merged at snapshot. CI links and exact full heads are in 
 Next priority **after human acceptance and merge of #29**: a separately scoped adapter exposing accepted model/run/artifact data to Studio; first recheck #25 UI acceptance and choose an accepted UI base. If #29 remains open, the next action is review/reconciliation, not copying its code or claiming the product is in main. Define mission ID and tests in the existing roadmap before implementation; no new sequential ID is invented here.
 
 Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing document updates; shared README/roadmap conflicts across #25–#29 and this mission; legal review before FloorPlan6/PDF adoption; durable project storage/auth/access budgets; general architectural rules/site/BIM/structural baselines and licensed Windows test environments. See the audit's conflict table. No tested Revit 2024/AutoCAD/ETABS/SAFE connector is asserted.
+
+[Final review and actual independent no-history recovery (7/7)](architecture/ARCH-TREE-01-FINAL-REVIEW.md) records the tested commit, live GitHub answers, defects corrected and context-isolation limits.
 
 ## Exact restart procedure for the next mission
 
