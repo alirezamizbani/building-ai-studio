@@ -1,0 +1,61 @@
+{
+  "source_run": 43878770617,
+  "source_commit": "6bbc0217d8fe9d555505e4905fe6b8d0199b3b01",
+  "main_base": "bd1b2b2b1f4e2ffad463381197673abdc9f33614",
+  "artifact_id": 14230962302,
+  "artifact_bytes": 1821178,
+  "zip_sha256": "c8683d290975597e1f811bf494ffcf254b80aaf7f2a2cb5e9c09669fc23446a8",
+  "downloaded_checks_equal_ci_acceptance": true,
+  "all_original_model_and_svg_bytes_preserved": true,
+  "independent_readback": {
+    "status": "ACCEPTANCE_PASS",
+    "tests_passed": 576,
+    "tests_skipped": 0,
+    "minimum_mvp": "PASS",
+    "three_options": "PASS",
+    "undo": "PASS",
+    "repeat_model_svg_bytes": "PASS",
+    "rechecked_files": [
+      {
+        "folder": "option-1",
+        "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "option-2",
+        "model_digest": "4ded424b24bb165ea554f577f8bef0af4b92afbe5a7f290a8d670c2fedc8fdc3",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "option-3",
+        "model_digest": "75504f8e09c0abe2e03b5b813fa329b0edaf329f550219424ce2677a93099b63",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "version-2",
+        "model_digest": "83c49d12cd6b86dba3770795293fc46293be89a10748022e1b0b9b7427a69149",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      },
+      {
+        "folder": "undo-restored",
+        "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS"
+      }
+    ],
+    "negative_cases": {
+      "infeasible": {
+        "status": "INFEASIBLE",
+        "no_fabricated_geometry": true
+      },
+      "unknown": {
+        "status": "UNKNOWN",
+        "no_fabricated_geometry": true
+      }
+    }
+  }
+}

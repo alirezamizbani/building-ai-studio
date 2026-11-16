@@ -19,7 +19,7 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 | [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | `spike/hywe-plan-geometry` / `ab6b48c9` | Base is #27 branch; native-plan engine UNSUITABLE under tested constraints |
 | [#29](https://github.com/alirezamizbani/building-ai-studio/pull/29) | `mvp/plan-01` / live head in PR #29 (95c86297 before reconciliation) | Bounded MVP_PASS; three options PASS / Undo PASS; unmerged |
 
-The six PRs in this table remain OPEN and unmerged at reconciliation preflight. #30 is now MERGED; the earlier independent recovery correctly observed seven open PRs before that merge. CI links and exact full heads are in the audit. PR #29 has **568** tests with optional planner installed, not a new main baseline; 538 + 30 skipped in its default environment is not equivalent to running those 30. #27/#28 have their own distinct test environments.
+The six PRs in this table remain OPEN and unmerged at reconciliation preflight. #30 is now MERGED; the earlier independent recovery correctly observed seven open PRs before that merge. CI links and exact full heads are in the audit. PR #29 originally had 568 tests; reconciliation now has **576** with the locked planner extra and zero skips in its dedicated acceptance run, not a new main baseline. Default Foundation reports 538 passed + 38 optional skips explicitly; that is not equivalent to executing those 38. #27/#28 have their own distinct test environments.
 
 ## Tested knowledge and effective decisions
 
