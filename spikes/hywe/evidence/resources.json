@@ -1,0 +1,8 @@
+{
+  "elapsed_seconds": 7.634,
+  "child_user_seconds": 6.425269,
+  "child_system_seconds": 1.3725779999999999,
+  "child_max_rss_kib": 194480,
+  "cpu_count": 3,
+  "note": "Linux child high-water RSS; not summed concurrent process memory or billing"
+}

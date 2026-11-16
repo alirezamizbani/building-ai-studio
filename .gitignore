@@ -8,3 +8,7 @@ build/
 dist/
 .env
 .env.*
+.hywe-upstream/
+spikes/hywe/Runner/bin/
+spikes/hywe/Runner/obj/
+spikes/hywe/runs/
