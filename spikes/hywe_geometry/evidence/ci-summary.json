@@ -1,0 +1,253 @@
+{
+  "mission": "SPIKE-HYWE-02",
+  "decision": "UNSUITABLE",
+  "upstream": "e7f394c50c3e924cd7d879ab2f0121c45bc03dd0",
+  "web_source": {
+    "source": "src/Hywe.Web/Rendering/Graphics.fs",
+    "sha256": "e37a0c152b7a1b0422a3b2b14e47661f58b421b65582f219cd5e8081c25601ec",
+    "method": "Compile exact pure geometry tail beginning at SvgCollinear; no browser or Bolero required"
+  },
+  "shapely": "2.1.2",
+  "geos": "3.13.1",
+  "decision_scope": "Pinned HYWE as a standalone architectural plan engine under area-monotone repair constraints",
+  "scenarios": [
+    {
+      "name": "rectangle",
+      "decision": "UNSUITABLE",
+      "after_diagnostic_cell_model": {
+        "topology_and_accounting_pass": true,
+        "errors": [],
+        "all_allocations_within_5_percent": false,
+        "rooms": [
+          {
+            "id": "L0.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 12.0,
+            "target_m2": 12.0,
+            "target_relative_error": 0.0,
+            "within_5_percent_target": true,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 22.5,
+            "target_m2": 28.0,
+            "target_relative_error": -0.19642857142857142,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.2",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 20.0,
+            "target_m2": 20.0,
+            "target_relative_error": 0.0,
+            "within_5_percent_target": true,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.3",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 17.75,
+            "target_m2": 20.0,
+            "target_relative_error": -0.1125,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          }
+        ],
+        "levels": [
+          {
+            "level_index": 0,
+            "domain_m2": 80.0,
+            "occupied_m2": 72.25,
+            "unassigned_m2": 7.75
+          }
+        ],
+        "verified_shared_boundary_contacts": [
+          [
+            "L0.1",
+            "L0.1.1"
+          ],
+          [
+            "L0.1",
+            "L0.1.2"
+          ],
+          [
+            "L0.1",
+            "L0.1.3"
+          ],
+          [
+            "L0.1.1",
+            "L0.1.2"
+          ],
+          [
+            "L0.1.1",
+            "L0.1.3"
+          ],
+          [
+            "L0.1.2",
+            "L0.1.3"
+          ]
+        ],
+        "architectural_plan_accepted": false,
+        "architectural_limitations": [
+          "Allocation targets not solved",
+          "No walls, doors, minimum widths or stairs verified"
+        ]
+      },
+      "strict_native_repair_gate": "REJECTED"
+    },
+    {
+      "name": "courtyard_multilevel",
+      "decision": "UNSUITABLE",
+      "after_diagnostic_cell_model": {
+        "topology_and_accounting_pass": true,
+        "errors": [],
+        "all_allocations_within_5_percent": false,
+        "rooms": [
+          {
+            "id": "L0.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 12.0,
+            "target_m2": 12.0,
+            "target_relative_error": 0.0,
+            "within_5_percent_target": true,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 23.0,
+            "target_m2": 28.0,
+            "target_relative_error": -0.17857142857142858,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.2",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 18.5,
+            "target_m2": 20.0,
+            "target_relative_error": -0.075,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L0.1.3",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 2.5,
+            "target_m2": 16.0,
+            "target_relative_error": -0.84375,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L1.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 12.0,
+            "target_m2": 32.0,
+            "target_relative_error": -0.625,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L1.1.1",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 19.0,
+            "target_m2": 24.0,
+            "target_relative_error": -0.20833333333333334,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          },
+          {
+            "id": "L1.1.2",
+            "valid": true,
+            "components": 1,
+            "measured_area_m2": 18.0,
+            "target_m2": 20.0,
+            "target_relative_error": -0.1,
+            "within_5_percent_target": false,
+            "outside_site_m2": 0.0,
+            "courtyard_intrusion_m2": 0.0
+          }
+        ],
+        "levels": [
+          {
+            "level_index": 0,
+            "domain_m2": 76.0,
+            "occupied_m2": 56.0,
+            "unassigned_m2": 20.0
+          },
+          {
+            "level_index": 1,
+            "domain_m2": 76.0,
+            "occupied_m2": 49.0,
+            "unassigned_m2": 27.0
+          }
+        ],
+        "verified_shared_boundary_contacts": [
+          [
+            "L0.1",
+            "L0.1.1"
+          ],
+          [
+            "L0.1",
+            "L0.1.2"
+          ],
+          [
+            "L0.1",
+            "L0.1.3"
+          ],
+          [
+            "L0.1.1",
+            "L0.1.2"
+          ],
+          [
+            "L0.1.2",
+            "L0.1.3"
+          ],
+          [
+            "L1.1",
+            "L1.1.1"
+          ],
+          [
+            "L1.1",
+            "L1.1.2"
+          ],
+          [
+            "L1.1.1",
+            "L1.1.2"
+          ]
+        ],
+        "architectural_plan_accepted": false,
+        "architectural_limitations": [
+          "Allocation targets not solved",
+          "No walls, doors, minimum widths or stairs verified"
+        ]
+      },
+      "strict_native_repair_gate": "REJECTED"
+    }
+  ],
+  "elapsed_seconds": 17.559001352
+}

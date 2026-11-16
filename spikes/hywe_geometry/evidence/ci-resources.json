@@ -1,0 +1,7 @@
+{
+  "elapsed_seconds": 17.558939842000004,
+  "child_user_seconds": 2.031559,
+  "child_system_seconds": 0.34057,
+  "child_max_rss_kib": 145652,
+  "note": "Linux child high-water RSS, excludes persistent build servers and setup; not workflow billing"
+}

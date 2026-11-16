@@ -12,3 +12,6 @@ dist/
 spikes/hywe/Runner/bin/
 spikes/hywe/Runner/obj/
 spikes/hywe/runs/
+spikes/hywe_geometry/Runner/bin/
+spikes/hywe_geometry/Runner/obj/
+spikes/hywe_geometry/runs/
