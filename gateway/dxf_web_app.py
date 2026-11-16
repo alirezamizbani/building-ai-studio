@@ -3,6 +3,7 @@
 import argparse
 import json
 import secrets
+import signal
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,9 +20,22 @@ _ASSETS = {
 }
 
 
-def create_server(port: int) -> ThreadingHTTPServer:
+def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
+    plans = None
+    assets = dict(_ASSETS)
+    if plan_studio:
+        from .plan_service import PlanService
+
+        plans = PlanService()
+        assets.update(
+            {
+                "/plan/": ("plan.html", "text/html"),
+                "/plan/app.js": ("plan.js", "text/javascript"),
+                "/plan/style.css": ("plan.css", "text/css"),
+            }
+        )
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
@@ -38,10 +52,11 @@ def create_server(port: int) -> ThreadingHTTPServer:
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cross-Origin-Resource-Policy", "same-origin")
             self.send_header(
                 "Content-Security-Policy",
                 "default-src 'none'; script-src 'self'; style-src 'self'; "
-                "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+                "connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
             )
             self.end_headers()
             self.wfile.write(body)
@@ -63,25 +78,58 @@ def create_server(port: int) -> ThreadingHTTPServer:
         def do_GET(self) -> None:
             if not self._valid_host():
                 return
+            if plans and self.path.startswith("/plan/") and self.path not in assets:
+                from .plan_service import JOB_ROUTE, PlanError, default_brief
+
+                try:
+                    if self.path == "/plan/brief":
+                        self._json(
+                            200,
+                            {"brief": default_brief(), "interactive_undo": "DEFERRED"},
+                        )
+                    elif match := JOB_ROUTE.fullmatch(self.path):
+                        ident, name = match.groups()
+                        if name:
+                            body, media = plans.file(ident, name)
+                            self._send(200, body, media)
+                        else:
+                            self._json(200, plans.get(ident))
+                    else:
+                        self._error(404, "مسیر پیدا نشد.")
+                except PlanError as error:
+                    self._error(error.status, str(error))
+                return
             if self.path == "/session":
                 self._json(200, {"csrf": token})
-            elif self.path in _ASSETS:
-                filename, media_type = _ASSETS[self.path]
-                self._send(200, (_FRONTEND / filename).read_bytes(), media_type)
+            elif self.path in assets:
+                filename, media_type = assets[self.path]
+                body = (_FRONTEND / filename).read_bytes()
+                if self.path == "/" and plans:
+                    body = body.replace(
+                        b"<main>",
+                        '<main><nav><a href="/plan/">تولید پلان مفهومی</a></nav>'.encode(),
+                        1,
+                    )
+                self._send(200, body, media_type)
             else:
                 self._error(404, "مسیر پیدا نشد.")
 
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
-            if self.path not in {"/analyze", "/crosscheck"}:
+            is_plan = plans is not None and self.path == "/plan/jobs"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan:
                 self._error(404, "مسیر پیدا نشد.")
                 return
-            if self.headers.get_all("Origin") != [f"http://127.0.0.1:{self.server.server_port}"]:
+            if self.headers.get_all("Origin") != [
+                f"http://127.0.0.1:{self.server.server_port}"
+            ]:
                 self._error(403, "مبدأ درخواست معتبر نیست.")
                 return
             tokens = self.headers.get_all("X-CSRF-Token", [])
-            if len(tokens) != 1 or not compare_digest(tokens[0].encode("latin-1"), token.encode()):
+            if len(tokens) != 1 or not compare_digest(
+                tokens[0].encode("latin-1"), token.encode()
+            ):
                 self._error(403, "توکن درخواست معتبر نیست. صفحه را تازه کنید.")
                 return
             lengths = self.headers.get_all("Content-Length", [])
@@ -95,6 +143,26 @@ def create_server(port: int) -> ThreadingHTTPServer:
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
+            if is_plan:
+                from .plan_service import MAX_BODY, PlanError
+
+                if length > MAX_BODY:
+                    self._error(413, "حداکثر اندازه Brief برابر ۶۵۵۳۶ بایت است.")
+                    return
+                if self.headers.get_all("Content-Type") != ["application/json"]:
+                    self._error(415, "بدنه باید JSON باشد.")
+                    return
+                try:
+                    data = self.rfile.read(length)
+                    if len(data) != length:
+                        raise ValueError
+                    payload = json.loads(data)
+                    self._json(202, plans.submit(payload))
+                except PlanError as error:
+                    self._error(error.status, str(error))
+                except (ValueError, UnicodeError, RecursionError, OSError):
+                    self._error(400, "مشخصات Brief معتبر نیست.")
+                return
             if length > MAX_INPUT_BYTES:
                 self._error(413, "حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.")
                 return
@@ -121,7 +189,11 @@ def create_server(port: int) -> ThreadingHTTPServer:
             try:
                 if self.path == "/crosscheck":
                     values = []
-                    for name in ("X-Association-Tolerance", "X-Measurement-Tolerance", "X-Input-SHA256"):
+                    for name in (
+                        "X-Association-Tolerance",
+                        "X-Measurement-Tolerance",
+                        "X-Input-SHA256",
+                    ):
                         header = self.headers.get_all(name, [])
                         if len(header) != 1 or len(header[0]) > 64:
                             raise ValueError
@@ -130,29 +202,57 @@ def create_server(port: int) -> ThreadingHTTPServer:
                     if not fullmatch("[0-9a-f]{64}", digest):
                         raise ValueError
                     outputs = build_crosscheck_outputs(
-                        data, filename, association_tolerance=float(association),
-                        measurement_tolerance=float(measurement), expected_sha256=digest,
+                        data,
+                        filename,
+                        association_tolerance=float(association),
+                        measurement_tolerance=float(measurement),
+                        expected_sha256=digest,
                     )
                 else:
                     outputs = build_dxf_outputs(data, filename)
             except ValueError:
                 message = (
                     "فایل باید با تحلیل فعلی یکسان و تلرانس‌ها متناهی و نامنفی باشند."
-                    if self.path == "/crosscheck" else "نام فایل یا محتوای DXF معتبر نیست."
+                    if self.path == "/crosscheck"
+                    else "نام فایل یا محتوای DXF معتبر نیست."
                 )
                 self._error(400, message)
                 return
-            self._json(200, {name: content.decode("utf-8") for name, content in outputs.items()})
+            self._json(
+                200,
+                {name: content.decode("utf-8") for name, content in outputs.items()},
+            )
 
-    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    class LocalServer(ThreadingHTTPServer):
+        daemon_threads = True
+
+        def server_close(self):
+            if plans:
+                plans.close()
+            super().server_close()
+
+    server = LocalServer(("127.0.0.1", port), Handler)
+    server.plan_service = plans
+    return server
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument(
+        "--plan-studio",
+        action="store_true",
+        help="Enable the bounded local plan page at /plan/",
+    )
     args = parser.parse_args()
-    with create_server(args.port) as server:
-        print(f"http://127.0.0.1:{server.server_port}", flush=True)
+
+    def stop(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    with create_server(args.port, plan_studio=args.plan_studio) as server:
+        suffix = "/plan/" if args.plan_studio else ""
+        print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

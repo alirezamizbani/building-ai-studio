@@ -1,0 +1,147 @@
+"""Independently re-read files actually downloaded through the Studio browser."""
+
+import argparse
+import hashlib
+import json
+from html import escape
+from pathlib import Path
+from xml.etree import ElementTree
+
+from building_ai.building_model.brief import PlanBrief
+from building_ai.building_model.history import ChangeSet
+from building_ai.building_model.plan import BuildingPlan
+from building_ai.contracts.jobs import JobRecord
+from building_ai.verification.plan_check import verify_plan
+from building_ai.verification.plan_compare import compare_options
+from building_ai.verification.plan_dxf import verify_dxf
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def check(root):
+    browser = read(root / "browser.json")
+    assert browser["status"] == "STUDIO_BROWSER_PASS"
+    assert browser["interactive_undo"] == browser["interactive_edit"] == "DEFERRED"
+    assert browser["javascript_errors"] == []
+    cases = ElementTree.parse(root / "api-tests.xml").findall(".//testcase")
+    assert len(cases) >= 21
+    assert all(
+        not any(c.find(k) is not None for k in ("skipped", "error", "failure"))
+        for c in cases
+    )
+    job = read(root / "job.json")
+    operational = JobRecord.model_validate(job["job_record"])
+    assert operational.status == "COMPLETED" and operational.max_model_calls == 0
+    assert operational.job_id.replace("-", "") == job["id"]
+    brief = PlanBrief.model_validate(read(root / "submitted-brief.json"))
+    visible = {o["option"]: o["rows"] for o in read(root / "visible-rooms.json")}
+    models, checks = [], []
+    for option in job["options"]:
+        prefix = f"option-{option['option']}-"
+        path = root / "downloads"
+        model = BuildingPlan.model_validate(read(path / (prefix + "model.json")))
+        geometry = verify_plan(model, brief)
+        cad = verify_dxf(model, path / (prefix + "plan.dxf"))
+        assert geometry["status"] == "GEOMETRY_PASS"
+        assert cad["status"] == "DXF_PASS"
+        assert geometry == read(path / (prefix + "validation.json"))
+        assert cad == read(path / (prefix + "dxf-validation.json"))
+        assert (
+            ElementTree.parse(path / (prefix + "plan.svg"))
+            .getroot()
+            .tag.endswith("svg")
+        )
+        for s, summary, row in zip(
+            model.floor.spaces, option["rooms"], visible[option["option"]], strict=True
+        ):
+            points = s.boundary.polygon.vertices
+            width = str(max(p.x for p in points) - min(p.x for p in points))
+            length = str(max(p.y for p in points) - min(p.y for p in points))
+            assert summary["area_m2"] == row[2] == str(s.area_m2())
+            assert summary["width_m"] == width and summary["length_m"] == length
+            assert row[1] == f"{width} × {length}"
+        models.append(model)
+        checks.append(
+            {
+                "option": option["option"],
+                "model_digest": model.digest(),
+                "geometry": geometry["status"],
+                "dxf": cad["status"],
+                "visible_areas_dimensions": "PASS",
+            }
+        )
+    assert compare_options(models, brief)["three_options_acceptance"] == "PASS"
+    change = ChangeSet.model_validate(read(root / "downloads/changeset.json"))
+    edited = BuildingPlan.model_validate(read(root / "downloads/version-2-model.json"))
+    assert change == ChangeSet.between(models[0], edited)
+    assert list(change.differences) == read(root / "downloads/diff.json")
+    assert change.apply(models[0]) == edited
+    assert job["history"]["parent_version_id"] == models[0].design_version.version_id
+    assert job["history"]["version_id"] == edited.design_version.version_id
+    assert (
+        verify_dxf(edited, root / "downloads/version-2-plan.dxf")["status"]
+        == "DXF_PASS"
+    )
+    for filename, status in (
+        ("unknown-job.json", "UNKNOWN"),
+        ("infeasible-job.json", "INFEASIBLE"),
+    ):
+        negative = read(root / filename)
+        assert negative["state"] == "NO_SOLUTION" and negative["options"] == []
+        assert negative["result"]["status"] == status
+    assert job["limits"] == {
+        "cpu_seconds": 45,
+        "address_space_bytes": 4 * 1024**3,
+        "file_bytes": 2 * 1024**2,
+        "solver_workers": 1,
+    }
+    report = {
+        "mission": "PRODUCT-INTEGRATION-01",
+        "status": "STUDIO_E2E_PASS",
+        "checks": checks,
+        "api_resource_tests_passed": len(cases),
+        "api_resource_tests_skipped": 0,
+        "backend_sample_version_diff_view": "PASS",
+        "interactive_edit": "DEFERRED",
+        "interactive_undo": "DEFERRED",
+        "unknown_infeasible_no_fake_views": "PASS",
+        "actual_limits": job["limits"],
+        "architecture_quality": "NEEDS_DESIGN_REVIEW",
+        "daylight_furniture": "UNVERIFIED",
+    }
+    (root / "acceptance.json").write_text(json.dumps(report, indent=2) + "\n")
+    return report
+
+
+def preview(root, report):
+    images = [
+        ("01-brief.png", "Brief واقعی کاربر"),
+        ("02-three-plans.png", "سه پلان واقعی و دانلودها"),
+        ("03-version-diff.png", "نسخه و Diff متصل به Backend"),
+        ("04-invalid-brief.png", "رد Brief نامعتبر"),
+        ("05-unknown.png", "UNKNOWN بدون پلان ساختگی"),
+        ("06-infeasible.png", "INFEASIBLE بدون پلان ساختگی"),
+    ]
+    sections = "".join(
+        f"<h2>{label}</h2><a href='{name}'><img alt='{label}' src='{name}'></a>"
+        for name, label in images
+    )
+    page = f"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><title>Studio E2E evidence</title><style>body{{font:16px/1.8 sans-serif;max-width:1100px;margin:2rem auto}}img{{max-width:100%;border:1px solid #ddd}}</style><h1>PRODUCT-INTEGRATION-01 — شواهد واقعی رابط</h1><p>STUDIO_E2E_PASS فقط برای اتصال نرم‌افزاری؛ کیفیت معماری NEEDS_DESIGN_REVIEW و نورگیری/مبلمان UNVERIFIED است. Undo و ویرایش تعاملی DEFERRED هستند.</p><p><a href='acceptance.json'>پذیرش مستقل دانلودها</a> · <a href='job.json'>Job واقعی</a> · <a href='browser.json'>مرورگر</a></p><pre>{escape(json.dumps(report, indent=2))}</pre>{sections}</html>"
+    (root / "index.html").write_text(page, encoding="utf-8")
+    manifest = {
+        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(root.rglob("*"))
+        if p.is_file() and p.name != "manifest.json"
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--root", type=Path, required=True)
+    args = p.parse_args()
+    report = check(args.root)
+    preview(args.root, report)
+    print(json.dumps(report, indent=2))

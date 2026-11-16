@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building AI Studio — پلان مفهومی</title><link rel="stylesheet" href="/plan/style.css"><script src="/plan/app.js" defer></script></head>
+<body><header><a href="/">تحلیل نقشه DXF</a><span>Building AI Studio · مسیر محلی</span></header>
+<main><h1>از Brief تا پلان مفهومی</h1>
+<p class="notice">فقط یک طبقه، زمین مستطیلی و سه خانوادهٔ محدود. کیفیت معماری: <b>NEEDS_DESIGN_REVIEW</b>؛ نورگیری، شمال، مبلمان و مقررات: <b>UNVERIFIED</b>. هیچ اتصال نرم‌افزار مهندسی یا AI ادعا نمی‌شود.</p>
+<form id="plan-form"><fieldset><legend>زمین و ورودی — واحد متر</legend><div class="inputs">
+<label>عرض زمین <input id="width" type="number" min="4" max="20" step="0.1" required></label>
+<label>طول زمین <input id="length" type="number" min="4" max="20" step="0.1" required></label>
+<label>مختصات X ورودی در لبهٔ Y=0 <input id="entry" type="number" min="0.1" max="20" step="0.1" required></label>
+<label>بودجهٔ هر خانواده (ثانیه، حداکثر ۵) <input id="budget" type="number" min="0.000000001" max="5" step="any" required></label></div></fieldset>
+<fieldset><legend>قیود صریح فضاها — فرض آزمایشی، نه ضابطهٔ ساختمانی</legend><div class="scroll"><table><thead><tr><th>فضا</th><th>حداقل m²</th><th>هدف m²</th><th>حداکثر m²</th><th>حداقل ضلع m</th><th>حداکثر نسبت</th></tr></thead><tbody id="space-inputs"></tbody></table></div></fieldset>
+<details><summary>فرض‌ها و محدودیت‌های ثابت این مسیر</summary><ul id="assumptions"></ul><p>شبکه ۰٫۱ متر؛ دیوار بیرونی ۰٫۲ و داخلی ۰٫۱ متر؛ راهروی ۱٫۲ متر و دهانهٔ ۱ متر. این اندازه‌ها تأیید دسترس‌پذیری نیستند. حافظه موقت: حداکثر ۸ Job، یک اجرا در هر لحظه؛ پس از توقف سرور داده‌ها حذف می‌شوند. خروجی‌ها را دانلود کنید.</p></details>
+<button id="generate" type="submit" disabled>تولید پلان</button></form>
+<section class="job"><h2>وضعیت واقعی Job</h2><p id="job-status" role="status" aria-live="polite">در حال دریافت Brief از Backend…</p><p id="job-error" role="alert"></p><p id="job-meta"></p><div id="job-downloads"></div></section>
+<section id="plan-results" hidden><h2>مقایسهٔ گزینه‌های پذیرفته‌شدهٔ هندسی</h2><p id="acceptance-note"></p><div id="plan-cards"></div></section>
+<section id="versions" hidden><h2>نسخهٔ تغییرکرده و Diff واقعی Backend</h2><p id="version-note"></p><p id="version-ids"></p><img id="version-image" alt="نسخهٔ تغییرکردهٔ واقعی"><details><summary>فهرست تغییرات داده</summary><pre id="version-diff"></pre></details><div id="version-downloads"></div></section>
+<section><h2>حدود نسخه‌بندی این رابط</h2><p>نمایش نسخهٔ تغییرکرده و Diff از خروجی واقعی Backend است. ویرایش آزاد نسخه و Undo تعاملی: <strong>DEFERRED</strong>. Undo خودکار آزمایشی موتور به‌معنای Undo تعاملی در این رابط نیست.</p><button id="undo" disabled title="DEFERRED: عملیات Undo تعاملی Backend در این مأموریت ارائه نشده است">Undo تعاملی — DEFERRED</button></section>
+</main></body></html>

@@ -1,0 +1,67 @@
+name: Local plan Studio acceptance
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'gateway/**'
+      - 'src/**'
+      - 'tests/test_plan_studio.py'
+      - 'scripts/plan-studio-acceptance.cjs'
+      - 'tools/check_studio_evidence.py'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.github/workflows/plan-studio.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plan-studio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        shell: bash
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Locked planner and actual API/resource controls
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+          mkdir -p studio-evidence
+          uv run --extra plan ruff check . | tee studio-evidence/ruff.stdout
+          uv run --extra plan python -m building_ai.contracts.schema_export --check | tee studio-evidence/schema.stdout
+          timeout 120s uv run --extra plan pytest tests/test_plan_studio.py -q --junitxml=studio-evidence/api-tests.xml 2> studio-evidence/api-tests.stderr | tee studio-evidence/api-tests.stdout
+      - name: Actual browser user brief, solver, views and downloads
+        run: |
+          npm install --prefix "$RUNNER_TEMP/plan-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/plan-browser/node_modules/playwright-core"
+          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8766 > studio-evidence/server.stdout 2> studio-evidence/server.stderr &
+          studio_pid=$!
+          trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8766/plan/ > /dev/null
+          timeout 180s node scripts/plan-studio-acceptance.cjs 2> studio-evidence/browser.stderr | tee studio-evidence/browser.stdout
+          kill "$studio_pid"
+          wait "$studio_pid" || true
+          trap - EXIT
+          uv run --no-sync --extra plan python tools/check_studio_evidence.py --root studio-evidence
+          uv run --no-sync --extra plan python -c 'import hashlib,json,pathlib; p=pathlib.Path("studio-evidence"); assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in json.load(open(p/"manifest.json")).items())'
+      - name: Download screenshots, actual CAD/model downloads and evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PRODUCT-INTEGRATION-01-${{ github.run_id }}
+          path: studio-evidence/
+          retention-days: 7
+          if-no-files-found: error

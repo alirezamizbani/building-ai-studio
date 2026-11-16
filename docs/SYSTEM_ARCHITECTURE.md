@@ -1,6 +1,6 @@
 # System architecture — physical and target trees
 
-Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Historical runtime-tree snapshot `3416e184`; current main `bd1b2b2` adds merged #30 knowledge documents with no runtime changes. Original PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
+Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Historical runtime-tree snapshot `3416e184`; current main `fa6217a` includes #30 knowledge documents and merged bounded #29 planner/model/verification. Original PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
 
 ## Product intent and runtime boundary
 
@@ -25,7 +25,7 @@ building-ai-studio/                         IN_MAIN, one repository
 └── docs/                                  IN_MAIN historical docs/official roadmap
 ```
 
-Merged IN_MAIN through #30 at bd1b2b2: PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories were added or imports moved. #29 remains IN_PR during reconciliation.
+Merged IN_MAIN through #30 at bd1b2b2: PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories were added or imports moved. #29 was IN_PR at reconciliation and is now merged; see current snapshot below.
 
 ```text
 Separate unmerged branches (NOT part of main above)
@@ -53,12 +53,12 @@ Target logical tree, **not instructions to create directories now**. 01–10 num
 | 02 Gateway & Infrastructure: existing `gateway/`, workflows; later bounded API/storage/desktop transport | IN_MAIN partial; extensions PLANNED | Product Job coordination, security, retention/access; consumes 01 and specialized module interfaces, no duplicate solving |
 | 03 Studio UI: existing `frontend/`, #25 proposal | IN_MAIN partial / IN_PR | One workspace, drag/drop, one central chat; calls controlled 02 interfaces; no geometry authority in SVG |
 | 04 Drawing Intelligence: existing `drawing/` | IN_MAIN partial | Extract/measure with provenance; depends on 01; advanced semantics PLANNED, feeds 05 |
-| 05 Canonical Building Model: `building_model/` in #29 | IN_PR; general model PLANNED | Project/Site/Floor/Space/Boundary/Adjacency/Access, stable IDs, versions/ChangeSet; depends on 01, not solvers/providers/UI |
+| 05 Canonical Building Model: `building_model/` from #29 | IN_MAIN bounded; general model PLANNED | Project/Site/Floor/Space/Boundary/Adjacency/Access, stable IDs, versions/ChangeSet; depends on 01, not solvers/providers/UI |
 | 06 Agent Runtime: target `agents/`, `providers/` | PLANNED | Generic Coordinator, budget/retry/state/tool dispatch; depends on 01 and 02 execution ports, domain tools supplied externally |
 | 07 Learning & Evaluation: target `learning/` | PLANNED | Feedback/data versions/controlled learning; consumes 01 provenance, 03 feedback, 06 traces, independent 10 evaluation |
-| 08 Design Factory: `design/`, `exporters/` in #29 | IN_PR bounded plan; general CAD/BIM PLANNED | Replaceable deterministic generation and CAD/BIM adapters, model 05 → files; depends on 01/05, not on UI/LLM |
+| 08 Design Factory: `design/`, `exporters/` from #29 | IN_MAIN bounded plan; general CAD/BIM PLANNED | Replaceable deterministic generation and CAD/BIM adapters, model 05 → files; depends on 01/05, not on UI/LLM |
 | 09 Structural Engineering: target `structural/` | PLANNED | Analytical model, validated solver adapters and design checks; depends on 01/05, independently checked by 10 |
-| 10 Independent Verification: `verification/` in #29 | IN_PR; broad engineering PLANNED | Recompute geometry/access/area, independently re-read files; depends on 01/05 and format libraries, not generator's claimed correctness |
+| 10 Independent Verification: `verification/` from #29 | IN_MAIN bounded; broad engineering PLANNED | Recompute geometry/access/area, independently re-read files; depends on 01/05 and format libraries, not generator's claimed correctness |
 | HYWE mandatory native plan engine | REJECTED for tested pin/scope | Research branch retained, no prerequisite for 05/08 |
 | Revit 2024/AutoCAD/ETABS/SAFE live operation | BLOCKED for actual execution proof | Requires authorized licensed Windows installation, API/SDK/version mapping, capability/consent boundaries and independent round-trip fixtures; not implemented |
 
@@ -76,3 +76,7 @@ Product flow: `03 → controlled 02 workflow → 04 input and/or 08 generator �
 | `benchmarks/` | Use existing tests/fixtures and isolated PR evidence | Add a versioned benchmark corpus only for a defined 07/10 quality metric, licensed datasets, baselines and resource budget; avoid repeating `tools/plan_eval/` from #29 |
 
 Reuse → configure → thin adapter → custom implementation. A library's popularity or successful build is not architectural, engineering or licensing acceptance. No global adapter layer overrides module ownership. [ADR index](decisions/001-modular-monolith.md) · [Actions review](architecture/ACTIONS_REVIEW.md).
+
+## Current integration snapshot — PRODUCT-INTEGRATION-01
+
+Main fa6217a now includes the bounded05/08/10 model/planner/export/independent verification from merged #29, with576 zero-skip main acceptance. The earlier AS_IS tree above is historical. New `gateway/plan_service.py` and `plan_worker.py` (02), opt-in routes in the existing gateway (02), `frontend/plan.*` (03), API/resource tests and browser acceptance are **IN_PR**, not additional modules or a second Coordinator.05/08/10 source APIs are reused unchanged. No global application/integration layer, new framework, provider or permanent server was added. Interactive edit/Undo, durable storage and Windows confinement remain DEFERRED. [Current source-of-state](PROJECT_STATE.md) · [adapter boundaries/evidence](plan-studio.md).

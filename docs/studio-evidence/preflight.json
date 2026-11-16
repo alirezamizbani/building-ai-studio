@@ -1,0 +1,28 @@
+{
+  "mission": "PRODUCT-INTEGRATION-01",
+  "stage_a": {
+    "pr": 29,
+    "reviewed_head": "e47cca41a0df41603a65638d8e7ed7b0eaf27b88",
+    "squash_sha": "fa6217afca11955cb11fc1c06957a7d14d30e877",
+    "foundation_run": 43898846125,
+    "foundation_passed": 538,
+    "foundation_optional_skips": 38,
+    "main_plan_dispatch_run": 43898898041,
+    "main_plan_passed": 576,
+    "main_plan_skipped": 0,
+    "downloaded_artifact": 14241545461,
+    "zip_sha256": "dbfb1a531ce14a051cba71bbad53e3934480d59adc40a28c511df5ea2fcf772b",
+    "independent_file_acceptance": "ACCEPTANCE_PASS",
+    "architectural_quality": "NEEDS_DESIGN_REVIEW",
+    "unknown_architectural_inputs": "UNVERIFIED"
+  },
+  "stage_b": {
+    "branch": "integration/product-integration-01",
+    "base": "fa6217afca11955cb11fc1c06957a7d14d30e877",
+    "began_after_stage_a_ci": true,
+    "pr25_read_only_head": "e2c3ba432c370d2731d70b4fe5c3e8e3c957701c",
+    "engine_contracts_dependencies_unchanged": true,
+    "interactive_edit": "DEFERRED",
+    "interactive_undo": "DEFERRED"
+  }
+}

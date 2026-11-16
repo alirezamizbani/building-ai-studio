@@ -1,0 +1,63 @@
+{
+  "mission": "PRODUCT-INTEGRATION-01",
+  "pr": 31,
+  "source_commit": "3868d82274680f89488babf689b6a64eb9694ef6",
+  "run": 43906351826,
+  "artifact": 14245107378,
+  "bytes": 978713,
+  "zip_sha256": "b80f1ba21d61570fd4442305795f3d7ad3329e10bf760fb6d1d67705cb29bf28",
+  "actual_downloaded_readback": {
+    "mission": "PRODUCT-INTEGRATION-01",
+    "status": "STUDIO_E2E_PASS",
+    "checks": [
+      {
+        "option": 1,
+        "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS",
+        "visible_areas_dimensions": "PASS"
+      },
+      {
+        "option": 2,
+        "model_digest": "4ded424b24bb165ea554f577f8bef0af4b92afbe5a7f290a8d670c2fedc8fdc3",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS",
+        "visible_areas_dimensions": "PASS"
+      },
+      {
+        "option": 3,
+        "model_digest": "75504f8e09c0abe2e03b5b813fa329b0edaf329f550219424ce2677a93099b63",
+        "geometry": "GEOMETRY_PASS",
+        "dxf": "DXF_PASS",
+        "visible_areas_dimensions": "PASS"
+      }
+    ],
+    "api_resource_tests_passed": 21,
+    "api_resource_tests_skipped": 0,
+    "backend_sample_version_diff_view": "PASS",
+    "interactive_edit": "DEFERRED",
+    "interactive_undo": "DEFERRED",
+    "unknown_infeasible_no_fake_views": "PASS",
+    "actual_limits": {
+      "cpu_seconds": 45,
+      "address_space_bytes": 4294967296,
+      "file_bytes": 2097152,
+      "solver_workers": 1
+    },
+    "architecture_quality": "NEEDS_DESIGN_REVIEW",
+    "daylight_furniture": "UNVERIFIED"
+  },
+  "all_manifest_hashes": "VERIFIED",
+  "six_real_screenshots": true,
+  "screenshots": [
+    "01-brief.png",
+    "02-three-plans.png",
+    "03-version-diff.png",
+    "04-invalid-brief.png",
+    "05-unknown.png",
+    "06-infeasible.png"
+  ],
+  "full_regression_run": 43906351673,
+  "full_regression_tests_passed": 597,
+  "full_regression_skipped": 0
+}
