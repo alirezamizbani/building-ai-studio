@@ -1,0 +1,11 @@
+{
+  "command": [
+    "/workspace/building-ai-studio-mvp-plan/tools/plan_eval/.venv/bin/python",
+    "/workspace/building-ai-studio-mvp-plan/tools/plan_eval/probe.py",
+    "floorplan6-house",
+    "--upstream",
+    "/workspace/floorplan6"
+  ],
+  "returncode": 0,
+  "elapsed_seconds": 5.804582112999924
+}

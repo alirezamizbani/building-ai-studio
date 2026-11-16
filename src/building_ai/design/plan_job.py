@@ -1,0 +1,221 @@
+"""MVP-PLAN-01: brief → canonical model → independent checks → real files."""
+
+import argparse
+import hashlib
+import json
+import os
+import resource
+import time
+from html import escape
+from pathlib import Path
+
+from building_ai.building_model.brief import PlanBrief
+from building_ai.building_model.history import ChangeSet
+from building_ai.exporters.plan_files import write_dxf, write_svg
+from building_ai.verification.plan_check import verify_plan
+from building_ai.verification.plan_compare import compare_options
+from building_ai.verification.plan_dxf import verify_dxf
+
+from .plan_solver import FAMILIES, solve
+
+
+def write_json(path, value):
+    path.write_text(
+        json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+
+
+def _publish(model, brief, directory):
+    directory.mkdir(parents=True, exist_ok=False)
+    checked = verify_plan(model, brief)
+    write_json(directory / "validation.json", checked)
+    write_json(directory / "model.json", model.model_dump(mode="json"))
+    if checked["status"] != "GEOMETRY_PASS":
+        return False, checked, None
+    write_svg(model, directory / "plan.svg")
+    write_dxf(model, directory / "plan.dxf")
+    cad = verify_dxf(model, directory / "plan.dxf")
+    write_json(directory / "dxf-validation.json", cad)
+    if cad["status"] != "DXF_PASS":
+        # Keep failed CAD explicitly separate from downloadable accepted plan names.
+        for name in ("plan.svg", "plan.dxf"):
+            (directory / name).rename(directory / ("rejected-" + name))
+        return False, checked, cad
+    write_json(
+        directory / "areas-access.json",
+        {
+            "areas": checked["areas"],
+            "accesses": checked["accesses"],
+            "adjacencies": checked["adjacencies"],
+            "model_digest": model.digest(),
+        },
+    )
+    return True, checked, cad
+
+
+def run_job(brief: PlanBrief, output: Path):
+    output.mkdir(parents=True, exist_ok=False)
+    start = time.monotonic()
+    write_json(output / "brief.json", brief.model_dump(mode="json"))
+    accepted, results = [], []
+    for index, family in enumerate(FAMILIES, 1):
+        solver, model = solve(brief, family)
+        record = {
+            "option": index,
+            "family": family,
+            "solver": solver,
+            "accepted": False,
+        }
+        if model is not None:
+            passed, checked, cad = _publish(model, brief, output / f"option-{index}")
+            record.update(
+                accepted=passed,
+                geometry_status=checked["status"],
+                dxf_status=cad["status"] if cad else "NOT_EXPORTED",
+            )
+            if passed:
+                accepted.append(model)
+        results.append(record)
+    comparison = compare_options(accepted, brief)
+    write_json(output / "comparison.json", comparison)
+    undo = {"status": "NOT_MET", "reason": "No accepted base version"}
+    if accepted:
+        original = accepted[0]
+        payload = brief.model_dump(mode="json")
+        for rule in payload["spaces"]:
+            if rule["role"] == "bedroom_a":
+                rule.update(min_area_m2="14", target_area_m2="14")
+        edited_brief = PlanBrief.model_validate(payload)
+        solver, edited = solve(
+            edited_brief,
+            original.family,
+            parent_version_id=original.design_version.version_id,
+        )
+        if edited is not None:
+            passed, _, _ = _publish(edited, edited_brief, output / "version-2")
+            if passed:
+                changes = ChangeSet.between(original, edited)
+                applied = changes.apply(original)
+                restored = changes.apply(applied, undo=True)
+                restored_ok, _, _ = _publish(restored, brief, output / "undo-restored")
+                write_json(
+                    output / "edited-brief.json", edited_brief.model_dump(mode="json")
+                )
+                write_json(output / "changeset.json", changes.model_dump(mode="json"))
+                write_json(output / "diff.json", list(changes.differences))
+                ids_equal = [s.element.element_id for s in original.floor.spaces] == [
+                    s.element.element_id for s in edited.floor.spaces
+                ]
+                undo = {
+                    "status": "PASS"
+                    if restored_ok
+                    and restored.digest() == original.digest()
+                    and ids_equal
+                    else "NOT_MET",
+                    "before_version": original.design_version.version_id,
+                    "after_version": edited.design_version.version_id,
+                    "original_digest": original.digest(),
+                    "restored_digest": restored.digest(),
+                    "stable_space_ids_preserved": ids_equal,
+                    "changed_fields": len(changes.differences),
+                }
+        if undo["status"] == "NOT_MET":
+            undo["edit_solver"] = solver
+    write_json(output / "undo.json", undo)
+    is_ci = os.environ.get("GITHUB_ACTIONS") == "true"
+    infeasible = all(r["solver"]["status"] == "INFEASIBLE" for r in results)
+    status = (
+        "MVP_PASS"
+        if accepted and is_ci
+        else "LOCAL_GEOMETRY_PASS"
+        if accepted
+        else "INFEASIBLE"
+        if infeasible
+        else "NOT_ACCEPTED"
+    )
+    run = {
+        "mission": "MVP-PLAN-01",
+        "status": status,
+        "accepted_plan_count": len(accepted),
+        "three_options_acceptance": comparison["three_options_acceptance"],
+        "undo_acceptance": undo["status"],
+        "options": results,
+        "regulatory_approval": False,
+        "professional_architectural_quality_approval": False,
+        "scope": "Three explicit topology families on the brief grid, not all possible architectural plans",
+        "acceptance_environment": "GitHub Actions"
+        if is_ci
+        else "local; MVP_PASS requires Actions evidence",
+        "github_run_id": os.environ.get("GITHUB_RUN_ID") if is_ci else None,
+        "elapsed_seconds": time.monotonic() - start,
+        "max_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        "cpu_user_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
+        "cpu_system_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+        "resource_limits": {
+            "solver_workers": 1,
+            "seconds_per_family": brief.solve_seconds_per_family,
+        },
+    }
+    write_json(output / "run.json", run)
+    _preview(output, run, accepted)
+    manifest = [
+        {
+            "path": str(p.relative_to(output)),
+            "bytes": p.stat().st_size,
+            "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+        }
+        for p in sorted(output.rglob("*"))
+        if p.is_file()
+    ]
+    write_json(output / "manifest.json", manifest)
+    return run
+
+
+def _preview(output, run, models):
+    cards = []
+    for record in run["options"]:
+        if not record["accepted"]:
+            continue
+        index = record["option"]
+        model = next(m for m in models if m.family == record["family"])
+        rows = "".join(
+            f"<tr><td>{escape(s.label)}</td><td>{s.area_m2():.2f} m²</td></tr>"
+            for s in model.floor.spaces
+        )
+        cards.append(
+            f'<article><h2>Option {index}</h2><a href="option-{index}/plan.svg"><img alt="Concept plan option {index}" src="option-{index}/plan.svg"></a><table>{rows}</table><p><a href="option-{index}/model.json">Building model JSON</a> · <a href="option-{index}/plan.dxf">DXF in metres</a> · <a href="option-{index}/validation.json">Checks</a></p></article>'
+        )
+    page = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Building AI Studio · First concept plans</title><style>body{font:16px system-ui;margin:2rem;background:#eef2f4;color:#172d39}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem}article{background:white;padding:1rem;border-radius:12px}img{width:100%}td{padding:.2rem 1rem}a{color:#155f81}</style>'
+    page += "<h1>Building AI Studio · Concept plans</h1><p>Measured geometry and explicit test brief only. Not regulatory approval or a professional architectural design.</p>"
+    page += f"<p>Status: {run['status']}</p>"
+    page += (
+        f"<p>Accepted options: {run['accepted_plan_count']} · Three layouts: {run['three_options_acceptance']} · Undo: {run['undo_acceptance']}</p><main>"
+        + "".join(cards)
+        + '</main><p><a href="brief.json">Brief and assumptions</a> · <a href="comparison.json">Compare layouts</a> · <a href="diff.json">Version changes</a> · <a href="undo-restored/plan.svg">Restored prior plan</a></p></html>'
+    )
+    if run["undo_acceptance"] != "PASS":
+        page = page.replace(
+            ' · <a href="diff.json">Version changes</a> · <a href="undo-restored/plan.svg">Restored prior plan</a>',
+            "",
+        )
+    (output / "index.html").write_text(page, encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--brief", type=Path, required=True)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        required=True,
+        help="New directory; existing output is never overwritten",
+    )
+    args = parser.parse_args()
+    brief = PlanBrief.model_validate_json(args.brief.read_text())
+    report = run_job(brief, args.output)
+    print(json.dumps(report, indent=2))
+    return 0 if report["accepted_plan_count"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

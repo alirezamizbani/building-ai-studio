@@ -27,3 +27,19 @@ uv run pytest -q
 8. تولید نقشه، خروجی طراحی و قالب‌های تحویل را تولید می‌کند.
 9. تحلیل سازه، محاسبات قطعی مهندسی را انجام می‌دهد.
 10. راستی‌آزمایی، نتایج و شواهد را مستقل ارزیابی می‌کند.
+
+## First concept-plan product (MVP-PLAN-01)
+
+A bounded, deterministic path from an explicit rectangular test Brief to a canonical
+building model, independently checked SVG/DXF plans and a lightweight HTML preview:
+
+```bash
+uv sync --locked --extra plan
+uv run --extra plan building-ai-plan --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product
+```
+
+Open `plan-artifacts/product/index.html` after generation. Use a new output directory
+for a rerun. Area/width/opening requirements are explicit in the Brief; this does not
+assert building-code compliance or professional architectural quality.
+See [product scope, independent acceptance and reproduction](docs/plan-mvp/README.md)
+and [executed engine comparison / license boundaries](docs/plan-mvp/engines.md).

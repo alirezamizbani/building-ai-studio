@@ -1,0 +1,84 @@
+name: Architectural plan MVP
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plan-mvp-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Install Python and locked optional production planner
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+          mkdir -p plan-artifacts/logs
+          cp docs/plan-mvp/artifact-guide.md plan-artifacts/README.md
+      - name: Schema, Ruff and all existing/new tests
+        run: |
+          ulimit -t 120
+          ulimit -v 4194304
+          uv run --extra plan python -m building_ai.contracts.schema_export --check | tee plan-artifacts/logs/schema.stdout
+          uv run --extra plan ruff check . | tee plan-artifacts/logs/ruff.stdout
+          timeout 120s uv run --extra plan pytest -q --junitxml=plan-artifacts/logs/tests.xml 2> plan-artifacts/logs/tests.stderr | tee plan-artifacts/logs/tests.stdout
+      - name: Generate and independently validate the product files
+        run: |
+          ulimit -t 120
+          ulimit -v 4194304
+          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product 2> plan-artifacts/logs/product.stderr | tee plan-artifacts/logs/product.stdout
+          uv run --extra plan python -c 'import json; r=json.load(open("plan-artifacts/product/run.json")); assert r["status"]=="MVP_PASS"; assert r["accepted_plan_count"]>=1; assert r["three_options_acceptance"]=="PASS"; assert r["undo_acceptance"]=="PASS"'
+      - name: Prove infeasible input produces no made-up plan
+        run: |
+          set +e
+          timeout 30s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/infeasible.json --output plan-artifacts/infeasible > plan-artifacts/logs/infeasible.stdout 2> plan-artifacts/logs/infeasible.stderr
+          plan_infeasible_exit=$?
+          set -e
+          test "$plan_infeasible_exit" -eq 2
+          uv run --extra plan python -c 'import json,pathlib; p=pathlib.Path("plan-artifacts/infeasible"); assert json.load(open(p/"run.json"))["status"]=="INFEASIBLE"; assert not list(p.rglob("*.dxf")); assert not list(p.rglob("*.svg")); assert not list(p.rglob("model.json"))'
+      - name: Check out AGPL planner for isolated evaluation only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: poolpet/floorplan6
+          ref: 0f8a1421171f9576db74e5e2dd83a945bbbec412
+          path: .plan-evaluation/floorplan6
+          persist-credentials: false
+      - name: Check out concept engine for isolated evaluation only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Mhrnqaruni/ai-agent-skill-architectural-concept-design
+          ref: 93c3d79e296c1674136edfdf85ca67751c08e797
+          path: .plan-evaluation/concept
+          persist-credentials: false
+      - name: Locked separate comparison environment, no AGPL product dependency
+        run: uv sync --project tools/plan_eval --locked
+      - name: Run all three engine paths with native output and resource evidence
+        run: |
+          ulimit -t 120
+          ulimit -v 4194304
+          timeout 180s uv run --project tools/plan_eval --locked python tools/plan_eval/evaluate.py --floorplan6 "$GITHUB_WORKSPACE/.plan-evaluation/floorplan6" --concept "$GITHUB_WORKSPACE/.plan-evaluation/concept" --output plan-artifacts/engine-comparison 2> plan-artifacts/logs/engine-comparison.stderr | tee plan-artifacts/logs/engine-comparison.stdout
+      - name: Upload real plans, models, checks, history, HTML and engine evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MVP-PLAN-01-${{ github.run_id }}
+          path: plan-artifacts/
+          retention-days: 7
+          if-no-files-found: error

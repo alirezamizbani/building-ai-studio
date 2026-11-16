@@ -1,0 +1,39 @@
+{
+  "status": "DXF_PASS",
+  "errors": [],
+  "dxf_units": "m",
+  "measured_rooms": [
+    {
+      "element_id": "5a1eb39c-9aa4-5a9f-9f15-61e9f72f1146",
+      "dxf_area_m2": 22.439999999999998,
+      "model_area_m2": 22.439999999999998
+    },
+    {
+      "element_id": "fe2246ff-2b18-5eb9-b4f7-9860f65fc12d",
+      "dxf_area_m2": 10.919999999999998,
+      "model_area_m2": 10.919999999999998
+    },
+    {
+      "element_id": "de0ce8bf-5e69-5a16-aa11-06ab9776a87f",
+      "dxf_area_m2": 10.639999999999999,
+      "model_area_m2": 10.639999999999999
+    },
+    {
+      "element_id": "95b71e54-af6f-56e2-b2a9-5129af184bcd",
+      "dxf_area_m2": 9.860000000000001,
+      "model_area_m2": 9.860000000000001
+    },
+    {
+      "element_id": "a54f6617-6551-55ea-963d-8407480fd3b4",
+      "dxf_area_m2": 4.7600000000000025,
+      "model_area_m2": 4.7600000000000025
+    },
+    {
+      "element_id": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "dxf_area_m2": 11.520000000000003,
+      "model_area_m2": 11.520000000000003
+    }
+  ],
+  "audit_error_count": 0,
+  "audit_repair_count": 0
+}

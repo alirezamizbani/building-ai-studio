@@ -1,0 +1,33 @@
+{
+  "source_pin": "0f8a1421171f9576db74e5e2dd83a945bbbec412",
+  "native_result": {
+    "engine": "floorplan6-house",
+    "native_status": "False",
+    "rooms": [],
+    "independent_valid_polygons": false,
+    "independent_inside_site": false,
+    "positive_overlaps": 0,
+    "elapsed_seconds": 10.649477586999637,
+    "max_rss_kib": 133572,
+    "acceptance_note": "Capability benchmark only; native status is not MVP brief acceptance"
+  },
+  "execution": {
+    "command": [
+      "/workspace/building-ai-studio-mvp-plan/tools/plan_eval/.venv/bin/python",
+      "/workspace/building-ai-studio-mvp-plan/tools/plan_eval/probe.py",
+      "floorplan6-house",
+      "--upstream",
+      "/workspace/floorplan6"
+    ],
+    "returncode": 0,
+    "elapsed_seconds": 10.809357718000683
+  },
+  "resources": {
+    "elapsed_seconds": 10.769355804000952,
+    "user_seconds": 20.335067,
+    "system_seconds": 0.37926899999999997,
+    "max_rss_kib": 133572,
+    "returncode": 0
+  },
+  "scope": "Earlier actual bounded no-layout observation; not a general infeasibility claim. Native message was not captured by that earlier probe."
+}

@@ -1,0 +1,149 @@
+"""SVG and true-size DXF from the canonical model; no SVG-to-model conversion."""
+
+from html import escape
+from pathlib import Path
+
+
+def shape(boundary):
+    from shapely.geometry import Polygon
+
+    return Polygon([(float(p.x), float(p.y)) for p in boundary.polygon.vertices])
+
+
+APPID = "BUILDING_AI_PLAN"
+
+
+def wall_material(plan):
+    from shapely.ops import unary_union
+
+    return unary_union([shape(w) for w in plan.floor.walls]).difference(
+        unary_union([shape(a.opening) for a in plan.floor.accesses])
+    )
+
+
+def components(geometry):
+    return list(geometry.geoms) if hasattr(geometry, "geoms") else [geometry]
+
+
+def _svg_path(polygon):
+    return " ".join(
+        "M " + " L ".join(f"{x:.6f},{y:.6f}" for x, y in ring.coords) + " Z"
+        for ring in [polygon.exterior, *polygon.interiors]
+    )
+
+
+def write_svg(plan, destination: Path):
+    w, h = float(plan.project.site.width_m), float(plan.project.site.length_m)
+    colours = {
+        "living": "#e9b85c",
+        "bedroom_a": "#8bb9d5",
+        "bedroom_b": "#abd1e6",
+        "kitchen": "#91c8a0",
+        "bathroom": "#c8b4dd",
+        "circulation": "#e0e3e8",
+    }
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.7 -0.8 {w + 1.4} {h + 2.1}" role="img">',
+        "<title>Validated concept geometry; not regulatory approval</title>",
+        '<rect x="-1" y="-1" width="100%" height="100%" fill="white"/>',
+        f'<g transform="translate(0 {h}) scale(1 -1)">',
+    ]
+    for space in plan.floor.spaces:
+        p = shape(space.boundary)
+        parts.append(
+            f'<path d="{_svg_path(p)}" fill="{colours[space.role]}" stroke="none"/>'
+        )
+    for p in components(wall_material(plan)):
+        parts.append(f'<path d="{_svg_path(p)}" fill="#26323b" fill-rule="evenodd"/>')
+    for access in plan.floor.accesses:
+        p = shape(access.opening)
+        parts.append(
+            f'<path d="{_svg_path(p)}" fill="white" stroke="#547178" stroke-width="0.02" stroke-dasharray="0.08 0.08"/>'
+        )
+    parts.append("</g>")
+    for space in plan.floor.spaces:
+        p = shape(space.boundary).centroid
+        parts.append(
+            f'<text x="{p.x}" y="{h - p.y - 0.12}" text-anchor="middle" font-family="sans-serif" font-size="0.28">{escape(space.label)}</text>'
+        )
+        parts.append(
+            f'<text x="{p.x}" y="{h - p.y + 0.18}" text-anchor="middle" font-family="sans-serif" font-size="0.24">{space.area_m2():.2f} m²</text>'
+        )
+    parts.append(
+        f'<text x="{w / 2}" y="-0.35" text-anchor="middle" font-family="sans-serif" font-size="0.24">{w:g} m × {h:g} m · concept only</text>'
+    )
+    parts.append(
+        f'<text x="{float(next(a for a in plan.floor.accesses if a.exterior).opening.polygon.vertices[0].x)}" y="{h + 0.45}" font-family="sans-serif" font-size="0.22">↑ ENTRY · {next(a for a in plan.floor.accesses if a.exterior).clear_width_m:g} m clear</text>'
+    )
+    parts.append("</svg>")
+    destination.write_text("\n".join(parts) + "\n", encoding="utf-8")
+
+
+def write_dxf(plan, destination: Path):
+    import ezdxf
+
+    doc = ezdxf.new("R2018")
+    doc.units = 6
+    doc.header["$MEASUREMENT"] = 1
+    doc.appids.new(APPID)
+    for layer, colour in (
+        ("SITE", 3),
+        ("ROOMS", 4),
+        ("WALLS", 7),
+        ("OPENINGS", 1),
+        ("LABELS", 7),
+    ):
+        doc.layers.new(layer, dxfattribs={"color": colour})
+    msp = doc.modelspace()
+
+    def polyline(coordinates, layer, identifier):
+        entity = msp.add_lwpolyline(
+            list(coordinates),
+            close=True,
+            dxfattribs={
+                "layer": layer,
+                "elevation": 0 if layer == "SITE" else float(plan.floor.elevation_m),
+            },
+        )
+        entity.set_xdata(APPID, [(1000, identifier)])
+
+    polyline(
+        [(float(p.x), float(p.y)) for p in plan.site_boundary.polygon.vertices],
+        "SITE",
+        plan.site_boundary.element.element_id,
+    )
+    for space in plan.floor.spaces:
+        p = shape(space.boundary)
+        polyline(list(p.exterior.coords)[:-1], "ROOMS", space.element.element_id)
+        msp.add_text(
+            f"{space.label} {space.area_m2():.2f} m2",
+            dxfattribs={
+                "height": 0.18,
+                "insert": (
+                    p.centroid.x - 0.5,
+                    p.centroid.y,
+                    float(plan.floor.elevation_m),
+                ),
+                "layer": "LABELS",
+            },
+        )
+    for i, p in enumerate(components(wall_material(plan))):
+        polyline(list(p.exterior.coords)[:-1], "WALLS", f"{i}:outer")
+        hatch = msp.add_hatch(color=8, dxfattribs={"layer": "WALLS"})
+        hatch.dxf.elevation = (0, 0, float(plan.floor.elevation_m))
+        hatch.set_xdata(APPID, [(1000, f"{i}:material")])
+        hatch.paths.add_polyline_path(
+            list(p.exterior.coords)[:-1], is_closed=True, flags=1
+        )
+        for j, ring in enumerate(p.interiors):
+            polyline(list(ring.coords)[:-1], "WALLS", f"{i}:hole:{j}")
+            hatch.paths.add_polyline_path(
+                list(ring.coords)[:-1], is_closed=True, flags=0
+            )
+    for access in plan.floor.accesses:
+        polyline(
+            [(float(p.x), float(p.y)) for p in access.opening.polygon.vertices],
+            "OPENINGS",
+            access.opening.element.element_id,
+        )
+    doc.saveas(destination)

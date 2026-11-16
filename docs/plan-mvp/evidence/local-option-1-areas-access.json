@@ -1,0 +1,173 @@
+{
+  "areas": [
+    {
+      "element_id": "5a1eb39c-9aa4-5a9f-9f15-61e9f72f1146",
+      "role": "living",
+      "measured_area_m2": "22.44",
+      "min_side_m": 3.4,
+      "min_area_m2": "20",
+      "max_area_m2": "28"
+    },
+    {
+      "element_id": "fe2246ff-2b18-5eb9-b4f7-9860f65fc12d",
+      "role": "bedroom_a",
+      "measured_area_m2": "10.92",
+      "min_side_m": 2.8,
+      "min_area_m2": "10",
+      "max_area_m2": "16"
+    },
+    {
+      "element_id": "de0ce8bf-5e69-5a16-aa11-06ab9776a87f",
+      "role": "bedroom_b",
+      "measured_area_m2": "10.64",
+      "min_side_m": 2.8,
+      "min_area_m2": "10",
+      "max_area_m2": "16"
+    },
+    {
+      "element_id": "95b71e54-af6f-56e2-b2a9-5129af184bcd",
+      "role": "kitchen",
+      "measured_area_m2": "9.86",
+      "min_side_m": 2.9000000000000004,
+      "min_area_m2": "8",
+      "max_area_m2": "14"
+    },
+    {
+      "element_id": "a54f6617-6551-55ea-963d-8407480fd3b4",
+      "role": "bathroom",
+      "measured_area_m2": "4.76",
+      "min_side_m": 1.700000000000001,
+      "min_area_m2": "4",
+      "max_area_m2": "6"
+    },
+    {
+      "element_id": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "role": "circulation",
+      "measured_area_m2": "11.52",
+      "min_side_m": 1.2000000000000002,
+      "min_area_m2": "8",
+      "max_area_m2": "18"
+    }
+  ],
+  "accesses": [
+    {
+      "relation_id": "72481b03-24c9-5b09-912b-0d516b74b08b",
+      "source": "5a1eb39c-9aa4-5a9f-9f15-61e9f72f1146",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": false
+    },
+    {
+      "relation_id": "fff7b0a8-33a4-5b57-8311-416f56028df8",
+      "source": "fe2246ff-2b18-5eb9-b4f7-9860f65fc12d",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": false
+    },
+    {
+      "relation_id": "7bf7706a-afd6-5a79-a149-486d4a98ecbe",
+      "source": "de0ce8bf-5e69-5a16-aa11-06ab9776a87f",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": false
+    },
+    {
+      "relation_id": "616b4ded-1a85-55f9-a268-f179ba17526a",
+      "source": "95b71e54-af6f-56e2-b2a9-5129af184bcd",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": false
+    },
+    {
+      "relation_id": "9dee0f20-b0f2-5138-b8ab-0c0505dbc976",
+      "source": "a54f6617-6551-55ea-963d-8407480fd3b4",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": false
+    },
+    {
+      "relation_id": "dfec9115-1f56-5db7-9c83-b88fd247cab7",
+      "source": "eb1667cd-e4de-5481-9355-dda17b63a958",
+      "target": "5a1eb39c-9aa4-5a9f-9f15-61e9f72f1146",
+      "actual_width_m": 1.0,
+      "face_contacts_m": [
+        1.0,
+        1.0
+      ],
+      "exterior": true
+    }
+  ],
+  "adjacencies": [
+    {
+      "relation_id": "6d9185b8-74ac-549c-b18c-54abe191e03c",
+      "source": "5a1eb39c-9aa4-5a9f-9f15-61e9f72f1146",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "face_contacts_m": [
+        6.6,
+        6.6
+      ],
+      "meaning": "Facing boundaries across an explicit wall strip; passage requires Access"
+    },
+    {
+      "relation_id": "b70d7cc7-ff5f-5c27-a94e-e46a4f8fe1d6",
+      "source": "fe2246ff-2b18-5eb9-b4f7-9860f65fc12d",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "face_contacts_m": [
+        3.8999999999999995,
+        3.8999999999999995
+      ],
+      "meaning": "Facing boundaries across an explicit wall strip; passage requires Access"
+    },
+    {
+      "relation_id": "cd6cd100-80cb-5f72-accb-eba290405a1c",
+      "source": "de0ce8bf-5e69-5a16-aa11-06ab9776a87f",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "face_contacts_m": [
+        3.8,
+        3.8
+      ],
+      "meaning": "Facing boundaries across an explicit wall strip; passage requires Access"
+    },
+    {
+      "relation_id": "ade11bd3-11a0-55e9-a4dd-ce89671bcb00",
+      "source": "95b71e54-af6f-56e2-b2a9-5129af184bcd",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "face_contacts_m": [
+        2.9000000000000004,
+        2.9000000000000004
+      ],
+      "meaning": "Facing boundaries across an explicit wall strip; passage requires Access"
+    },
+    {
+      "relation_id": "48e8eff0-9032-545a-afb6-38c4ab5d00a9",
+      "source": "a54f6617-6551-55ea-963d-8407480fd3b4",
+      "target": "ffac6210-dd8e-5124-b17e-48482313cd1c",
+      "face_contacts_m": [
+        1.700000000000001,
+        1.700000000000001
+      ],
+      "meaning": "Facing boundaries across an explicit wall strip; passage requires Access"
+    }
+  ],
+  "model_digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631"
+}

@@ -1,0 +1,655 @@
+{
+  "floorplan6_pin": "0f8a1421171f9576db74e5e2dd83a945bbbec412",
+  "concept_pin": "93c3d79e296c1674136edfdf85ca67751c08e797",
+  "outcomes": {
+    "floorplan6": {
+      "engine": "floorplan6",
+      "native_status": "FEASIBLE",
+      "native_message": "",
+      "rooms": [
+        {
+          "id": "hub",
+          "area_m2": 8.183999999999997,
+          "polygon": [
+            [
+              8.04,
+              0.0
+            ],
+            [
+              8.04,
+              2.4
+            ],
+            [
+              4.63,
+              2.4
+            ],
+            [
+              4.63,
+              0.0
+            ],
+            [
+              8.04,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "lazienka",
+          "area_m2": 4.7040000000000015,
+          "polygon": [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              10.0,
+              2.4
+            ],
+            [
+              8.04,
+              2.4
+            ],
+            [
+              8.04,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "sypialnia_1",
+          "area_m2": 16.016000000000002,
+          "polygon": [
+            [
+              10.0,
+              2.4
+            ],
+            [
+              10.0,
+              8.0
+            ],
+            [
+              7.14,
+              8.0
+            ],
+            [
+              7.14,
+              2.4
+            ],
+            [
+              10.0,
+              2.4
+            ]
+          ]
+        },
+        {
+          "id": "sypialnia_2",
+          "area_m2": 11.112,
+          "polygon": [
+            [
+              4.63,
+              0.0
+            ],
+            [
+              4.63,
+              2.4
+            ],
+            [
+              0.0,
+              2.4
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              4.63,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "salon_aneks",
+          "area_m2": 39.983999999999995,
+          "polygon": [
+            [
+              7.14,
+              2.4
+            ],
+            [
+              7.14,
+              8.0
+            ],
+            [
+              0.0,
+              8.0
+            ],
+            [
+              0.0,
+              2.4
+            ],
+            [
+              7.14,
+              2.4
+            ]
+          ]
+        }
+      ],
+      "independent_valid_polygons": true,
+      "independent_inside_site": true,
+      "positive_overlaps": 0,
+      "elapsed_seconds": 5.954385113000171,
+      "max_rss_kib": 119896,
+      "acceptance_note": "Capability benchmark only; native status is not MVP brief acceptance"
+    },
+    "floorplan6-house": {
+      "engine": "floorplan6-house",
+      "native_status": "True",
+      "native_message": "",
+      "rooms": [
+        {
+          "id": "hub",
+          "area_m2": 8.862399999999997,
+          "polygon": [
+            [
+              2.23,
+              2.69
+            ],
+            [
+              2.23,
+              4.62
+            ],
+            [
+              4.31,
+              4.62
+            ],
+            [
+              4.31,
+              2.69
+            ],
+            [
+              7.39,
+              2.69
+            ],
+            [
+              7.39,
+              1.49
+            ],
+            [
+              3.35,
+              1.49
+            ],
+            [
+              3.35,
+              2.69
+            ],
+            [
+              2.23,
+              2.69
+            ]
+          ]
+        },
+        {
+          "id": "wiatrolap",
+          "area_m2": 2.5031999999999996,
+          "polygon": [
+            [
+              6.04,
+              0.0
+            ],
+            [
+              6.04,
+              1.49
+            ],
+            [
+              4.36,
+              1.49
+            ],
+            [
+              4.36,
+              0.0
+            ],
+            [
+              6.04,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "salon",
+          "area_m2": 20.0187,
+          "polygon": [
+            [
+              10.0,
+              2.69
+            ],
+            [
+              10.0,
+              8.0
+            ],
+            [
+              6.23,
+              8.0
+            ],
+            [
+              6.23,
+              2.69
+            ],
+            [
+              10.0,
+              2.69
+            ]
+          ]
+        },
+        {
+          "id": "kuchnia",
+          "area_m2": 7.020900000000001,
+          "polygon": [
+            [
+              10.0,
+              0.0
+            ],
+            [
+              10.0,
+              2.69
+            ],
+            [
+              7.39,
+              2.69
+            ],
+            [
+              7.39,
+              0.0
+            ],
+            [
+              10.0,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "spizarnia",
+          "area_m2": 2.0114999999999994,
+          "polygon": [
+            [
+              7.39,
+              0.0
+            ],
+            [
+              7.39,
+              1.49
+            ],
+            [
+              6.04,
+              1.49
+            ],
+            [
+              6.04,
+              0.0
+            ],
+            [
+              7.39,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "wc",
+          "area_m2": 1.5049000000000003,
+          "polygon": [
+            [
+              4.36,
+              0.0
+            ],
+            [
+              4.36,
+              1.49
+            ],
+            [
+              3.35,
+              1.49
+            ],
+            [
+              3.35,
+              0.0
+            ],
+            [
+              4.36,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "lazienka",
+          "area_m2": 4.3039000000000005,
+          "polygon": [
+            [
+              2.23,
+              2.69
+            ],
+            [
+              2.23,
+              4.62
+            ],
+            [
+              0.0,
+              4.62
+            ],
+            [
+              0.0,
+              2.69
+            ],
+            [
+              2.23,
+              2.69
+            ]
+          ]
+        },
+        {
+          "id": "sypialnia_1",
+          "area_m2": 11.5258,
+          "polygon": [
+            [
+              3.41,
+              4.62
+            ],
+            [
+              3.41,
+              8.0
+            ],
+            [
+              0.0,
+              8.0
+            ],
+            [
+              0.0,
+              4.62
+            ],
+            [
+              3.41,
+              4.62
+            ]
+          ]
+        },
+        {
+          "id": "sypialnia_2",
+          "area_m2": 9.0115,
+          "polygon": [
+            [
+              3.35,
+              0.0
+            ],
+            [
+              3.35,
+              2.69
+            ],
+            [
+              0.0,
+              2.69
+            ],
+            [
+              0.0,
+              0.0
+            ],
+            [
+              3.35,
+              0.0
+            ]
+          ]
+        },
+        {
+          "id": "sypialnia_3",
+          "area_m2": 9.531600000000001,
+          "polygon": [
+            [
+              6.23,
+              4.62
+            ],
+            [
+              6.23,
+              8.0
+            ],
+            [
+              3.41,
+              8.0
+            ],
+            [
+              3.41,
+              4.62
+            ],
+            [
+              6.23,
+              4.62
+            ]
+          ]
+        },
+        {
+          "id": "lazienka_2",
+          "area_m2": 3.705600000000002,
+          "polygon": [
+            [
+              6.23,
+              2.69
+            ],
+            [
+              6.23,
+              4.62
+            ],
+            [
+              4.31,
+              4.62
+            ],
+            [
+              4.31,
+              2.69
+            ],
+            [
+              6.23,
+              2.69
+            ]
+          ]
+        }
+      ],
+      "independent_valid_polygons": true,
+      "independent_inside_site": true,
+      "positive_overlaps": 0,
+      "elapsed_seconds": 5.645163507000689,
+      "max_rss_kib": 133584,
+      "acceptance_note": "Capability benchmark only; native status is not MVP brief acceptance"
+    },
+    "cpsat": {
+      "engine": "cpsat",
+      "native_status": "OPTIMAL",
+      "native_message": "",
+      "rooms": [
+        {
+          "id": "living",
+          "area_m2": 20.4,
+          "polygon": [
+            [
+              7.0,
+              0.2
+            ],
+            [
+              7.0,
+              3.2
+            ],
+            [
+              0.2,
+              3.2
+            ],
+            [
+              0.2,
+              0.2
+            ],
+            [
+              7.0,
+              0.2
+            ]
+          ]
+        },
+        {
+          "id": "kitchen",
+          "area_m2": 8.100000000000003,
+          "polygon": [
+            [
+              9.8,
+              0.2
+            ],
+            [
+              9.8,
+              3.2
+            ],
+            [
+              7.1,
+              3.2
+            ],
+            [
+              7.1,
+              0.2
+            ],
+            [
+              9.8,
+              0.2
+            ]
+          ]
+        },
+        {
+          "id": "bedroom_a",
+          "area_m2": 10.24,
+          "polygon": [
+            [
+              3.4,
+              4.6
+            ],
+            [
+              3.4,
+              7.8
+            ],
+            [
+              0.2,
+              7.8
+            ],
+            [
+              0.2,
+              4.6
+            ],
+            [
+              3.4,
+              4.6
+            ]
+          ]
+        },
+        {
+          "id": "bedroom_b",
+          "area_m2": 14.719999999999999,
+          "polygon": [
+            [
+              8.1,
+              4.6
+            ],
+            [
+              8.1,
+              7.8
+            ],
+            [
+              3.5,
+              7.8
+            ],
+            [
+              3.5,
+              4.6
+            ],
+            [
+              8.1,
+              4.6
+            ]
+          ]
+        },
+        {
+          "id": "bathroom",
+          "area_m2": 5.1200000000000045,
+          "polygon": [
+            [
+              9.8,
+              4.6
+            ],
+            [
+              9.8,
+              7.8
+            ],
+            [
+              8.2,
+              7.8
+            ],
+            [
+              8.2,
+              4.6
+            ],
+            [
+              9.8,
+              4.6
+            ]
+          ]
+        }
+      ],
+      "independent_valid_polygons": true,
+      "independent_inside_site": true,
+      "positive_overlaps": 0,
+      "elapsed_seconds": 0.34379129100125283,
+      "max_rss_kib": 91608,
+      "acceptance_note": "Capability benchmark only; native status is not MVP brief acceptance"
+    },
+    "concept": {
+      "checks": {
+        "errors": 0,
+        "warnings": 0,
+        "findings": [],
+        "built_area": {
+          "G": 50.4
+        }
+      },
+      "dxf_audit_errors": 0,
+      "dxf_audit_fixes": 0,
+      "dxf_units": 6,
+      "dxf_bytes": 84387,
+      "dxf_sha256": "d8bdb50cbd03df5ef011fba506182470b02d7a7d99432929f775b7046edf7d4d",
+      "build_resources": {
+        "elapsed_seconds": 5.361919253000451,
+        "user_seconds": 5.141348,
+        "system_seconds": 0.342887,
+        "max_rss_kib": 123420,
+        "returncode": 0
+      },
+      "note": "Native public JSON fixture, not an automatic brief-to-layout solver; PDF path uses isolated AGPL PyMuPDF"
+    }
+  },
+  "selected_upstream_tests": {
+    "floorplan6-tests": {
+      "passed": 16,
+      "selection": [
+        "tests/test_plan_contract.py::test_plan_contract_shape_and_json",
+        "tests/test_plan_contract.py::test_plan_contract_includes_windows",
+        "tests/test_plan_contract.py::test_plan_contract_walls_and_doors",
+        "tests/test_plan_contract.py::test_plan_contract_without_template_no_doors",
+        "tests/test_pack_loader.py"
+      ],
+      "full_upstream_suite": false
+    },
+    "concept-tests": {
+      "passed": 36,
+      "selection": [
+        "tests/test_geometry.py",
+        "tests/test_model.py",
+        "tests/test_rules.py"
+      ],
+      "full_upstream_suite": false
+    }
+  },
+  "selected": "OR-Tools CP-SAT + Shapely + existing ezdxf",
+  "license_boundary": "AGPL planner and PyMuPDF are evaluation-only; no code, import or dependency in the production package",
+  "equivalence": "Capability benchmarks are not equal-brief or regulatory certification"
+}

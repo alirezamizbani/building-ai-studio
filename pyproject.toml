@@ -11,6 +11,15 @@ dependencies = [
     "pydantic>=2,<3",
 ]
 
+[project.scripts]
+building-ai-plan = "building_ai.design.plan_job:main"
+
+[project.optional-dependencies]
+plan = [
+    "ortools==9.14.6206",
+    "shapely==2.1.2",
+]
+
 [dependency-groups]
 dev = ["pytest", "ruff"]
 
