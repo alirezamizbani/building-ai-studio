@@ -1,0 +1,78 @@
+# System architecture — physical and target trees
+
+Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Snapshot main `3416e184`, PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
+
+## Product intent and runtime boundary
+
+The [official product vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) is normative: one engineering desktop/workspace with Drag & Drop, one central chat/Coordinator and a Software Dock for **Revit 2024, AutoCAD, ETABS and SAFE**. User-approved real application control, visible results/readback and versioned reversible changes are future acceptance requirements, not existing connections. 03 owns Dock/chat UI, 06 the shared generic Coordinator, 02 the authorized local bridge/transport and 08/09 the specialist adapters; 05 remains canonical and 10 verifies independently. Switching apps preserves the same conversation/project/version/permissions. Reuse-first licensed tools and bounded Actions jobs keep implementation cost controlled; no extra module or folder is introduced.
+
+## AS_IS
+
+```text
+building-ai-studio/                         IN_MAIN, one repository
+├── AGENTS.md / README.md                   IN_MAIN instructions and entry
+├── pyproject.toml / uv.lock                IN_MAIN Python 3.12, ezdxf, Pydantic
+├── src/building_ai/
+│   ├── foundation/                        IN_MAIN 01 SI/identity/time/version
+│   ├── contracts/                         IN_MAIN 01 public data contracts
+│   └── drawing/                           IN_MAIN 04 extraction/candidate checks
+├── gateway/                               IN_MAIN 02 jobs, DXF input, local HTTP
+│   └── fixtures/                          IN_MAIN bounded public DXF/settings
+├── frontend/                              IN_MAIN 03 HTML/JS/CSS local viewer
+├── schemas/foundation/1.0.0/               IN_MAIN 01 two Schema catalogs
+├── tests/                                 IN_MAIN 538 baseline tests
+├── .github/workflows/                     IN_MAIN 02 ten bounded workflows
+└── docs/                                  IN_MAIN historical docs/official roadmap
+```
+
+Additions in this docs-only proposal (IN_PR until merged): PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories added or imports moved.
+
+```text
+Separate unmerged branches (NOT part of main above)
+#12: governance docs + project-state.json + mission gate       IN_PR
+#25: frontend/studio*, frontend/cad/, drawing_assistant.py,
+     Windows packaging/browser scripts                        IN_PR
+#26: vision/Revit execution proposal docs                      IN_PR
+#27: spikes/hywe/, runner and workflow                         IN_PR research
+#28: spikes/hywe_geometry/, isolated lock and workflow          IN_PR, base #27
+#29: src/building_ai/{building_model,design,exporters,
+                      verification}/                          IN_PR
+     fixtures/plan_mvp/, tools/plan_eval/, docs/plan-mvp/,
+     optional plan extra + dedicated workflow                 IN_PR
+```
+
+No `application/`, `integrations/`, `desktop_bridge/`, `gateway/api/`, `gateway/persistence/`, `benchmarks/`, `agents/`, `providers/`, `learning/` or `structural/` exists in snapshot main. `gateway/dxf_web_app.py` already supplies a bounded loopback interface; this is not the planned multi-user gateway.
+
+## TO_BE — ownership, dependency and acceptance
+
+Target logical tree, **not instructions to create directories now**. 01–10 numbering and existing import paths stay unchanged. Current status is per capability, not an assertion an entire module is complete.
+
+| Module / target location | Current location status | Responsibility and allowed dependency |
+|---|---|---|
+| 01 Foundation & Contracts: existing `foundation/`, `contracts/`, `schemas/` | IN_MAIN | SI/identity/immutable public 1.0.0 data; no UI/provider/tool dependency |
+| 02 Gateway & Infrastructure: existing `gateway/`, workflows; later bounded API/storage/desktop transport | IN_MAIN partial; extensions PLANNED | Product Job coordination, security, retention/access; consumes 01 and specialized module interfaces, no duplicate solving |
+| 03 Studio UI: existing `frontend/`, #25 proposal | IN_MAIN partial / IN_PR | One workspace, drag/drop, one central chat; calls controlled 02 interfaces; no geometry authority in SVG |
+| 04 Drawing Intelligence: existing `drawing/` | IN_MAIN partial | Extract/measure with provenance; depends on 01; advanced semantics PLANNED, feeds 05 |
+| 05 Canonical Building Model: `building_model/` in #29 | IN_PR; general model PLANNED | Project/Site/Floor/Space/Boundary/Adjacency/Access, stable IDs, versions/ChangeSet; depends on 01, not solvers/providers/UI |
+| 06 Agent Runtime: target `agents/`, `providers/` | PLANNED | Generic Coordinator, budget/retry/state/tool dispatch; depends on 01 and 02 execution ports, domain tools supplied externally |
+| 07 Learning & Evaluation: target `learning/` | PLANNED | Feedback/data versions/controlled learning; consumes 01 provenance, 03 feedback, 06 traces, independent 10 evaluation |
+| 08 Design Factory: `design/`, `exporters/` in #29 | IN_PR bounded plan; general CAD/BIM PLANNED | Replaceable deterministic generation and CAD/BIM adapters, model 05 → files; depends on 01/05, not on UI/LLM |
+| 09 Structural Engineering: target `structural/` | PLANNED | Analytical model, validated solver adapters and design checks; depends on 01/05, independently checked by 10 |
+| 10 Independent Verification: `verification/` in #29 | IN_PR; broad engineering PLANNED | Recompute geometry/access/area, independently re-read files; depends on 01/05 and format libraries, not generator's claimed correctness |
+| HYWE mandatory native plan engine | REJECTED for tested pin/scope | Research branch retained, no prerequisite for 05/08 |
+| Revit 2024/AutoCAD/ETABS/SAFE live operation | BLOCKED for actual execution proof | Requires authorized licensed Windows installation, API/SDK/version mapping, capability/consent boundaries and independent round-trip fixtures; not implemented |
+
+Product flow: `03 → controlled 02 workflow → 04 input and/or 08 generator → 05 canonical data → 08 export → 10 independent checks → 02 artifacts → 03`. This is a runtime/data-flow diagram, **not** a Python import graph: 05 is authoritative data, 08 may construct a 05 value and 10 reads it. 06 can propose/tool-call within this flow but cannot bypass deterministic gates; 07 never promotes a learned change without independent evaluation and review.
+
+## Layer decisions
+
+| Proposed layer | Decision now | Future trigger and ownership |
+|---|---|---|
+| `application/` | No new package; reuse 02 Job coordination | If several accepted workflows need common orchestration, add a small application service under 02 with typed inputs/results. PR #29's `design/plan_job.py` is an existing CLI composition root to review for an adapter, not move in this mission |
+| `integrations/` | No global catch-all | Put each thin adapter with its owner (06 provider/tool port, 08 CAD/BIM, 09 structural); extract shared 02 transport only after real duplication. License/version/capability checks precede adoption |
+| `desktop_bridge/` | No directory now; execution BLOCKED | 02 owns local Windows transport, allowlisted commands/consent/process isolation; 08/09 own application semantics. Add only with an authorized runnable connector fixture; a Windows portable UI is not this bridge |
+| `gateway/api/` | Use existing loopback handler; no new API framework | After accepted model/UI adapter needs routes, add controlled API beneath existing 02 gateway with explicit access/file limits; preserve current imports |
+| `gateway/persistence/` | PLANNED; no empty folder/database | Implement only with project/version storage retention, isolation and migration requirements; canonical revision data remains owned by 05 |
+| `benchmarks/` | Use existing tests/fixtures and isolated PR evidence | Add a versioned benchmark corpus only for a defined 07/10 quality metric, licensed datasets, baselines and resource budget; avoid repeating `tools/plan_eval/` from #29 |
+
+Reuse → configure → thin adapter → custom implementation. A library's popularity or successful build is not architectural, engineering or licensing acceptance. No global adapter layer overrides module ownership. [ADR index](decisions/001-modular-monolith.md) · [Actions review](architecture/ACTIONS_REVIEW.md).
