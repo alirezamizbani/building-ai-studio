@@ -1,0 +1,14 @@
+{
+  "command": [
+    "/workspace/dotnet/dotnet",
+    "build",
+    "/workspace/Hywe/src/Hywe.Tree/Hywe.Tree.fsproj",
+    "-c",
+    "Release",
+    "--nologo",
+    "-p:HyweRoot=/workspace/Hywe",
+    "-m:2"
+  ],
+  "returncode": 0,
+  "elapsed_seconds": 2.1233
+}

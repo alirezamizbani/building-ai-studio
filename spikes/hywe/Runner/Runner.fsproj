@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <HyweRoot Condition="'$(HyweRoot)' == ''">$(MSBuildThisFileDirectory)../../../.hywe-upstream</HyweRoot>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="Program.fs" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="$(HyweRoot)/src/Hywe.Core/Hywe.Core.fsproj" /></ItemGroup>
+</Project>

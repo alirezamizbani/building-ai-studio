@@ -1,0 +1,52 @@
+name: HYWE headless spike
+on:
+  pull_request:
+    paths: ['spikes/hywe/**', '.github/workflows/hywe-spike.yml']
+  push:
+    branches: ['spike/hywe-headless-bridge']
+    paths: ['spikes/hywe/**', '.github/workflows/hywe-spike.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hywe-spike-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+      DOTNET_PROCESSOR_COUNT: '2'
+      DOTNET_GCHeapHardLimit: '0x40000000' # 1 GiB managed heap per .NET process
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: vykrum/Hywe
+          ref: e7f394c50c3e924cd7d879ab2f0121c45bc03dd0
+          path: .hywe-upstream
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.404'
+      - name: Record environment
+        run: |
+          mkdir -p spikes/hywe/runs
+          dotnet --info > spikes/hywe/runs/dotnet-info.stdout
+          python3 --version > spikes/hywe/runs/python-version.stdout
+      - name: Build and exercise real Core twice per scenario
+        run: |
+          ulimit -t 120
+          timeout 360s python3 spikes/hywe/bridge.py --upstream "$GITHUB_WORKSPACE/.hywe-upstream"
+      - name: Publish JSON, build logs, stdout, stderr and resource evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SPIKE-HYWE-01-${{ github.run_id }}
+          path: spikes/hywe/runs/
+          retention-days: 7
+          if-no-files-found: error

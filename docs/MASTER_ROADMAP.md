@@ -131,6 +131,7 @@
 | P06-2 | 06 | ارائه‌دهنده‌های قابل تعویض و نقش‌های مهندسی | `PLANNED` | P06-1 | — | — | — | تعویض مدل محلی و سرویس AI مجاز و جداسازی نقش‌های ساختمان |
 | P07-1 | 07 | بازخورد، داده و آزمایش قابل بازتولید | `PLANNED` | 01.8، 01.9، P03-2، P06-1 | — | — | — | ثبت بازخورد، نسخهٔ داده و خروجی آزمایش با منشأ |
 | P07-2 | 07 | یادگیری کنترل‌شده و انتشار تغییر | `PLANNED` | P07-1، P10-1 | — | — | — | خط پایه، ارزیابی مستقل، تأیید انتشار و بازگشت |
+| SPIKE-HYWE-01 | 08 / 05 / 10 | اثبات اتصال headless موتور HYWE به Python | `IN_REVIEW` | 01.3، مرزهای معماری، HYWE pinned و .NET 10؛ مستقل از PRهای باز 12/25/26 | [#27](https://github.com/alirezamizbani/building-ai-studio/pull/27) | [HYWE PASS](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940108)، [Foundation 544](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940141) | [گزارش و JSON واقعی](../spikes/hywe/README.md): PASS اتصال، LIMITED هندسه؛ 4 فضا/79 سلول و 7 فضا/118 سلول؛ تکرار قطعی | پذیرش توپولوژی، مرز، اندازهٔ فضاها و ارتباط عمودی پیش از Adapter تولید؛ قرارداد عمومی بدون تغییر |
 | P08-1 | 08 | طرح‌های جایگزین معماری و سازه | `PLANNED` | P05-1، P06-1، P09-1 | — | — | — | چند گزینهٔ متمایز، قیود و دلیل مقایسهٔ قابل مشاهده |
 | P08-2 | 08 | خروجی واقعی DXF/DWG/IFC | `PLANNED` | P08-1، P05-1 | — | — | — | بازخوانی فایل‌ها، آزمون هندسه و دادهٔ BIM؛ تأیید ابزار مجاز DWG |
 | P08-3 | 08 | خروجی واقعی RVT از افزونهٔ Revit | `DEFERRED` | P08-2، دسترسی و مجوز Revit | — | — | — | نمونهٔ افزونه و بازکردن پروژهٔ تولیدشده در Revit مجاز |
@@ -149,3 +150,11 @@
 - پیشنهاد موازی GOV-01 در PR شمارهٔ ۱۲ باز است، در AGENTS.md هم‌پوشانی دارد و دامنهٔ وسیع‌تری شامل Workflow و گیت اجرایی پیشنهاد می‌کند. دفتر آن 02.2 را باز ثبت کرده است، در حالی که PR شمارهٔ ۱۱ اکنون ادغام شده است. [PR موازی](https://github.com/alirezamizbani/building-ai-studio/pull/12) · [PR ادغام‌شدهٔ 02.2](https://github.com/alirezamizbani/building-ai-studio/pull/11)
 
 برای هر مأموریت، شناسه، وضعیت، وابستگی، PR، CI و خروجی را با شواهد همان تغییر ثبت کنید. جابه‌جایی ترتیب باید وابستگی و کار عقب‌افتاده را در جدول روشن کند. تغییر دامنه به تصمیم مستند نیاز دارد.
+
+## شاهد مأموریت SPIKE-HYWE-01 (2026-11-16)
+
+GitHub در این بررسی تأیید کرد main همچنان `3416e184ae78a61c2fd5cc4a89161998b9dd6943` است؛ [آخرین Foundation CI روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43412346044) شامل ۵۳۸ آزمون موفق، Ruff و دو کاتالوگ Schema برای ۱۷ مدل است. معرفی تاریخی ۴۰۰ آزمون در بالای سند به این خط پایهٔ جدید اشاره نمی‌کند. PRهای ۱۲، ۲۵ و ۲۶ باز مانده‌اند و ادغام نشده‌اند.
+
+SPIKE-HYWE-01 صرفاً اثبات اتصال واقعی بخش 08 است؛ نتیجهٔ PASS برای پل Python/JSON/.NET/Hywe.Core و محدودیت هندسه با شواهد خام ثبت شده است. وضعیت مأموریت تا بازبینی و تصمیم ادغام `IN_REVIEW` می‌ماند؛ P08-1 یا هیچ بخش دیگری DONE نشده است. مراکز سلول‌ها با مرز صریح داخل زمین و خارج حیاط هستند، ولی بعضی پیرامون‌ها از مرز بیرون می‌روند و تخصیص بعضی فضاها ناقص است. ارتباط چندترازی فقط لنگر ورودی است، نه پله یا گردش تأییدشده. [گزارش، فرمان‌ها، منابع و شواهد](../spikes/hywe/README.md).
+
+شاهد CI همین پیاده‌سازی در کامیت `a1bcb514`: [HYWE headless PASS](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940108)، [Artifact ورودی/خروجی و stdout/stderr](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940108/artifacts/14211891694)، [Foundation، ۵۴۴ آزمون موفق شامل ۵۳۸ قبلی و ۶ جدید، Ruff و Schema](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940141). خروجی stdout هر دو سناریو بین محیط محلی و Actions نیز SHA-256 یکسان دارد. مصرف اندازه‌گیری‌شدهٔ Build/Run در CI: 25.513 ثانیه و حداکثر RSS فرزند 146040 KiB؛ سقف Job هشت دقیقه است. [PR مستقل #27](https://github.com/alirezamizbani/building-ai-studio/pull/27) برای بازبینی باز است و خودکار ادغام نمی‌شود.
