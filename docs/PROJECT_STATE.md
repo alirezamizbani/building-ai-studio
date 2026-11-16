@@ -2,6 +2,8 @@
 
 Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a second roadmap or a machine authorization policy. Mission status belongs only to [MASTER_ROADMAP](MASTER_ROADMAP.md). Physical/target ownership: [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md); audit and provenance: [ARCH-TREE-01](architecture/ARCH-TREE-01.md).
 
+Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
+
 ## Main, implemented scope and pending work
 
 - Main: [`3416e184ae78a61c2fd5cc4a89161998b9dd6943`](https://github.com/alirezamizbani/building-ai-studio/commit/3416e184ae78a61c2fd5cc4a89161998b9dd6943), merged #24. [Foundation CI 43412346044](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43412346044) successful: **538 tests**, Ruff and 2 Schema catalogs / 17 models. No later main commit found at snapshot.

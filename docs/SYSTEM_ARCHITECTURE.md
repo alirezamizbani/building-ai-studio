@@ -2,6 +2,10 @@
 
 Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Snapshot main `3416e184`, PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
 
+## Product intent and runtime boundary
+
+The [official product vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) is normative: one engineering desktop/workspace with Drag & Drop, one central chat/Coordinator and a Software Dock for **Revit 2024, AutoCAD, ETABS and SAFE**. User-approved real application control, visible results/readback and versioned reversible changes are future acceptance requirements, not existing connections. 03 owns Dock/chat UI, 06 the shared generic Coordinator, 02 the authorized local bridge/transport and 08/09 the specialist adapters; 05 remains canonical and 10 verifies independently. Switching apps preserves the same conversation/project/version/permissions. Reuse-first licensed tools and bounded Actions jobs keep implementation cost controlled; no extra module or folder is introduced.
+
 ## AS_IS
 
 ```text
