@@ -1,0 +1,16 @@
+{
+  "implementation_commit": "a1bcb514a48e7e11ba37c365e9d872771135b8b7",
+  "hywe_run": 43837940108,
+  "foundation_run": 43837940141,
+  "artifact_id": 14211891694,
+  "artifact_zip_sha256": "af08ad52a0ebd3dafeada2fca49fe210d9d5aef7dc7e1aad0d6d8b9c93d081c1",
+  "pytest_passed": 544,
+  "pytest_seconds": 19.14,
+  "ruff": "PASS",
+  "schema_catalogs": 2,
+  "schema_models": 17,
+  "local_vs_ci_stdout_identical": {
+    "rectangle": true,
+    "courtyard_multilevel": true
+  }
+}

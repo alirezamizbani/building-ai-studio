@@ -74,3 +74,14 @@ Local SDK download was 243,138,887 bytes; resource JSON measures the subsequent 
 **Recommendation:** retain HYWE as an isolated, pinned section-08 prototype. Before a production adapter, independently validate/repair planar topology and containment, resolve allocation shortfalls and upstream implicit-boundary behavior, specify a reviewed SI/renderer mapping, and establish real vertical-circulation semantics. Do not change public contracts or promote this result to engineering approval. No language-model API, project secret, Codespace, GPU or Revit was used. Network activity was limited to GitHub and SDK/package setup.
 
 Final local verification: **544 passed in 22.37s** (538 existing + 6 spike checks), Ruff passed, Schema export verified 2 catalogs / 17 models. Final measured build/run: **7.634 s** wall, **6.425 s** child user CPU + **1.373 s** system CPU, **194,480 KiB** child maximum RSS (about 190 MiB). Host reported 3 CPUs; .NET was restricted to 2 logical processors. Setup and CI billable duration are outside this local measurement.
+
+## GitHub review and independently reproduced CI
+
+[PR #27](https://github.com/alirezamizbani/building-ai-studio/pull/27) is open for review, not merged. On implementation commit `a1bcb514a48e7e11ba37c365e9d872771135b8b7`:
+
+- [HYWE run 43837940108](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940108): **success**, full workflow approximately 41s including setup/upload. [Download 36 evidence files](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940108/artifacts/14211891694), 21,601-byte zip, retained until 2026-11-23.
+- [Foundation run 43837940141](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43837940141): **544 passed in 19.14s**, Ruff and Schema checks successful; workflow approximately 31s.
+- Downloaded artifact verified: both scenario stdout SHA-256 values **match the local run**, in addition to each environment's repeated-input determinism. CI build/run measurement: **25.513s**, child user **2.754s**, system **0.622s**, maximum child RSS **146,040 KiB** (~143 MiB), host 2 CPUs. See `evidence/ci-resources.json`, `ci-summary.json` and `ci-verification.json`. Child usage excludes work not accounted to waited subprocesses, including persistent build servers; it is not aggregate workflow CPU or memory.
+- Push-triggered Foundation and HYWE runs also succeeded (37s and 35s respectively). These durations describe observed elapsed workflow time, not billable minutes or a monetary cost. No paid runner size was requested.
+
+Changed paths: `Runner/Program.fs`, `Runner/Runner.fsproj`, `bridge.py`, `test_bridge.py`, this report and `evidence/*`, plus `.github/workflows/hywe-spike.yml`, root `.gitignore` and `docs/MASTER_ROADMAP.md`.
