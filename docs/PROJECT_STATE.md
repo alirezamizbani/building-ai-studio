@@ -13,13 +13,14 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 
 | Pending PR | Exact branch / head | Review meaning |
 |---|---|---|
+| [#31](https://github.com/alirezamizbani/building-ai-studio/pull/31) | `integration/product-integration-01` / live PR head | IN_REVIEW; real local Studio/readback21 API cases; full597 zero-skip tests; interactive edit/Undo DEFERRED |
 | [#12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | `governance/product-tree-mission-gate` / `c3502534` | Governance proposal, stale phase locks; not active policy |
 | [#25](https://github.com/alirezamizbani/building-ai-studio/pull/25) | `wp03-03-mvp-drawing-assistant` / `e2c3ba43` | Local assistant/Windows/Chrome software checks pass; user acceptance unresolved |
 | [#26](https://github.com/alirezamizbani/building-ai-studio/pull/26) | `docs/ten-part-connection-first-roadmap-2026-11-13` / `e371d2a1` | Draft vision/roadmap proposal; reconcile overlapping docs |
 | [#27](https://github.com/alirezamizbani/building-ai-studio/pull/27) | `spike/hywe-headless-bridge` / `2954647a` | HYWE connection PASS, geometry LIMITED; isolated research |
 | [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | `spike/hywe-plan-geometry` / `ab6b48c9` | Base is #27 branch; native-plan engine UNSUITABLE under tested constraints |
 
-The five predecessor PRs above remain OPEN and unchanged at integration preflight. #30 and now #29 are MERGED. PR #25 is still unresolved/dirty; no code or documentation from it was copied wholesale. Main planner acceptance is576 zero-skip tests; integration-specific/full totals are reported separately after real CI.
+The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery; the five predecessor heads are unchanged from preflight. #30 and now #29 are MERGED. PR #25 is still unresolved/dirty; no code or documentation from it was copied wholesale. Main planner acceptance is576 zero-skip tests; integration full acceptance is597 tests/zero skips; selected21 API cases are included, not added twice. [Actual Studio/browser artifacts](plan-studio.md#verified-integration-acceptance--pr-31).
 
 ## Tested knowledge and effective decisions
 
