@@ -91,3 +91,12 @@ integration baseline. [Actual limits, tests and Windows evidence](plan-windows.m
 are the current authority for this dependent proposal. Application control/EXE,
 interactive Undo and general AI remain deferred; testing Windows Server2022 does
 not establish Windows10/11 laptop acceptance.
+
+## STUDIO-MERGE-01 location checkpoint
+
+#31 is IN_MAIN at64d43b5 with exact-main acceptance597/zero skips and real Studio
+browser/readback. #32's Windows-only delta is rebuilt onto that main, preserving
+all runtime content and ownership. Its IN_PR/IN_MAIN transition is controlled by
+[the authorized #32 merge and current-main acceptance](https://github.com/alirezamizbani/building-ai-studio/pull/32).
+[Checkpoint/evidence](studio-merge.md). Earlier IN_PR statements are dated snapshots.
+No new layer, solver, model, public contract or application connector is added.

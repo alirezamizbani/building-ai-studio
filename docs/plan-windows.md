@@ -1,3 +1,9 @@
+> STUDIO-MERGE-01 checkpoint: #31 is squash-merged at main64d43b5 and that main
+> passed597 zero-skip tests plus actual Studio acceptance. #32 is now rebuilt on
+> main with the exact same Windows runtime; the original dependent-base snapshot
+> below is historical. [Reconstruction/main gates](studio-merge.md) and
+> [live #32 final merge/CI](https://github.com/alirezamizbani/building-ai-studio/pull/32).
+
 # PRODUCT-WINDOWS-01 — native Windows confinement and Studio acceptance
 
 Status: **IN_REVIEW / WINDOWS_E2E_PASS**, not merged. Actual windows-2022 execution
