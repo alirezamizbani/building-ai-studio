@@ -5,7 +5,6 @@ import importlib.util
 import json
 import os
 import re
-import signal
 import subprocess
 import sys
 import tempfile
@@ -19,6 +18,7 @@ from uuid import uuid4
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from gateway.plan_process import ConfinementError, PlanProcess
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 65536
@@ -43,7 +43,7 @@ class PlanError(ValueError):
 
 
 def default_brief():
-    return json.loads((ROOT / "fixtures/plan_mvp/brief.json").read_text())
+    return json.loads((ROOT / "fixtures/plan_mvp/brief.json").read_text(encoding="utf-8"))
 
 
 def validate(data):
@@ -91,11 +91,6 @@ class PlanService:
 
     def submit(self, data):
         brief = validate(data)
-        if os.name != "posix":
-            raise PlanError(
-                503,
-                "محدودیت سخت منابع در این نسخه فقط روی POSIX آزموده شده؛ Windows: DEFERRED.",
-            )
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
                 503,
@@ -117,7 +112,7 @@ class PlanService:
             ident = job_uuid.hex
             folder = self.root / ident
             folder.mkdir()
-            (folder / "brief.json").write_text(brief.model_dump_json())
+            (folder / "brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
             job = {
                 "id": ident,
                 "job_record": JobRecord(
@@ -167,14 +162,24 @@ class PlanService:
         folder = self.root / ident
         env = {
             k: os.environ[k]
-            for k in ("PATH", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP")
+            for k in ("PATH", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "WINDIR")
             if k in os.environ
         }
         env.update(
+            PYTHONUTF8="1",
             OMP_NUM_THREADS="1",
             OPENBLAS_NUM_THREADS="1",
             PYTHONPATH=str(ROOT / "src") + os.pathsep + str(ROOT),
         )
+        if os.name == "nt":
+            # ezdxf also expands ~ for fonts/cache. Use a job-local profile,
+            # not the real user's configuration or private font directories.
+            env.update(
+                USERPROFILE=str(folder / "profile"),
+                XDG_CONFIG_HOME=str(folder / "config"),
+                XDG_CACHE_HOME=str(folder / "cache"),
+            )
+        process = None
         started = time.monotonic()
         try:
             with (
@@ -187,7 +192,7 @@ class PlanService:
                         self._state(job, "CANCELLED")
                         return
                     self._state(job, "RUNNING")
-                    process = subprocess.Popen(
+                    process = PlanProcess(
                         [
                             sys.executable,
                             "-m",
@@ -201,13 +206,12 @@ class PlanService:
                         env=env,
                         stdout=out,
                         stderr=err,
-                        start_new_session=True,
                     )
                     self.process = process
                 try:
                     code = process.wait(timeout=WALL_SECONDS)
                 except subprocess.TimeoutExpired:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    process.kill_tree()
                     process.wait()
                     raise PlanError(
                         504, "زمان اجرای Job از ۶۰ ثانیه بیشتر شد و پردازش متوقف شد."
@@ -223,13 +227,14 @@ class PlanService:
                     500,
                     "اجرای موتور ناموفق یا با محدودیت منابع متوقف شد؛ هیچ پلان پذیرفته‌شده‌ای نمایش داده نمی‌شود.",
                 )
-            result = json.loads(result_path.read_text())
+            result = json.loads(result_path.read_text(encoding="utf-8"))
             summary = self._summary(folder / "product", result)
             with self.lock:
                 job.update(
                     summary,
-                    limits=json.loads((folder / "limits.json").read_text()),
+                    limits=json.loads((folder / "limits.json").read_text(encoding="utf-8")),
                     elapsed_seconds=time.monotonic() - started,
+                    process_usage=process.usage(),
                 )
                 self._state(
                     job, "COMPLETED" if result["accepted_plan_count"] else "NO_SOLUTION"
@@ -240,14 +245,20 @@ class PlanService:
                 job["error"] = (
                     str(error)
                     if isinstance(error, PlanError)
+                    else "محدودسازی ایمن پردازش برقرار نشد؛ اجرای بدون محدودیت ممنوع است."
+                    if isinstance(error, ConfinementError)
                     else "خطای داخلی اجرای Job؛ خروجی پذیرفته نشده است."
                 )
                 job["options"] = []
                 self._state(job, "FAILED")
         finally:
             with self.lock:
-                self.process = None
-                self.active = None
+                try:
+                    if process:
+                        process.close()
+                finally:
+                    self.process = None
+                    self.active = None
 
     def _summary(self, root, result):
         options = []
@@ -256,7 +267,7 @@ class PlanService:
                 continue
             name = f"option-{record['option']}"
             model = BuildingPlan.model_validate_json(
-                (root / name / "model.json").read_text()
+                (root / name / "model.json").read_text(encoding="utf-8")
             )
             rooms = []
             for s in model.floor.spaces:
@@ -286,13 +297,13 @@ class PlanService:
         history = {"status": "DEFERRED", "interactive_edit": "DEFERRED"}
         if (root / "diff.json").is_file() and (root / "version-2/model.json").is_file():
             model = BuildingPlan.model_validate_json(
-                (root / "version-2/model.json").read_text()
+                (root / "version-2/model.json").read_text(encoding="utf-8")
             )
             history.update(
                 status="AVAILABLE",
                 version_id=model.design_version.version_id,
                 parent_version_id=model.design_version.parent_version_id,
-                diff=json.loads((root / "diff.json").read_text()),
+                diff=json.loads((root / "diff.json").read_text(encoding="utf-8")),
                 note="نمونه تغییر واقعی Backend: حداقل/هدف خواب A به ۱۴ مترمربع؛ ویرایش تعاملی و Undo تعاملی DEFERRED هستند.",
             )
         return {
@@ -339,7 +350,7 @@ class PlanService:
             process, worker = self.process, self.thread
             if process and process.poll() is None:
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
+                    process.kill_tree()
                 except ProcessLookupError:
                     pass
         if worker:

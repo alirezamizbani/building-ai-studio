@@ -80,3 +80,14 @@ Reuse → configure → thin adapter → custom implementation. A library's popu
 ## Current integration snapshot — PRODUCT-INTEGRATION-01
 
 Main fa6217a now includes the bounded05/08/10 model/planner/export/independent verification from merged #29, with576 zero-skip main acceptance. The earlier AS_IS tree above is historical. New `gateway/plan_service.py` and `plan_worker.py` (02), opt-in routes in the existing gateway (02), `frontend/plan.*` (03), API/resource tests and browser acceptance are **IN_PR**, not additional modules or a second Coordinator.05/08/10 source APIs are reused unchanged. No global application/integration layer, new framework, provider or permanent server was added. Interactive edit/Undo, durable storage and Windows confinement remain DEFERRED. [Current source-of-state](PROJECT_STATE.md) · [adapter boundaries/evidence](plan-studio.md).
+
+## Dependent Windows proposal — PRODUCT-WINDOWS-01
+
+[PR #32](https://github.com/alirezamizbani/building-ai-studio/pull/32), base #31,
+adds02 native process confinement in existing `gateway/` and01 OS usage measurement
+in `foundation/`; no new architecture layer. Status **IN_PR**, absent from main
+and from unchanged #31. The preceding DEFERRED Windows statements describe the
+integration baseline. [Actual limits, tests and Windows evidence](plan-windows.md)
+are the current authority for this dependent proposal. Application control/EXE,
+interactive Undo and general AI remain deferred; testing Windows Server2022 does
+not establish Windows10/11 laptop acceptance.

@@ -17,7 +17,7 @@ from building_ai.verification.plan_dxf import verify_dxf
 
 
 def read(path):
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def check(root):
@@ -25,13 +25,14 @@ def check(root):
     assert browser["status"] == "STUDIO_BROWSER_PASS"
     assert browser["interactive_undo"] == browser["interactive_edit"] == "DEFERRED"
     assert browser["javascript_errors"] == []
+    job = read(root / "job.json")
+    windows = job["limits"].get("mechanism") == "Windows Job Object"
     cases = ElementTree.parse(root / "api-tests.xml").findall(".//testcase")
-    assert len(cases) >= 21
+    assert len(cases) >= (19 if windows else 22)
     assert all(
         not any(c.find(k) is not None for k in ("skipped", "error", "failure"))
         for c in cases
     )
-    job = read(root / "job.json")
     operational = JobRecord.model_validate(job["job_record"])
     assert operational.status == "COMPLETED" and operational.max_model_calls == 0
     assert operational.job_id.replace("-", "") == job["id"]
@@ -91,14 +92,42 @@ def check(root):
         negative = read(root / filename)
         assert negative["state"] == "NO_SOLUTION" and negative["options"] == []
         assert negative["result"]["status"] == status
-    assert job["limits"] == {
-        "cpu_seconds": 45,
-        "address_space_bytes": 4 * 1024**3,
-        "file_bytes": 2 * 1024**2,
-        "solver_workers": 1,
-    }
+    limits = job["limits"]
+    assert limits["cpu_seconds"] == 45 and limits["solver_workers"] == 1
+    if limits.get("mechanism") == "Windows Job Object":
+        assert limits["job_memory_bytes"] == 4 * 1024**3
+        assert limits["kill_on_job_close"] is True
+        assert limits["address_space_bytes"] is None and limits["file_bytes"] is None
+        usage = job["process_usage"]
+        assert 0 < usage["peak_job_commit_bytes"] <= 4 * 1024**3
+        assert usage["total_processes"] >= 1
+    else:
+        assert limits["address_space_bytes"] == 4 * 1024**3
+        assert limits["file_bytes"] == 2 * 1024**2
+    windows_counts = None
+    if windows:
+        resources = read(root / "windows-resources.json")
+        assert resources["platform"] == "win32" and resources["skipped"] == 0
+        assert resources["laptop_validation"] == "NOT_TESTED"
+        windows_counts = {}
+        for name, minimum in (("windows", 9), ("model", 38)):
+            selected = ElementTree.parse(root / f"{name}-tests.xml").findall(
+                ".//testcase"
+            )
+            assert len(selected) >= minimum
+            assert all(
+                not any(c.find(k) is not None for k in ("skipped", "error", "failure"))
+                for c in selected
+            )
+            windows_counts[name] = len(selected)
+        assert resources["counts"] == {
+            "windows_native": windows_counts["windows"],
+            "api": len(cases),
+            "model": windows_counts["model"],
+        }
     report = {
-        "mission": "PRODUCT-INTEGRATION-01",
+        "mission": "PRODUCT-WINDOWS-01" if windows else "PRODUCT-INTEGRATION-01",
+        "windows_native_and_model_tests": windows_counts,
         "status": "STUDIO_E2E_PASS",
         "checks": checks,
         "api_resource_tests_passed": len(cases),
@@ -128,10 +157,10 @@ def preview(root, report):
         f"<h2>{label}</h2><a href='{name}'><img alt='{label}' src='{name}'></a>"
         for name, label in images
     )
-    page = f"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><title>Studio E2E evidence</title><style>body{{font:16px/1.8 sans-serif;max-width:1100px;margin:2rem auto}}img{{max-width:100%;border:1px solid #ddd}}</style><h1>PRODUCT-INTEGRATION-01 — شواهد واقعی رابط</h1><p>STUDIO_E2E_PASS فقط برای اتصال نرم‌افزاری؛ کیفیت معماری NEEDS_DESIGN_REVIEW و نورگیری/مبلمان UNVERIFIED است. Undo و ویرایش تعاملی DEFERRED هستند.</p><p><a href='acceptance.json'>پذیرش مستقل دانلودها</a> · <a href='job.json'>Job واقعی</a> · <a href='browser.json'>مرورگر</a></p><pre>{escape(json.dumps(report, indent=2))}</pre>{sections}</html>"
+    page = f"<!doctype html><html lang='fa' dir='rtl'><meta charset='utf-8'><title>Studio E2E evidence</title><style>body{{font:16px/1.8 sans-serif;max-width:1100px;margin:2rem auto}}img{{max-width:100%;border:1px solid #ddd}}</style><h1>{escape(report['mission'])} — شواهد واقعی رابط</h1><p>STUDIO_E2E_PASS فقط برای اتصال نرم‌افزاری؛ کیفیت معماری NEEDS_DESIGN_REVIEW و نورگیری/مبلمان UNVERIFIED است. Undo و ویرایش تعاملی DEFERRED هستند.</p><p><a href='acceptance.json'>پذیرش مستقل دانلودها</a> · <a href='job.json'>Job واقعی</a> · <a href='browser.json'>مرورگر</a></p><pre>{escape(json.dumps(report, indent=2))}</pre>{sections}</html>"
     (root / "index.html").write_text(page, encoding="utf-8")
     manifest = {
-        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+        p.relative_to(root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
         for p in sorted(root.rglob("*"))
         if p.is_file() and p.name != "manifest.json"
     }

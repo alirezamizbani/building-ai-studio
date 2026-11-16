@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-import resource
 import time
 from html import escape
 from pathlib import Path
@@ -13,6 +12,7 @@ from xml.etree import ElementTree
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.history import ChangeSet
 from building_ai.exporters.plan_files import write_dxf, write_svg
+from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
 from building_ai.verification.plan_compare import compare_options
 from building_ai.verification.plan_dxf import verify_dxf
@@ -36,7 +36,7 @@ def _publish(model, brief, directory):
     write_svg(model, directory / "plan.svg")
     write_dxf(model, directory / "plan.dxf")
     # Check the actual published model/SVG, not just the in-memory model.
-    restored = type(model).model_validate_json((directory / "model.json").read_text())
+    restored = type(model).model_validate_json((directory / "model.json").read_text(encoding="utf-8"))
     if restored != model:
         raise ValueError("Exported model JSON differs from the accepted model")
     try:
@@ -164,9 +164,7 @@ def run_job(brief: PlanBrief, output: Path):
         else "local; MVP_PASS requires Actions evidence",
         "github_run_id": os.environ.get("GITHUB_RUN_ID") if is_ci else None,
         "elapsed_seconds": time.monotonic() - start,
-        "max_rss_kib": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
-        "cpu_user_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_utime,
-        "cpu_system_seconds": resource.getrusage(resource.RUSAGE_SELF).ru_stime,
+        **process_usage(),
         "resource_limits": {
             "solver_workers": 1,
             "seconds_per_family": brief.solve_seconds_per_family,
@@ -227,7 +225,7 @@ def main():
         help="New directory; existing output is never overwritten",
     )
     args = parser.parse_args()
-    brief = PlanBrief.model_validate_json(args.brief.read_text())
+    brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
     report = run_job(brief, args.output)
     print(json.dumps(report, indent=2))
     return 0 if report["accepted_plan_count"] else 2

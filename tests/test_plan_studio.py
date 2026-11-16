@@ -32,6 +32,12 @@ def server(monkeypatch):
         try:
             yield instance
         finally:
+            if os.environ.get("STUDIO_TEST_EVIDENCE"):
+                import shutil
+                from uuid import uuid4
+
+                destination = Path(os.environ["STUDIO_TEST_EVIDENCE"]) / uuid4().hex
+                shutil.copytree(instance.plan_service.root, destination)
             instance.shutdown()
             thread.join()
 
@@ -99,7 +105,7 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
     status, start = submit(server, brief)
     assert status == 202 and start["state"] == "QUEUED"
     job = terminal(server, start["id"])
-    assert job["state"] == "COMPLETED", job
+    assert job["state"] == "COMPLETED", json.dumps(job, ensure_ascii=False)
     assert job["transitions"] == ["QUEUED", "RUNNING", "COMPLETED"]
     from building_ai.contracts.jobs import JobRecord
 
@@ -109,12 +115,18 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
     assert job["result"]["status"] == "LOCAL_GEOMETRY_PASS"
     assert len(job["options"]) == 3
     assert job["result"]["three_options_acceptance"] == "PASS"
-    assert job["limits"] == {
-        "cpu_seconds": 45,
-        "address_space_bytes": 4 * 1024**3,
-        "file_bytes": 2 * 1024**2,
-        "solver_workers": 1,
-    }
+    limits = job["limits"]
+    assert limits["cpu_seconds"] == 45 and limits["solver_workers"] == 1
+    if limits.get("mechanism") == "Windows Job Object":
+        assert limits["job_memory_bytes"] == 4 * 1024**3
+        assert limits["kill_on_job_close"] is True
+        assert limits["address_space_bytes"] is None and limits["file_bytes"] is None
+        usage = job["process_usage"]
+        assert 0 < usage["peak_job_commit_bytes"] <= 4 * 1024**3
+        assert usage["total_processes"] >= 1
+    else:
+        assert limits["address_space_bytes"] == 4 * 1024**3
+        assert limits["file_bytes"] == 2 * 1024**2
     for option in job["options"]:
         assert len(option["rooms"]) == 6
         downloaded = {}
@@ -257,8 +269,9 @@ def test_wall_timeout_kills_and_reaps_actual_child(server, monkeypatch):
     job = terminal(server, start["id"])
     assert job["state"] == "FAILED" and job["options"] == []
     assert job["error"] and processes[0].poll() is not None
-    with pytest.raises(ProcessLookupError):
-        os.kill(processes[0].pid, 0)
+    if os.name == "posix":
+        with pytest.raises(ProcessLookupError):
+            os.kill(processes[0].pid, 0)
 
 
 @pytest.mark.parametrize("kind", ["memory", "file", "cpu"])
@@ -309,3 +322,26 @@ def test_changed_dimensions_are_solved_not_fixed_example_data(server):
         request(server, "GET", f"/plan/jobs/{job['id']}/files/brief.json")[2]
     )
     assert executed["project"]["site"]["width_m"] == "11"
+
+
+def test_failed_confinement_is_terminal_without_unrestricted_retry(server, monkeypatch):
+    from gateway import plan_service
+    from gateway.plan_process import ConfinementError
+
+    attempts = []
+
+    def denied(*args, **kwargs):
+        attempts.append(args[0])
+        raise ConfinementError("controlled native confinement denial")
+
+    monkeypatch.setattr(plan_service, "PlanProcess", denied)
+    code, start = submit(server, payload(server))
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "FAILED" and job["options"] == []
+    assert "محدودسازی ایمن" in job["error"]
+    assert len(attempts) == 1
+    service = server.plan_service
+    service.thread.join(timeout=2)
+    assert service.active is None
+    assert not list(service.root.rglob("model.json"))

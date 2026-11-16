@@ -1,8 +1,8 @@
-"""Bounded child process for the existing deterministic planner (POSIX only)."""
+"""Bounded child process for the existing deterministic planner (POSIX rlimits or Windows Job)."""
 
 import argparse
 import json
-import resource
+import os
 from pathlib import Path
 
 CPU_SECONDS = 45
@@ -11,6 +11,12 @@ FILE_BYTES = 2 * 1024**2
 
 
 def apply_limits():
+    if os.name == "nt":
+        from gateway.windows_job import worker_limits
+
+        return worker_limits()
+    import resource
+
     for kind, value in (
         (resource.RLIMIT_CPU, CPU_SECONDS),
         (resource.RLIMIT_AS, ADDRESS_BYTES),
@@ -35,7 +41,7 @@ def main():
     from building_ai.building_model.brief import PlanBrief
     from building_ai.design.plan_job import run_job
 
-    brief = PlanBrief.model_validate_json(args.brief.read_text())
+    brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
     report = run_job(brief, args.output)
     print(json.dumps(report))
     return 0 if report["accepted_plan_count"] else 2

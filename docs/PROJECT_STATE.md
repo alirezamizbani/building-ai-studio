@@ -13,6 +13,7 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 
 | Pending PR | Exact branch / head | Review meaning |
 |---|---|---|
+| [#32](https://github.com/alirezamizbani/building-ai-studio/pull/32) | `product/windows-01` / live head; base #31 | IN_REVIEW; native Windows Job Objects +66 tests and real Chrome; not main or #31; laptop NOT_TESTED |
 | [#31](https://github.com/alirezamizbani/building-ai-studio/pull/31) | `integration/product-integration-01` / live PR head | IN_REVIEW; real local Studio/readback21 API cases; full597 zero-skip tests; interactive edit/Undo DEFERRED |
 | [#12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | `governance/product-tree-mission-gate` / `c3502534` | Governance proposal, stale phase locks; not active policy |
 | [#25](https://github.com/alirezamizbani/building-ai-studio/pull/25) | `wp03-03-mvp-drawing-assistant` / `e2c3ba43` | Local assistant/Windows/Chrome software checks pass; user acceptance unresolved |
@@ -31,9 +32,9 @@ The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery;
 
 ## Active mission and next permitted action
 
-**PRODUCT-INTEGRATION-01**:A completed: merge only #29 and prove current-main acceptance. B:build/review a new thin local Studio PR from that accepted main. Preserve old DXF gateway,05 canonical data,08 engine,10 independent checks and all public contracts. Show real jobs/errors/views/downloads and backend sample version/Diff; interactive editing/Undo DEFERRED. Do not merge the new PR or touch #25/others. Stop after review delivery. [Actual merge/CI, implementation, security and evidence](plan-studio.md).
+**PRODUCT-WINDOWS-01**: authorized dependent branch `product/windows-01` from #31 head a7047b7; base remains `integration/product-integration-01`. Native Windows confinement and real Windows/Linux acceptance only; no merge, no changes to #31/#25, no solver expansion/EXE/application connectors. [Scope and acceptance](plan-windows.md). Dependent [PR #32](https://github.com/alirezamizbani/building-ai-studio/pull/32) is IN_REVIEW: actual Windows run43917454698 passed66 selected tests/zero skips plus real Chrome/three views/23 downloads/DXF; Linux full43917454677 passed598/zero skips and old DXF browser passed. Both artifacts downloaded/hash-checked/independently re-read; canonical models equal across platforms. [Pinned evidence](windows-evidence/ci-verification.json). Laptop NOT_TESTED; interactive Undo DEFERRED. Stop for review; no merge or next implementation.
 
-Next step is human review of the new Studio adapter and its real UI evidence, plus explicit scope/acceptance for any future change; no automatic next mission is authorized.
+After PRODUCT-WINDOWS-01 evidence delivery, the next step is human review of dependent PR #32 and its base #31. Personal Windows10/11 laptop validation remains separate and NOT_TESTED; no merge or next mission is authorized.
 
 Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing document updates; shared README/roadmap conflicts across #25–#29 and this mission; legal review before FloorPlan6/PDF adoption; durable project storage/auth/access budgets; general architectural rules/site/BIM/structural baselines and licensed Windows test environments. See the audit's conflict table. No tested Revit 2024/AutoCAD/ETABS/SAFE connector is asserted.
 

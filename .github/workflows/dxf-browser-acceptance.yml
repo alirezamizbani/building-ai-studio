@@ -8,6 +8,9 @@ on:
       - gateway/fixtures/rectangle-r2000.dxf
       - gateway/dxf_crosscheck_job.py
       - gateway/fixtures/dimension-line-crosscheck-r2000.dxf
+      - gateway/plan*.py
+      - gateway/windows_job.py
+      - src/building_ai/foundation/process_usage.py
       - gateway/dxf_web_app.py
       - gateway/dxf_file_job.py
       - .github/workflows/dxf-browser-acceptance.yml

@@ -1,0 +1,67 @@
+name: Windows plan Studio acceptance
+on:
+  pull_request:
+    paths:
+      - 'gateway/**'
+      - 'docs/plan-windows.md'
+      - 'docs/windows-evidence/**'
+      - 'src/**'
+      - 'frontend/**'
+      - 'tests/test_plan_studio.py'
+      - 'tests/windows/**'
+      - 'tools/windows_studio_acceptance.py'
+      - 'tools/check_studio_evidence.py'
+      - 'scripts/plan-studio-acceptance.cjs'
+      - '.github/workflows/plan-windows.yml'
+      - 'uv.lock'
+      - 'pyproject.toml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plan-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    env:
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Locked Python 3.12 and unchanged plan dependencies
+        shell: pwsh
+        run: |
+          uv python install 3.12
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv sync --locked --extra plan
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item studio-evidence -ItemType Directory -Force
+          uv run --extra plan ruff check . | Tee-Object studio-evidence/ruff.stdout
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          uv run --extra plan python -m building_ai.contracts.schema_export --check | Tee-Object studio-evidence/schema.stdout
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Native Job Objects, real solver, secure HTTP and Chrome
+        shell: pwsh
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/plan-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:PLAYWRIGHT_PATH = "$env:RUNNER_TEMP/plan-browser/node_modules/playwright-core"
+          uv run --no-sync --extra plan python tools/windows_studio_acceptance.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Download real Windows screens, CAD, tests and resource evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: PRODUCT-WINDOWS-01-${{ github.run_id }}
+          path: studio-evidence/
+          retention-days: 7
+          if-no-files-found: error

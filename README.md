@@ -53,4 +53,4 @@ uv sync --locked --extra plan
 uv run --extra plan python -m gateway.dxf_web_app --plan-studio --port 8765
 ```
 
-در شاخهٔ این PR، `http://127.0.0.1:8765/plan/` فرم واقعی، Job، سه SVG و دانلود مدل/DXF/گزارش را دارد. [دامنه، محدودیت امنیت/منابع، شواهد و DEFERREDهای نسخه‌بندی](docs/plan-studio.md). بدون این flag، رابط DXF قبلی حفظ است. Undo تعاملی غیرفعال است؛ نمایش نسخه/Diff نمونه از Backend می‌آید. نسخهٔ محلیِ آزموده‌شده Linux/POSIX است؛ بستهٔ Windows و کنترل نرم‌افزارها ادعا نمی‌شود.
+در شاخهٔ این PR، `http://127.0.0.1:8765/plan/` فرم واقعی، Job، سه SVG و دانلود مدل/DXF/گزارش را دارد. [دامنه، محدودیت امنیت/منابع، شواهد و DEFERREDهای نسخه‌بندی](docs/plan-studio.md). بدون این flag، رابط DXF قبلی حفظ است. Undo تعاملی غیرفعال است؛ نمایش نسخه/Diff نمونه از Backend می‌آید. شواهد پایهٔ #31 مربوط به Linux/POSIX است. [پذیرش بومی Windows در PR وابستهٔ #32](docs/plan-windows.md) با Job Objects و Runner واقعی به‌صورت مستقل ثبت می‌شود؛ نصب روی لپ‌تاپ شخصی، بستهٔ EXE و کنترل نرم‌افزارها ادعا نمی‌شود.
