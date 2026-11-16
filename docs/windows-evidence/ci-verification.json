@@ -1,0 +1,141 @@
+{
+  "mission": "PRODUCT-WINDOWS-01",
+  "status": "WINDOWS_E2E_PASS",
+  "implementation_head": "69c1cb5613015c2ee79439ccc2a29e5b68096e81",
+  "base_branch": "integration/product-integration-01",
+  "base_head": "a7047b74aea512fdd6b478a836e036806bac439a",
+  "main": "fa6217afca11955cb11fc1c06957a7d14d30e877",
+  "pr": 32,
+  "windows_run": 43917454698,
+  "linux_full_run": 43917454677,
+  "linux_studio_run": 43917454345,
+  "old_dxf_browser_run": 43917454245,
+  "windows_artifact": 14250072224,
+  "windows_zip_sha256": "3a911d4c1a5bb3e2de1391d75ba0be5e675f9fb3ce6a65da71d5ea2b255ab830",
+  "windows_manifest_files_verified": 187,
+  "linux_artifact": 14252495477,
+  "linux_zip_sha256": "baf018149bb98e0d63bac8ca5aca3321a9fcdf2da84e4c011a893f4b0a573777",
+  "linux_manifest_files_verified": 46,
+  "independent_downloaded_model_dxf_readback": "STUDIO_E2E_PASS",
+  "canonical_models_equal_across_windows_linux": true,
+  "windows_test_counts": {
+    "windows_native": 9,
+    "api": 19,
+    "model": 38
+  },
+  "windows_skips": 0,
+  "posix_probes_explicitly_deselected_on_windows": 3,
+  "linux_full_tests": 598,
+  "linux_full_skips": 0,
+  "production_job_usage": {
+    "source": "Windows Job Object accounting",
+    "peak_job_commit_bytes": 122380288,
+    "cpu_user_seconds": 1.453125,
+    "cpu_system_seconds": 0.390625,
+    "total_processes": 2,
+    "active_processes": 0
+  },
+  "production_limits": {
+    "cpu_seconds": 45,
+    "job_memory_bytes": 4294967296,
+    "address_space_bytes": null,
+    "file_bytes": null,
+    "solver_workers": 1,
+    "mechanism": "Windows Job Object",
+    "kill_on_job_close": true
+  },
+  "native_probe_memory": {
+    "source": "Windows Job Object accounting",
+    "peak_job_commit_bytes": 309202944,
+    "cpu_user_seconds": 0.0,
+    "cpu_system_seconds": 0.015625,
+    "total_processes": 2,
+    "active_processes": 0,
+    "configured_job_memory_bytes": 134217728,
+    "successful_allocation_bytes": 33554432,
+    "denied_allocation_bytes": 268435456
+  },
+  "native_probe_cpu": {
+    "source": "Windows Job Object accounting",
+    "peak_job_commit_bytes": 6586368,
+    "cpu_user_seconds": 3.078125,
+    "cpu_system_seconds": 0.015625,
+    "total_processes": 2,
+    "active_processes": 0
+  },
+  "native_handle_counts": {
+    "before": 167,
+    "after": 168,
+    "runs": 8
+  },
+  "chrome": {
+    "status": "STUDIO_BROWSER_PASS",
+    "browser": "157.0.8103.79",
+    "job_id": "e673262cf2794dfe91a35c6959fc1044",
+    "actual_downloads": 23,
+    "real_brief_gateway_solver_views": "PASS",
+    "invalid_brief": "PASS",
+    "unknown_no_fake_views": "PASS",
+    "infeasible_no_fake_views": "PASS",
+    "backend_version_diff_view": "PASS",
+    "interactive_edit": "DEFERRED",
+    "interactive_undo": "DEFERRED",
+    "architecture_quality": "NEEDS_DESIGN_REVIEW",
+    "daylight_furniture": "UNVERIFIED",
+    "javascript_errors": []
+  },
+  "outer_resource_accounting": {
+    "native_probes": {
+      "source": "Windows Job Object accounting",
+      "peak_job_commit_bytes": 340180992,
+      "cpu_user_seconds": 4.203125,
+      "cpu_system_seconds": 0.75,
+      "total_processes": 40,
+      "active_processes": 0
+    },
+    "api_tests": {
+      "source": "Windows Job Object accounting",
+      "peak_job_commit_bytes": 200351744,
+      "cpu_user_seconds": 6.71875,
+      "cpu_system_seconds": 2.296875,
+      "total_processes": 12,
+      "active_processes": 0
+    },
+    "model_tests": {
+      "source": "Windows Job Object accounting",
+      "peak_job_commit_bytes": 92696576,
+      "cpu_user_seconds": 2.484375,
+      "cpu_system_seconds": 0.390625,
+      "total_processes": 2,
+      "active_processes": 0
+    },
+    "chrome": {
+      "source": "Windows Job Object accounting",
+      "peak_job_commit_bytes": 358944768,
+      "cpu_user_seconds": 5.234375,
+      "cpu_system_seconds": 6.75,
+      "total_processes": 34,
+      "active_processes": 0
+    },
+    "server": {
+      "source": "Windows Job Object accounting",
+      "peak_job_commit_bytes": 172650496,
+      "cpu_user_seconds": 3.296875,
+      "cpu_system_seconds": 1.125,
+      "total_processes": 8,
+      "active_processes": 2
+    }
+  },
+  "laptop_validation": "NOT_TESTED",
+  "interactive_undo": "DEFERRED",
+  "quality": "NEEDS_DESIGN_REVIEW",
+  "unverified": [
+    "north",
+    "windows",
+    "daylight",
+    "furniture",
+    "codes"
+  ],
+  "tested_url": "http://127.0.0.1:8765/plan/",
+  "termination_api_error_kill_on_close": "PASS"
+}

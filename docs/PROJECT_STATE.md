@@ -4,7 +4,20 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
-## Main, implemented scope and pending work
+## STUDIO-MERGE-01 checkpoint
+
+Main **64d43b509dc12c27bf5438d8e7279cc3d274a796** now contains squash-merged #31.
+[Full main43919681753](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919681753):597/zero skips;
+[main Studio43919686562](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919686562)
+and Foundation43919589126 passed. Artifact downloaded/hash-checked/re-read.
+#32 is reconstructed on that main with identical Windows runtime content; it is
+awaiting replay and the expressly authorized squash at this document checkpoint.
+[Merge record](studio-merge.md). For final-main SHA/Windows location/acceptance,
+consult [live #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
+and its exact SHA's Actions; the dated pre-merge snapshots below are historical.
+#25 and other predecessor heads stay unchanged. No feature expansion is authorized.
+
+## Earlier snapshot: implemented scope and pending work
 
 - Main: [`fa6217afca11955cb11fc1c06957a7d14d30e877`](https://github.com/alirezamizbani/building-ai-studio/commit/fa6217afca11955cb11fc1c06957a7d14d30e877), authorized squash of #29 after #30. [Foundation43898846125](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898846125):538 passed +38 explicit optional skips, Ruff/Schema pass. [Dedicated main acceptance43898898041](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898898041):**576 passed / zero skips**, three-options/readback/version/Diff/Undo/native negatives passed; artifact independently downloaded/rechecked.
 - IN_MAIN:01 contracts/foundation;02 DXF jobs/loopback;03 original DXF upload/view/review;04 bounded extraction/checks;05 bounded canonical model/history;08 bounded deterministic planner and JSON/SVG/DXF export;10 independent plan validation/readback. All broader AI, learning, site/BIM/structural/app integration targets remain planned. General runtime/Coordinator and real Windows connectors are absent.
@@ -13,6 +26,7 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 
 | Pending PR | Exact branch / head | Review meaning |
 |---|---|---|
+| [#32](https://github.com/alirezamizbani/building-ai-studio/pull/32) | `product/windows-01` / live head; base #31 | IN_REVIEW; native Windows Job Objects +66 tests and real Chrome; not main or #31; laptop NOT_TESTED |
 | [#31](https://github.com/alirezamizbani/building-ai-studio/pull/31) | `integration/product-integration-01` / live PR head | IN_REVIEW; real local Studio/readback21 API cases; full597 zero-skip tests; interactive edit/Undo DEFERRED |
 | [#12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | `governance/product-tree-mission-gate` / `c3502534` | Governance proposal, stale phase locks; not active policy |
 | [#25](https://github.com/alirezamizbani/building-ai-studio/pull/25) | `wp03-03-mvp-drawing-assistant` / `e2c3ba43` | Local assistant/Windows/Chrome software checks pass; user acceptance unresolved |
@@ -31,9 +45,9 @@ The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery;
 
 ## Active mission and next permitted action
 
-**PRODUCT-INTEGRATION-01**:A completed: merge only #29 and prove current-main acceptance. B:build/review a new thin local Studio PR from that accepted main. Preserve old DXF gateway,05 canonical data,08 engine,10 independent checks and all public contracts. Show real jobs/errors/views/downloads and backend sample version/Diff; interactive editing/Undo DEFERRED. Do not merge the new PR or touch #25/others. Stop after review delivery. [Actual merge/CI, implementation, security and evidence](plan-studio.md).
+**STUDIO-MERGE-01**: user authorized only sequential #31/#32 squash merges. #31 merged and its exact main accepted. Rebuild #32 on accepted main, repeat Windows/Linux/browser acceptance, merge only if all pass, then repeat current-main acceptance and stop. Any CI failure or unexpected conflict stops work. [Checkpoint/proofs](studio-merge.md). NEEDS_DESIGN_REVIEW, UNVERIFIED inputs and interactive Undo DEFERRED remain. Personal laptop NOT_TESTED.
 
-Next step is human review of the new Studio adapter and its real UI evidence, plus explicit scope/acceptance for any future change; no automatic next mission is authorized.
+After this authorized merge mission, stop. Personal laptop validation is separate; no additional PR merge, new feature or next mission is authorized.
 
 Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing document updates; shared README/roadmap conflicts across #25–#29 and this mission; legal review before FloorPlan6/PDF adoption; durable project storage/auth/access budgets; general architectural rules/site/BIM/structural baselines and licensed Windows test environments. See the audit's conflict table. No tested Revit 2024/AutoCAD/ETABS/SAFE connector is asserted.
 
