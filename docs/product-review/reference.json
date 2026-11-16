@@ -1,0 +1,18 @@
+{
+  "mission": "PRODUCT-REVIEW-01",
+  "reviewed_pr": 29,
+  "reviewed_commit": "1b2e5d7e90b58d8462875e77746ed91b2b2ddd9a",
+  "source_run": 43879317413,
+  "source_artifact": 14231418360,
+  "source_zip_sha256": "9822bd8e62dc96e425654e8c9340bcc6ab84f23d9920a8c0d1d4a62c92248ee2",
+  "reference_hashes": {
+    "brief.json": "c5abd4794f78bb795092417ec3536de0fb3a849df71239a12bf38d49a6d4fc9c",
+    "option-1/model.json": "9941613ea90975a3ed2c3fc4efacf4c1fabb293700f08924318eb3602055c3a4",
+    "option-1/plan.svg": "92add378f55c11407efdda97a4d0f456b2385eb58b7d6a3853748df3be5bc643",
+    "option-2/model.json": "b8095dafef835cff3dbb0605df451f3062fcb33dbb21aeb973635ce6589d9d12",
+    "option-2/plan.svg": "8ca8c1b10482435f65f5cdc96c856508ab5b1db35ca6eb743d1f9d326a781f52",
+    "option-3/model.json": "f6ce29d66ef3161ab86814f04984f15804ba81a6ae1b39a00e95690eed16cc94",
+    "option-3/plan.svg": "a1541d5d124c66069b6352aeaa3b72012645bb12943766d542440b1b7560d9bb"
+  },
+  "scope": "Signed-off geometry is not architectural approval. Review only these exact models/SVGs; changed plans require a fresh review."
+}

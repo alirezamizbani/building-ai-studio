@@ -30,7 +30,7 @@ The six PRs in this table remain OPEN and unmerged at reconciliation preflight. 
 
 ## Active mission and next permitted action
 
-**MVP-PLAN-01 reconciliation**: current user-authorized scope is only PR #29/main alignment and renewed acceptance, on its existing `mvp/plan-01` branch. ARCH-TREE-01/#30 is complete in main; historical audit/recovery records retain their original snapshots. Preserve the architecture vision, engine/model/verification/CAD/Undo and public 1.0.0 contracts. Stop after the updated PR/evidence delivery; no merge, UI work, AI implementation or engine expansion is authorized.
+**PRODUCT-REVIEW-01**: independent spatial desk review of the three actual #29 candidates, not acceptance by previous software tests. Only report data/visuals/tooling and bounded artifact publication are added to #29; no solver/model/exporter/verifier/public-contract changes. Record strengths/concerns and UNVERIFIED inputs, preserve all accepted source bytes and stop after review delivery. No merge, design change, new UI or next mission is authorized. [Visual report](product-review/README.md).
 
 Next priority **after human acceptance and merge of #29**: a separately scoped adapter exposing accepted model/run/artifact data to Studio; first recheck #25 UI acceptance and choose an accepted UI base. If #29 remains open, the next action is review/reconciliation, not copying its code or claiming the product is in main. Define mission ID and tests in the existing roadmap before implementation; no new sequential ID is invented here.
 
