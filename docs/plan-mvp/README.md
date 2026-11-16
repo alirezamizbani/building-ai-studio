@@ -2,7 +2,7 @@
 
 The bounded product path is **Brief → CP-SAT dimensions → module-05 building model → independent geometry/access checks → SVG + true-size DXF → independent DXF readback → downloadable HTML/artifacts**. The canonical model is the source; no geometry or area is recovered from an SVG image.
 
-Local outcome: **three accepted geometries/DXFs**, distinct-layout acceptance **PASS**, versioned edit/Undo **PASS**. Minimum **MVP_PASS is withheld until the actual Actions run produces accepted files**; local CLI status is `LOCAL_GEOMETRY_PASS`. This document's Actions evidence section records the verified CI result after execution. Mission remains `IN_REVIEW` until human review/merge.
+Local outcome: **three accepted geometries/DXFs**, distinct-layout acceptance **PASS**, versioned edit/Undo **PASS**. Verified Actions outcome: **MVP_PASS**, three options **PASS**, Undo **PASS**; local CLI status remains `LOCAL_GEOMETRY_PASS`. This document's Actions evidence section records the verified CI result after execution. Mission remains `IN_REVIEW` until human review/merge.
 
 ## Verified preflight and scope
 
@@ -112,3 +112,15 @@ No paid API, language-model API, Codespace, GPU, Revit, private drawing or priva
 Human review of the three plans/Brief and common-model API, then a separate small Studio adapter consuming run/model/artifact JSON. Expand constraints/family coverage only with independent fixtures and explicit rules. Window/daylight, real setbacks/site analysis, furniture/door swings, privacy/architectural reasoning, structural/services checks, multi-floor access, learning memory, BIM and software connectors remain planned future missions. No automatic merge to main is performed.
 
 ![A real model-driven first concept option, not regulatory approval](example-plan.svg)
+
+## Verified Actions evidence
+
+[PR #29](https://github.com/alirezamizbani/building-ai-studio/pull/29) targets main directly. [Successful implementation run 43863930500](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43863930500), source `61f9fa2f089eb53b41fe7a8b1882c31c5c5efe2b`: **568 tests passed in 19.84s**, Ruff and schema checks passed; selected upstream FloorPlan6 16 / Concept 36 tests passed. Foundation CI and DXF inspection also succeeded.
+
+[Download artifact](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43863930500/artifacts/14223903920) (1,739,785 bytes; expires 2026-11-23). Extract and open `product/index.html`; all JSON, SVG, DXF, reports, history, license texts and stdout/stderr are included. ZIP SHA256: `60de327e85df4019131e8f40a6328c763aea8104ff4ea454b5a6b5136ac7ec93`.
+
+Actual product generation: **0.498s**, **152,256 KiB peak process RSS**, CPU user/system **0.524/0.076s**. This excludes installation/tests/comparison and is not total runner consumption or billing. Three native solves were OPTIMAL. All three models/SVGs matched the independent local repeat byte-for-byte; downloaded five model/DXF pairs were independently rechecked, every manifest hash matched, and Undo restored the original model bytes. See [recheck evidence](evidence/ci-verification.json) and [CI product result](evidence/ci-product-run.json).
+
+The isolated CI comparison returned FloorPlan6 apartment FEASIBLE (~6.28s / 163,356 KiB), but its house attempt returned UNKNOWN after the bounded solve (~10.42s / 161,592 KiB), with no rooms. Local successful house attempts are not a reliability claim. Concept native build succeeded (~4.23s / 213,948 KiB); its predefined sample is not acceptance of the common MVP Brief. Exact native outputs/resources are in the artifact and [CI summary](evidence/ci-engine-summary.json). These are capability probes with different native inputs, not an equal-Brief performance benchmark.
+
+No merge was performed. Minimum, three-option and Undo acceptance are separately satisfied for this explicit bounded scenario; regulatory and professional architectural approval remain false.

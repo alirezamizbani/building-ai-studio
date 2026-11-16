@@ -1,0 +1,42 @@
+{
+  "source_run": 43863930500,
+  "source_commit": "61f9fa2f089eb53b41fe7a8b1882c31c5c5efe2b",
+  "artifact_id": 14223903920,
+  "zip_sha256": "60de327e85df4019131e8f40a6328c763aea8104ff4ea454b5a6b5136ac7ec93",
+  "independently_rechecked": [
+    {
+      "folder": "option-1",
+      "geometry": "GEOMETRY_PASS",
+      "dxf": "DXF_PASS",
+      "digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631"
+    },
+    {
+      "folder": "option-2",
+      "geometry": "GEOMETRY_PASS",
+      "dxf": "DXF_PASS",
+      "digest": "4ded424b24bb165ea554f577f8bef0af4b92afbe5a7f290a8d670c2fedc8fdc3"
+    },
+    {
+      "folder": "option-3",
+      "geometry": "GEOMETRY_PASS",
+      "dxf": "DXF_PASS",
+      "digest": "75504f8e09c0abe2e03b5b813fa329b0edaf329f550219424ce2677a93099b63"
+    },
+    {
+      "folder": "version-2",
+      "geometry": "GEOMETRY_PASS",
+      "dxf": "DXF_PASS",
+      "digest": "83c49d12cd6b86dba3770795293fc46293be89a10748022e1b0b9b7427a69149"
+    },
+    {
+      "folder": "undo-restored",
+      "geometry": "GEOMETRY_PASS",
+      "dxf": "DXF_PASS",
+      "digest": "6720f2f77a010b11ea0a1102af156df10570b5c3ea1652b0e59f8ea6395d2631"
+    }
+  ],
+  "manifest_hashes": "PASS",
+  "local_repeat_model_and_svg_bytes": "PASS",
+  "restored_model_bytes": "PASS",
+  "infeasible_no_geometry": "PASS"
+}
