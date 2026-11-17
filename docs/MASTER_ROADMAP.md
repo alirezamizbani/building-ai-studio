@@ -1,6 +1,6 @@
 # نقشهٔ جامع Building AI Studio
 
-مرجع رسمی و یگانهٔ دامنه، برنامه و وضعیت مأموریت‌ها. وضعیت main در PRODUCT-INTEGRATION-01 (2026-11-16): `fa6217a`؛ #30 و موتور محدود #29 ادغام شده‌اند، دو کاتالوگ Schema برای ۱۷ مدل، Ruff و **۵۳۸ آزمون پایه + ۳۸ Skip اختیاری آشکار** در Foundation؛ [پذیرش اختصاصی main: ۵۷۶ موفق، صفر Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898898041). خط پایهٔ ۴۰۰ آزمون در `44d1e76` [سابقهٔ تاریخی](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035) است. کد PRهای باز هنوز main نیست. [نمایهٔ وضعیت](PROJECT_STATE.md) · [درخت موجود/هدف](SYSTEM_ARCHITECTURE.md) · [ممیزی شواهد](architecture/ARCH-TREE-01.md).
+مرجع رسمی و یگانهٔ دامنه، برنامه و وضعیت مأموریت‌ها. وضعیت زنده در ARCH-01 (2026-11-17): main `d3dec60599a558304c089347352204d129c878fd`؛ #29/#30/#31/#32 ادغام شده‌اند. [Linux: ۵۹۸ موفق/صفر Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921366545)، [Windows: ۶۶ آزمون منتخب/صفر Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921361875)، Ruff/دو کاتالوگ Schema/۱۷ مدل و مرورگر موفق؛ [Foundation تازه](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43939808798). شمارهای ۴۰۰/۵۳۸/۵۷۶/۵۹۷ در سوابق تاریخی‌اند؛ آزمون‌های منتخب با کل آزمون‌ها جمع نشوند. [نمایهٔ جاری](PROJECT_STATE.md) · [درخت و مرزها](SYSTEM_ARCHITECTURE.md).
 
 ## دامنه و جهت وابستگی
 
@@ -14,9 +14,32 @@
 - **کنترل مجاز و قابل مشاهده:** `درخواست → چت مشترک → Coordinator → ابزار تخصصی → آداپتور مجاز → نرم‌افزار واقعی → Read-back/شواهد → همان چت`. نصب، باز/فعال‌کردن و دسترسی به سند باید مجوز مناسب داشته باشد؛ نوشتن، ذخیره/Sync، ارسال داده به سرویس خارجی یا اجرای هزینه‌دار نیازمند تأیید مشخص کاربر در همان دامنه است. تغییر با `Preview → Approve → Write → Read-back → Undo/rollback` ارزیابی می‌شود؛ حدود واقعی برگشت هر ابزار باید اعلام و آزموده شود.
 - **صداقت قابلیت:** Dock وضعیت نصب/اتصال، فقط‌خواندنی، نیاز به اجازه یا پشتیبانی‌نشده را نشان می‌دهد؛ در نبود اتصال واقعی `UNAVAILABLE/UNSUPPORTED`، نه موفقیت ساختگی. Mock، دکمه، خروجی portable یا CI سبز به‌تنهایی اثبات کنترل Revit/AutoCAD/ETABS/SAFE نیست. مرورگر خالص به Bridge محلیِ مجاز برای کنترل برنامهٔ Windows نیاز دارد. نسخهٔ هدف Revit **2024** است؛ نسخه‌های سه نرم‌افزار دیگر باید در مأموریت اتصال تعیین شوند.
 - **جداسازی اعتماد:** AI تصمیم/پیشنهاد می‌دهد، ابزار آزموده‌شده محاسبه می‌کند، 10 مستقل ارزیابی و مهندس مسئول بازبینی می‌کند. موفقیت نرم‌افزاری تأیید مقررات یا کیفیت حرفه‌ای نیست. یک گفتگوی مشترک میان دست‌کم دو ابزار، تبادل هویت/واحد/نسخه و یک تغییر مجاز قابل مشاهده و بازخوانی‌شده، معیار پذیرش آیندهٔ اتصال است؛ هر برنامه نیز گیت مستقل دارد.
-- **اقتصاد توسعه:** کم‌هزینه و اتصال‌محور؛ `Reuse → Configure → Thin Adapter → Custom Build برای شکاف اثبات‌شده`. ابزار آمادهٔ معتبر، رایگان/متن‌باز در اولویت است، با بررسی نسخه، مجوز و وابستگی، هزینه، امنیت و آزمون واقعی؛ متن‌بازبودن مجوزِ نادیده‌گرفتن AGPL یا فرض وجود AI کامل رایگان نیست. API پولی/LLM اجباری نیست؛ استفادهٔ هزینه‌دار فقط با بودجه و تأیید. GitHub Actions برای آزمون و Job دسته‌ایِ محدود و Artifact است، نه سرور دائمی چت یا پل کنترل Windows.
+- **اقتصاد توسعه:** کم‌هزینه و اتصال‌محور؛ `REUSE → CONFIGURE → THIN ADAPTER → EXTEND → CUSTOM BUILD برای شکاف اثبات‌شده`. ابزار آمادهٔ معتبر، رایگان/متن‌باز در اولویت است، با بررسی نسخه، مجوز و وابستگی، هزینه، امنیت و آزمون واقعی؛ متن‌بازبودن مجوزِ نادیده‌گرفتن AGPL یا فرض وجود AI کامل رایگان نیست. API پولی/LLM اجباری نیست؛ استفادهٔ هزینه‌دار فقط با بودجه و تأیید. GitHub Actions برای آزمون و Job دسته‌ایِ محدود و Artifact است، نه سرور دائمی چت یا پل کنترل Windows.
 
-**مرز وضعیت:** این بند تثبیت الزامات [پیشنهاد #26 در e371d2a1](https://github.com/alirezamizbani/building-ai-studio/blob/e371d2a11753bbfb89303bc75648783c8c098273/docs/PRODUCT_VISION_INTEGRATION_FIRST.md) در همین مرجع رسمی است؛ سند چشم‌انداز موازی ساخته نشده است. main فقط قابلیت‌های محدود ثبت‌شده را دارد؛ Dock/چت عمومی/کنترل برنامه‌ها هدف `PLANNED/BLOCKED` هستند. مدل/موتور محدود #29 اکنون در main fa6217a است؛ اتصال Studio در PR مستقلِ PRODUCT-INTEGRATION-01 باقی است. [نگاشت مسئولیت و لایه‌ها](SYSTEM_ARCHITECTURE.md) · [تصمیم Coordinator](decisions/005-shared-coordinator.md).
+**مرز وضعیت:** این بند تثبیت الزامات [پیشنهاد #26 در e371d2a1](https://github.com/alirezamizbani/building-ai-studio/blob/e371d2a11753bbfb89303bc75648783c8c098273/docs/PRODUCT_VISION_INTEGRATION_FIRST.md) در همین مرجع رسمی است؛ سند چشم‌انداز موازی ساخته نشده است. main فقط قابلیت‌های محدود ثبت‌شده را دارد؛ Dock/چت عمومی/کنترل برنامه‌ها هدف `PLANNED/BLOCKED` هستند. مدل/موتور محدود #29، اتصال Studio #31 و محدودسازی Windows #32 اکنون در main d3dec60 هستند؛ مصاحبهٔ مرحله‌ای از نقشه زمین، مغز عمومی و Dock واقعی ساخته نشده‌اند. [نگاشت مسئولیت و لایه‌ها](SYSTEM_ARCHITECTURE.md) · [تصمیم Coordinator](decisions/005-shared-coordinator.md).
+
+## اولویت معماری — ARCH-01
+
+تمرکز فعلی یک مسیر واحد است: **ورود نقشه واقعی زمین اتوکد → تأیید واحد/مرز و داده‌های استخراج‌شده → انتظارات و محدودیت‌های مرحله‌ای کاربر → Brief قابل بازبینی → گزینه‌های واقعی معماری → بررسی و اصلاح نسخه‌دار → CAD واقعی با read-back مستقل**. داده ضروری مجهول به سؤال هدفمند/NEEDS_INPUT نیاز دارد؛ DWG بدون parser/مبدل آزموده UNSUPPORTED است. فرم فعلی Brief و سه گزینهٔ ۱۰×۸، مصاحبهٔ مرحله‌ای از نقشه زمین یا طراحی عمومی ساختمان نیست.
+
+آینده: ساختمان چندطبقه، واحدهای متعدد، پارکینگ در سطح ساختمان و دسترسی/مانور، رمپ/شیب/ارتفاع آزاد، آسانسور/راه‌پله/خروج، سه‌بعدی و نما از همان مدل05 و اتصال مجاز Revit **2024** با read-back. ضوابط پارکینگ/شهر از تعداد نفرات حدس زده نشوند؛ مرجع/نسخه و شاهد لازم است. این قابلیت‌ها PLANNED و وابسته به Brief/داده معتبر، توسعه مدل و کنترل مستقل‌اند؛ ARCH-01 آن‌ها را نمی‌سازد.
+
+یک محصول، همان Modular Monolith و تعریف‌های تاریخی ده‌بخشی README حفظ است. 05 تنها منبع حقیقت،06 هماهنگ‌کننده عمومی مستقل از ساختمان،08 طراحی تخصصی و10 کنترل مستقل است. [نقش‌های توسعهٔ Codex](CODEX_TEAM.md) ماژول محصول نیستند. توسعهٔ سنگین سازه، برق و تأسیسات فعلاً آغاز نمی‌شود؛ اهداف تاریخی حذف نشده‌اند.
+
+[PR #33 در2f047839](https://github.com/alirezamizbani/building-ai-studio/pull/33) برای دریافت زمین/نیازها/پارکینگ/BIM بررسی شد و **PROPOSED / ادغام‌نشده** می‌ماند. فقط الزامات صریح این مأموریت در همین مرجع تثبیت می‌شوند؛ تمام جزئیات/ابزارهای #33 تصویب یا مجاز برای اجرا نیستند. [PR #34](https://github.com/alirezamizbani/building-ai-studio/pull/34) دو نقش هم‌پوشان پیشنهاد می‌کند؛ ادغام/کپی/فعال‌سازی نشده است. تصمیم‌های مهم مطابق AGENTS با پیشنهاد کارشناسی، حداکثر یک سؤال و سیاست REUSE → CONFIGURE → THIN ADAPTER → EXTEND → CUSTOM BUILD انجام شوند.
+
+### تطبیق QUALITY-FIRST و سوابق موجود
+
+| سابقه/حوزه | نگاشت در همین برنامه | وضعیت و مرز تصمیم |
+|---|---|---|
+| PRODUCT-REVIEW-01 | کنترل مستقل کیفیت معماری10 و ورودی Benchmark07/10 | DONE فقط برای اجرای بازبینی؛ کیفیت پلان NEEDS_DESIGN_REVIEW و داده مجهول UNVERIFIED است |
+| MVP-PLAN-01 / PRODUCT-INTEGRATION/WINDOWS | مبنای قابل استفاده05/08/10 و UI02/03 | DONE فقط در دامنهٔ محدود پذیرفته‌شده؛ نه تأیید کیفیت یا مجوز بازنویسی |
+| SPIKE-HYWE-01/02 | پژوهش08 و کنترل10 پیش از انتخاب موتور | IN_REVIEW شاخه‌ای و نتیجه منفی هندسی حفظ است؛ موتور جدید تصمیم مستقل می‌خواهد |
+| P04-1/2/3، P05-1/2 | داده زمین، نیازها و مدل قابل ردیابی | وضعیت PLANNED قبلی محفوظ؛ MVP محدود تکمیل عمومی نیست |
+| P07-1/2، P10-1/2، P08-1/2/3 | Benchmark/بازخورد، طراحی/CAD/BIM، کنترل مستقل | وضعیت و وابستگی قبلی محفوظ؛ گیت کیفیت پیش از گسترش و مجوز مستقل اجرا |
+| QUALITY-FIRST با شناسه/سند نامعلوم | جست‌وجوی main، شاخه‌ها و Issues/PRها با عنوان دقیق شاهدی نداد | NEEDS_DECISION برای تعیین منبع/شناسه توسط صاحب محصول؛ هیچ ID یا مأموریت قبلی حذف/بازشماری/DONE نمی‌شود؛ تطبیق قطعی همین ردیف متوقف است |
+
+این تطبیق برنامه دوم یا مأموریت اجرایی جدید نیست. پس از دریافت مرجع معتبر، QUALITY-FIRST به همین دفتر ارجاع داده شود؛ شماره‌های ARCH-03 تا ARCH-08 در #34 بدون منبع، مأموریت مصوب تلقی نشوند.
 
 ## 01. Foundation & Contracts
 
@@ -37,10 +60,10 @@
 ## 03. Studio UI
 
 - **هدف و خروجی:** فضای کار وب برای بارگذاری، مشاهدهٔ DXF/DWG واقعی، گفت‌وگو دربارهٔ نقشه و دانلود خروجی.
-- **زیرمأموریت‌ها و وضعیت:** P03-1 رابط فایل و نمایش، P03-2 گفت‌وگو و بازبینی. 03.1 و 03.2 رابط محلی و نمایش شواهد در main هستند؛ Studio و دستیار پیشنهادی 03.3 در PR باز #25 و در انتظار پذیرش کاربرند. بارگذاری ابری/چت عمومی پذیرفته نشده است.
+- **زیرمأموریت‌ها و وضعیت:** P03-1 رابط فایل و نمایش، P03-2 گفت‌وگو و بازبینی. 03.1 و 03.2 و Studio محدود پلان #31 در main هستند؛ Studio و دستیار پیشنهادی 03.3 در PR باز #25 و در انتظار پذیرش کاربرند. بارگذاری ابری/چت عمومی پذیرفته نشده است.
 - **وابستگی:** 01 برای قرارداد، 02 برای فایل و Job، 04 برای نمایش و داده، 10 برای وضعیت راستی‌آزمایی.
 - **پذیرش:** اجرای سرتاسری روی نمونهٔ مجاز از بارگذاری تا نمایش، پرسش مستند و دانلود، همراه با آزمون دسترسی و خطا.
-- **باقی‌مانده:** میزکار کامل، چت مرکزی، بازخورد و اتصال مدل/پلان؛ رابط محلی و نمایش محدود شواهد موجود است.
+- **باقی‌مانده:** میزکار کامل، چت مرکزی، بازخورد و مصاحبه نیازها و ویرایش تعاملی؛ اتصال محدود مدل/پلان و نمایش شواهد موجود است.
 
 ## 04. Drawing Intelligence
 
@@ -132,8 +155,9 @@
 | SPIKE-HYWE-02 | 08 / 10 | مقایسه و اصلاح هندسهٔ واقعی HYWE | `IN_REVIEW` | #27؛ پایهٔ PR همان شاخه است | [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | [geometry evidence](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43843969904) | UNSUITABLE به‌عنوان موتور مستقل در قیود آزمون؛ repair REJECTED | نگهداری دانش و شواهد؛ اتصال موفق جای هندسهٔ معتبر نیست |
 | MVP-PLAN-01 | 05 / 08 / 10 / 02 | Brief تا مدل، سه پلان واقعی و Diff/Undo | `DONE` | قرارداد 01؛ Brief صریح؛ شواهد HYWE، بدون وابستگی به آن | [#29](https://github.com/alirezamizbani/building-ai-studio/pull/29) | [MVP_PASS پس از آشتی](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43878770617) | در شاخه: MVP_PASS، سه گزینه PASS، Undo PASS؛ ۵۷۶ آزمون با extra و صفر Skip؛ UNKNOWN واقعی و Artifact بازخوانی‌شده | بازبینی/ادغام مجاز پیش از اتصال به Studio؛ نه تأیید مقررات |
 | PRODUCT-REVIEW-01 | 10 / 08 | بازبینی فضایی مستقل سه پلان PR #29 | `DONE` | خروجی واقعی MVP در 1b2e5d7؛ بدون تغییر موتور | [#29](https://github.com/alirezamizbani/building-ai-studio/pull/29) | [گزارش در Actions](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43887150063) | [گزارش تصویری](product-review/README.md)؛ هر سه NEEDS_DESIGN_REVIEW؛ شمال/پنجره/مبلمان UNVERIFIED | بازبینی معمار و تکمیل داده؛ نه ادغام یا توسعهٔ تازه |
-| STUDIO-MERGE-01 | 02 / 03 / 01 / 10 | ادغام کنترل‌شده Studio و Windows | `IN_PROGRESS` | #31 ادغام و main آن پذیرفته شد؛ #32 بازسازی روی همان main | [#32، پایهٔ main](https://github.com/alirezamizbani/building-ai-studio/pull/32) | [گیت اول روی main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919681753) | [ثبت نقطهٔ کنترل و روش حفظ تغییرات](studio-merge.md)؛ نتیجه نهایی ادغام/CI در رکورد زندهٔ #32 | فقط ادغام مشروط #32، پذیرش main نهایی و توقف؛ هیچ قابلیت جدید |
-| PRODUCT-WINDOWS-01 | 02 / 01 / 10؛ استفاده از 03 / 05 / 08 | محدودسازی بومی Windows و پذیرش Studio | `IN_REVIEW` | شاخهٔ #31 در a7047b7؛ بدون ادغام | [#32، پایهٔ #31](https://github.com/alirezamizbani/building-ai-studio/pull/32) | [Windows PASS](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43917454698)؛ [Linux ۵۹۸ بدون Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43917454677) | [گزارش و دانلود](plan-windows.md)؛ ۶۶ آزمون Windows، Job Objects/Chrome/سه پلان/DXF و تطبیق مدل با Linux | بازبینی PR وابسته؛ لپ‌تاپ NOT_TESTED، Undo تعاملی DEFERRED |
+| ARCH-01 | سراسری؛ نقش‌های توسعه خارج از ماژول محصول | هدف معماری و تیم Codex | `IN_PROGRESS` | main d3dec60؛ #33/#34 پیشنهاد | PR مستقل در حال تهیه | آزمون نقش/عدم تغییر محصول | [تیم و حدود اختیار](CODEX_TEAM.md)؛ [شواهد](architecture/ARCH-01.md) | بازبینی؛ مرجع QUALITY-FIRST نیازمند تصمیم |
+| STUDIO-MERGE-01 | 02 / 03 / 01 / 10 | ادغام کنترل‌شده Studio و Windows | `DONE` | ادغام ترتیبی #31 و #32 با تأیید صریح | [#32](https://github.com/alirezamizbani/building-ai-studio/pull/32) | [main Linux598](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921366545)؛ [Windows66](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921361875) | main d3dec60؛ هر دو ادغام Squash و پذیرش main نهایی واقعی | محدودیت کیفیت/Undo/لپ‌تاپ محفوظ؛ توقف مأموریت |
+| PRODUCT-WINDOWS-01 | 02 / 01 / 10؛ استفاده از 03 / 05 / 08 | محدودسازی بومی Windows و پذیرش Studio | `DONE` | #32 بازسازی و روی main ادغام شد | [#32](https://github.com/alirezamizbani/building-ai-studio/pull/32) | [main Windows PASS](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921361875) | [شواهد و حدود](plan-windows.md)؛ ۶۶ آزمون منتخب، Job Objects/Chrome/سه پلان/DXF | لپ‌تاپ NOT_TESTED، Undo تعاملی DEFERRED |
 | PRODUCT-INTEGRATION-01 | 02 / 03؛ استفاده از 05 / 08 / 10 | اتصال Studio محلی | `DONE` | main 64d43b5؛ ادغام مجاز #31 | [#31](https://github.com/alirezamizbani/building-ai-studio/pull/31) | [main ۵۹۷ بدون Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919681753)؛ [Studio main](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919686562) | فرم/Job/سه SVG/DXF/نسخه-Diff واقعی؛ Artifact main دانلود و بازخوانی شد | Undo تعاملی DEFERRED؛ کیفیت NEEDS_DESIGN_REVIEW |
 | ARCH-TREE-01 | سراسری 01–10 | درخت واقعی/هدف و حافظهٔ اجرایی | `DONE` | main 3416e184؛ بررسی PRهای 12 و 25–29 | [#30](https://github.com/alirezamizbani/building-ai-studio/pull/30) | [main Foundation PASS](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43874328827) | [ممیزی و شواهد](architecture/ARCH-TREE-01.md)، [درخت](SYSTEM_ARCHITECTURE.md)، [نمایه](PROJECT_STATE.md)، ADRها؛ [بازبینی نهایی و بازیابی مستقل ۷/۷](architecture/ARCH-TREE-01-FINAL-REVIEW.md) | ادغام Squash با تأیید کاربر در bd1b2b2؛ توقف مأموریت معماری |
 | P04-DIM | 04 / 10 | مقایسهٔ مستقل اندازه‌گذاری با هندسهٔ عضو واقعی | `PLANNED` | 04.6، P04-2، P04-3، P10-1 | — | — | — | پیوند مستند به عضو، واحد و تلرانس معتبر، بازاندازه‌گیری مستقل |
@@ -164,7 +188,7 @@
 
 ## اولویت بعدی و وابستگی‌های آینده
 
-شرط **پذیرش محدود و ادغام #29** اکنون محقق شده است؛ رابط کوچک مدل/موتور پلان به Studio در PRODUCT-INTEGRATION-01 برای بازبینی مستقل ساخته می‌شود؛ ابتدا وضعیت پذیرش UI در #25 و پایهٔ مجاز آن بررسی شود. این اولویت مجوز شروع مأموریت بعدی یا ساخت قابلیت در ARCH-TREE-01 نیست؛ شناسه و پذیرش مأموریت بعدی باید جداگانه تعیین شود. MVP محدود برای کار قطعی به Runtime عمومی 06 یا سازه 09 نیاز ندارد؛ P08-1 وسیع‌تر همچنان وابستگی‌های خود را دارد.
+اتصال محدود مدل/موتور به Studio و Windows اکنون در main d3dec60 پذیرفته شده است. مأموریت جاری ARCH-01 فقط تثبیت اسناد/تیم و تحویل PR برای بازبینی است. پیشنهاد مرحله بعد، پس از تصمیم مستقل صاحب محصول و تطبیق مرجع QUALITY-FIRST، تعریف گیت ورودی زمین/Brief و Benchmark کیفیت همراه Reuse Audit است؛ نه شروع خودکار مغز، UI جدید یا تعویض موتور. PRهای #25/#33/#34 مستقل و ادغام‌نشده‌اند. MVP محدود برای محاسبه قطعی به Runtime عمومی06 یا سازه09 نیاز ندارد؛ دامنه وسیع‌تر P08-1 وابستگی‌های خود را حفظ می‌کند.
 
 - مغز معماری و پیشنهادهای AI: P06-1/2 + مدل پذیرفته‌شدهٔ 05 + قواعد صریح 08 + کنترل مستقل P10-1؛ هسته عمومی مستقل از ساختمان و یک Coordinator مشترک باقی است.
 - حافظهٔ یادگیری: P07-1/2 پس از منشأ/نسخهٔ داده، بازخورد و خط پایهٔ ارزیابی مستقل؛ PROJECT_STATE حافظهٔ دانش توسعه است، نه موتور یادگیری محصول.
@@ -196,7 +220,7 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 
 در همین مأموریت MVP-PLAN-01، main در `bd1b2b2b1f4e2ffad463381197673abdc9f33614` به شاخهٔ `mvp/plan-01` وارد شد. README با نگهداری چشم‌انداز/Software Dock/حافظه و راهنمای CLI ترکیب شد؛ تعارض انتهای این دفتر با نگهداری متن معماری و شواهد MVP حل شد. شماره‌های تاریخی و آیندهٔ ده‌بخشی محفوظ‌اند؛ موتور و مدل هنوز در PR باز #29 هستند. پذیرش مجدد، UNKNOWN و شرط موفقیت در [گزارش آشتی](plan-mvp/reconciliation.md) ثبت می‌شود. هیچ PR دیگری تغییر نکرد و این اقدام مجوز ادغام نیست.
 
-## وضعیت PRODUCT-INTEGRATION-01
+## سابقهٔ وضعیت PRODUCT-INTEGRATION-01 پیش از ادغام #31
 
 موتور #29 با تأیید کاربر در fa6217a وارد main شد و Workflow پلان دقیقاً روی همین کامیت به‌صورت دستی اجرا و Artifact آن بازخوانی شد؛ DONE موتور فقط برای دامنهٔ مفهومی محدود است. NEEDS_DESIGN_REVIEW و UNVERIFIEDهای PRODUCT-REVIEW-01 محفوظ‌اند. اتصال Studio در شاخه/PR مستقل و پس از موفقیت A آغاز شد؛ گام بعدی فقط بازبینی انسانی این اتصال است، نه ساخت مغز AI یا تغییر حل‌گر. تاریخچهٔ متن/شواهد پیشین دفتر باقی است؛ [نمایهٔ زنده‌پذیر](PROJECT_STATE.md) و [گزارش مأموریت](plan-studio.md) وضعیت فعلی را دقیق تفکیک می‌کنند.
 
@@ -210,3 +234,8 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 است؛ [رکورد زندهٔ #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
 مرجع SHA ادغام و اجرای نهایی است. پس از موفقیت گیت‌ها فقط ادغام مجاز و کنترل
 main انجام شود؛ کیفیت معماری تأیید نشده و Undo تعاملی DEFERRED باقی است.
+
+## اصلاح وضعیت زنده در ARCH-01
+
+بندهای قدیمی PRODUCT-INTEGRATION/WINDOWS و STUDIO-MERGE نقاط کنترل تاریخی‌اند.
+#31 در64d43b5 و #32 درd3dec60 ادغام شده‌اند؛ اجرای Linux598/صفر Skip و Windows66/صفر Skip دقیقاً روی main نهایی شاهد DONE مأموریت‌های محدود ادغام/اجراست. QUALITY-FIRST نامعلوم یا قابلیت‌های چندطبقه/BIM/سازه از این اصلاح DONE نمی‌شوند. [نمایهٔ جاری](PROJECT_STATE.md).
