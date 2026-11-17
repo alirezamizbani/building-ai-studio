@@ -10,7 +10,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'/plan/');await page.locator('#generate').waitFor({state:'visible'});
+  await page.goto(base+'/plan/');await page.locator('#legacy-mode summary').click();await page.locator('#generate').waitFor({state:'visible'});
   await page.locator('#generate:not([disabled])').waitFor();
   await page.screenshot({path:path.join(out,'01-brief.png'),fullPage:true});
   assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');

@@ -54,3 +54,8 @@ uv run --extra plan python -m gateway.dxf_web_app --plan-studio --port 8765
 ```
 
 در main پذیرفته‌شدهٔ #31، `http://127.0.0.1:8765/plan/` فرم واقعی، Job، سه SVG و دانلود مدل/DXF/گزارش را دارد. [دامنه، محدودیت امنیت/منابع، شواهد و DEFERREDهای نسخه‌بندی](docs/plan-studio.md). بدون این flag، رابط DXF قبلی حفظ است. Undo تعاملی غیرفعال است؛ نمایش نسخه/Diff نمونه از Backend می‌آید. شواهد پایهٔ #31 مربوط به Linux/POSIX است. [پذیرش بومی Windows در PR وابستهٔ #32](docs/plan-windows.md) با Job Objects و Runner واقعی به‌صورت مستقل ثبت می‌شود؛ نصب روی لپ‌تاپ شخصی، بستهٔ EXE و کنترل نرم‌افزارها ادعا نمی‌شود.
+
+
+### آزمون دستی زمین تا پلان — MASTER-ARCH-01 (شاخهٔ مستقل، IN_REVIEW)
+
+[راهنمای Windows و فایل نمونه](docs/master-arch-01/manual-test.md)؛ [شواهد و مرز پذیرش](docs/master-arch-01/report.md). جریان جدید فایل زمین مستطیلی را به Brief و همان موتور موجود متصل می‌کند؛ هنوز main نیست. کیفیت معماری NEEDS_DESIGN_REVIEW، شمال/نورگیری/مقررات UNVERIFIED و Undo تعاملی DEFERRED است. نسخهٔ Cloud localhost لینک عمومی محصول نیست؛ Artifact ثابت نیز چت زنده نیست.
