@@ -86,7 +86,7 @@ class SiteService:
             raise PlanError(400, "DXF input must be 1 byte to 2 MiB")
         from gateway.dxf_file_job import _validate_filename
 
-        if len(filename) > 255:
+        if not isinstance(filename, str) or not filename or len(filename) > 255:
             raise PlanError(400, "Filename is too long")
         _validate_filename(filename)
         with self.lock:
@@ -180,7 +180,7 @@ class SiteService:
                     raise PlanError(409, "Site requires valid dimensions and units")
                 s["site_confirmed"] = True
             elif action == "unit":
-                if payload.get("value") not in {"mm", "cm", "m"}:
+                if not isinstance(payload.get("value"), str) or payload["value"] not in {"mm", "cm", "m"}:
                     raise PlanError(400, "Unit must be mm, cm or m")
                 if s["source"].get("kind") != "dxf" or s["id"] not in self.raw:
                     raise PlanError(400, "Unit override requires original DXF")

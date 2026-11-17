@@ -112,6 +112,10 @@ def test_unknown_unit_and_source_roundtrip(monkeypatch):
     assert s["brief"] is None
     with pytest.raises(PlanError):
         action(service, s, "confirm_site")
+    for invalid in ([], {}, None):
+        with pytest.raises(PlanError) as error:
+            action(service, s, "unit", value=invalid)
+        assert error.value.status == 400
     s = action(service, s, "unit", value="m")
     assert s["brief"]["project"]["site"]["width_m"] == "11"
     assert service.source_file(s["id"]) == b"dxf"
@@ -152,3 +156,7 @@ def test_malformed_reload_is_client_error():
         service.action({"action": "reload", "envelope": envelope})
     assert error.value.status == 400
     assert len(service.sessions) == 1
+    for filename in ([], {}, 42, None):
+        with pytest.raises(PlanError) as error:
+            service.upload(b"dxf", filename)
+        assert error.value.status == 400
