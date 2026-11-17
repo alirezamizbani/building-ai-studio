@@ -1,6 +1,6 @@
 # System architecture — physical and target trees
 
-Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Historical runtime-tree snapshot `3416e184`; current main `fa6217a` includes #30 knowledge documents and merged bounded #29 planner/model/verification. Original PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
+Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Current main at ARCH-01: `d3dec60599a558304c089347352204d129c878fd`, including #29 bounded model/engine, #30 knowledge, #31 Studio and #32 native Windows confinement. [Exact-main tests and actual artifacts](https://github.com/alirezamizbani/building-ai-studio/pull/32). Historical3416e184 audit: [ARCH-TREE-01](architecture/ARCH-TREE-01.md).
 
 ## Product intent and runtime boundary
 
@@ -9,39 +9,28 @@ The [official product vision](MASTER_ROADMAP.md#چشمانداز-نهایی-مح
 ## AS_IS
 
 ```text
-building-ai-studio/                         IN_MAIN, one repository
-├── AGENTS.md / README.md                   IN_MAIN instructions and entry
-├── pyproject.toml / uv.lock                IN_MAIN Python 3.12, ezdxf, Pydantic
+building-ai-studio/                         IN_MAIN, one product/repository
+├── AGENTS.md / README.md                   IN_MAIN development rules/entry
+├── pyproject.toml / uv.lock                IN_MAIN Python3.12, optional plan extra
 ├── src/building_ai/
-│   ├── foundation/                        IN_MAIN 01 SI/identity/time/version
-│   ├── contracts/                         IN_MAIN 01 public data contracts
-│   └── drawing/                           IN_MAIN 04 extraction/candidate checks
-├── gateway/                               IN_MAIN 02 jobs, DXF input, local HTTP
-│   └── fixtures/                          IN_MAIN bounded public DXF/settings
-├── frontend/                              IN_MAIN 03 HTML/JS/CSS local viewer
-├── schemas/foundation/1.0.0/               IN_MAIN 01 two Schema catalogs
-├── tests/                                 IN_MAIN 538 baseline tests
-├── .github/workflows/                     IN_MAIN 02 ten bounded workflows
-└── docs/                                  IN_MAIN historical docs/official roadmap
+│   ├── foundation/ + contracts/           IN_MAIN 01 units/identity/public1.0.0
+│   ├── drawing/                          IN_MAIN 04 bounded DXF analysis
+│   ├── building_model/                   IN_MAIN 05 bounded canonical model/history
+│   ├── design/ + exporters/              IN_MAIN 08 bounded solver/SVG/DXF
+│   └── verification/                     IN_MAIN 10 independent geometry/readback
+├── gateway/                               IN_MAIN 02 DXF/plan jobs/loopback/OS limits
+├── frontend/                              IN_MAIN 03 original DXF + opt-in plan Studio
+├── schemas/foundation/1.0.0/               IN_MAIN 01 two catalogs/17 models
+├── fixtures/ + tests/                     IN_MAIN full plan-extra598; Windows66 selected
+├── .github/workflows/                     IN_MAIN bounded CI/artifacts
+└── docs/                                  IN_MAIN single roadmap/state/ADRs/evidence
 ```
 
-Merged IN_MAIN through #30 at bd1b2b2: PROJECT_STATE, SYSTEM_ARCHITECTURE, audit/Actions review and five ADRs; edits to existing instructions/docs. No runtime directories were added or imports moved. #29 was IN_PR at reconciliation and is now merged; see current snapshot below.
+Main includes both Studio and Windows; these do not establish real Windows application control. The old audit's IN_PR snapshots for #29/#31/#32 are historical and superseded by the actual main above.
 
-```text
-Separate unmerged branches (NOT part of main above)
-#12: governance docs + project-state.json + mission gate       IN_PR
-#25: frontend/studio*, frontend/cad/, drawing_assistant.py,
-     Windows packaging/browser scripts                        IN_PR
-#26: vision/Revit execution proposal docs                      IN_PR
-#27: spikes/hywe/, runner and workflow                         IN_PR research
-#28: spikes/hywe_geometry/, isolated lock and workflow          IN_PR, base #27
-#29: src/building_ai/{building_model,design,exporters,
-                      verification}/                          IN_PR
-     fixtures/plan_mvp/, tools/plan_eval/, docs/plan-mvp/,
-     optional plan extra + dedicated workflow                 IN_PR
-```
+Unmerged proposals: #12 governance, #25 assistant/Windows packaging, #26 vision, #27 HYWE research, #28 geometry research (base #27), #33 site/Brief/parking/BIM and #34 development-role TOMLs. Their code/documents are not main. [Live pending-head index](PROJECT_STATE.md).
 
-No `application/`, `integrations/`, `desktop_bridge/`, `gateway/api/`, `gateway/persistence/`, `benchmarks/`, `agents/`, `providers/`, `learning/` or `structural/` exists in snapshot main. `gateway/dxf_web_app.py` already supplies a bounded loopback interface; this is not the planned multi-user gateway.
+No global `application/`, `integrations/`, `desktop_bridge/`, `gateway/api/`, `gateway/persistence/`, `benchmarks/`, `agents/`, `providers/`, `learning/` or `structural/` package is created. Existing gateway coordinates bounded deterministic jobs; generic06 runtime is still PLANNED.
 
 ## TO_BE — ownership, dependency and acceptance
 
@@ -75,28 +64,12 @@ Product flow: `03 → controlled 02 workflow → 04 input and/or 08 generator �
 | `gateway/persistence/` | PLANNED; no empty folder/database | Implement only with project/version storage retention, isolation and migration requirements; canonical revision data remains owned by 05 |
 | `benchmarks/` | Use existing tests/fixtures and isolated PR evidence | Add a versioned benchmark corpus only for a defined 07/10 quality metric, licensed datasets, baselines and resource budget; avoid repeating `tools/plan_eval/` from #29 |
 
-Reuse → configure → thin adapter → custom implementation. A library's popularity or successful build is not architectural, engineering or licensing acceptance. No global adapter layer overrides module ownership. [ADR index](decisions/001-modular-monolith.md) · [Actions review](architecture/ACTIONS_REVIEW.md).
+REUSE → CONFIGURE → THIN ADAPTER → EXTEND → CUSTOM BUILD. A library's popularity or successful build is not architectural, engineering or licensing acceptance. No global adapter layer overrides module ownership. [ADR index](decisions/001-modular-monolith.md) · [Actions review](architecture/ACTIONS_REVIEW.md).
 
-## Current integration snapshot — PRODUCT-INTEGRATION-01
+## ARCH-01 focus and development roles
 
-Main fa6217a now includes the bounded05/08/10 model/planner/export/independent verification from merged #29, with576 zero-skip main acceptance. The earlier AS_IS tree above is historical. New `gateway/plan_service.py` and `plan_worker.py` (02), opt-in routes in the existing gateway (02), `frontend/plan.*` (03), API/resource tests and browser acceptance are **IN_PR**, not additional modules or a second Coordinator.05/08/10 source APIs are reused unchanged. No global application/integration layer, new framework, provider or permanent server was added. Interactive edit/Undo, durable storage and Windows confinement remain DEFERRED. [Current source-of-state](PROJECT_STATE.md) · [adapter boundaries/evidence](plan-studio.md).
+The [official architecture priority](MASTER_ROADMAP.md#اولویت-معماری--arch-01) is site drawing → staged requirements → verified architectural options/revisions → actual CAD, then multi-storey/units/parking/ramp/core/3D/facade/Revit2024 behind separate acceptance. Structural/electrical/MEP targets remain future; heavy implementation is not active.
 
-## Dependent Windows proposal — PRODUCT-WINDOWS-01
+The [Codex team](CODEX_TEAM.md) is **IN_PR documentation/work method**, not runtime06 or an eleventh module. Researcher/Designer/Reviewer are the initial sequence; others activate on demand. Shared AGENTS/catalog instructions are the verified fallback for generic Subagent tasks. Native custom-role loading/Cloud profile dispatch is NOT_TESTED; no speculative `.codex/agents` or new agent infrastructure is installed. Historical definitions of the ten README sections remain byte-identical.
 
-[PR #32](https://github.com/alirezamizbani/building-ai-studio/pull/32), base #31,
-adds02 native process confinement in existing `gateway/` and01 OS usage measurement
-in `foundation/`; no new architecture layer. Status **IN_PR**, absent from main
-and from unchanged #31. The preceding DEFERRED Windows statements describe the
-integration baseline. [Actual limits, tests and Windows evidence](plan-windows.md)
-are the current authority for this dependent proposal. Application control/EXE,
-interactive Undo and general AI remain deferred; testing Windows Server2022 does
-not establish Windows10/11 laptop acceptance.
-
-## STUDIO-MERGE-01 location checkpoint
-
-#31 is IN_MAIN at64d43b5 with exact-main acceptance597/zero skips and real Studio
-browser/readback. #32's Windows-only delta is rebuilt onto that main, preserving
-all runtime content and ownership. Its IN_PR/IN_MAIN transition is controlled by
-[the authorized #32 merge and current-main acceptance](https://github.com/alirezamizbani/building-ai-studio/pull/32).
-[Checkpoint/evidence](studio-merge.md). Earlier IN_PR statements are dated snapshots.
-No new layer, solver, model, public contract or application connector is added.
+Actual Studio/Windows is IN_MAIN for bounded concept generation, process limits and real artifacts. Generic chat/Coordinator, direct design from a site drawing, staged product interview, durable storage, interactive edit/Undo, broader building/BIM and live software control remain PLANNED/DEFERRED or BLOCKED as above. NEEDS_DESIGN_REVIEW and UNVERIFIED inputs remain.

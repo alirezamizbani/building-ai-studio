@@ -1,66 +1,78 @@
 # Project state — operational index
 
-Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a second roadmap or a machine authorization policy. Mission status belongs only to [MASTER_ROADMAP](MASTER_ROADMAP.md). Physical/target ownership: [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md); audit and provenance: [ARCH-TREE-01](architecture/ARCH-TREE-01.md).
+Snapshot: **2026-11-17 UTC / ARCH-01**. Recheck GitHub, not old conversation or
+pre-merge snapshots. Single mission ledger: [MASTER_ROADMAP](MASTER_ROADMAP.md).
+Ownership: [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md) and [boundaries](architecture-boundaries.md).
 
-Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
+## Actual main and acceptance
 
-## STUDIO-MERGE-01 checkpoint
+Main **d3dec60599a558304c089347352204d129c878fd** contains #29/#30/#31/#32.
+[Latest observed Foundation43939808798](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43939808798)
+succeeded on that SHA. [Full main Linux43921366545](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921366545):
+**598 passed / zero skips**, Ruff/two Schema catalogs/17 models; [Windows43921361875](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921361875):
+**66 selected / zero skips** (9 native,19 API,38 model); [main Studio43921371434](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921371434)
+and real Chrome/download/readback passed. Selected cases overlap the full suite;
+baseline Foundation optional skips are not full planner acceptance.
+[Completed merge/current-main record](https://github.com/alirezamizbani/building-ai-studio/pull/32)
+supersedes the explicitly pre-merge [checkpoint](studio-merge.md).
 
-Main **64d43b509dc12c27bf5438d8e7279cc3d274a796** now contains squash-merged #31.
-[Full main43919681753](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919681753):597/zero skips;
-[main Studio43919686562](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43919686562)
-and Foundation43919589126 passed. Artifact downloaded/hash-checked/re-read.
-#32 is reconstructed on that main with identical Windows runtime content; it is
-awaiting replay and the expressly authorized squash at this document checkpoint.
-[Merge record](studio-merge.md). For final-main SHA/Windows location/acceptance,
-consult [live #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
-and its exact SHA's Actions; the dated pre-merge snapshots below are historical.
-#25 and other predecessor heads stay unchanged. No feature expansion is authorized.
+IN_MAIN, partial modules:01 public contracts/units/identity;02 DXF/plan loopback jobs
+and Linux/Windows confinement;03 DXF UI and opt-in plan Studio;04 bounded DXF checks;
+05 bounded canonical model/history;08 finite deterministic plan families/SVG/DXF;
+10 independent geometry/access/CAD readback. Known10×8 produces3 options and actual
+sample version/Diff/automatic engine Undo. Interactive edit/Undo **DEFERRED**.
+Quality **NEEDS_DESIGN_REVIEW**; north/windows/daylight/furniture/codes **UNVERIFIED**.
+Personal Windows10/11 laptop **NOT_TESTED**. Native Windows Job Objects are not a
+Revit/AutoCAD/ETABS/SAFE connector or runtime06.
 
-## Earlier snapshot: implemented scope and pending work
+## Open proposals — unchanged by ARCH-01
 
-- Main: [`fa6217afca11955cb11fc1c06957a7d14d30e877`](https://github.com/alirezamizbani/building-ai-studio/commit/fa6217afca11955cb11fc1c06957a7d14d30e877), authorized squash of #29 after #30. [Foundation43898846125](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898846125):538 passed +38 explicit optional skips, Ruff/Schema pass. [Dedicated main acceptance43898898041](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898898041):**576 passed / zero skips**, three-options/readback/version/Diff/Undo/native negatives passed; artifact independently downloaded/rechecked.
-- IN_MAIN:01 contracts/foundation;02 DXF jobs/loopback;03 original DXF upload/view/review;04 bounded extraction/checks;05 bounded canonical model/history;08 bounded deterministic planner and JSON/SVG/DXF export;10 independent plan validation/readback. All broader AI, learning, site/BIM/structural/app integration targets remain planned. General runtime/Coordinator and real Windows connectors are absent.
-- PRODUCT-REVIEW-01 remains NEEDS_DESIGN_REVIEW; north/daylight/windows/furniture/equipment/codes remain UNVERIFIED. Concept engine acceptance is not professional architectural approval.
-- IN_PR:PRODUCT-INTEGRATION-01 adds only the opt-in local Studio adapter on `integration/product-integration-01`; see [report](plan-studio.md). It is not yet main or merged.
-
-| Pending PR | Exact branch / head | Review meaning |
+| PR | Branch / head | Meaning |
 |---|---|---|
-| [#32](https://github.com/alirezamizbani/building-ai-studio/pull/32) | `product/windows-01` / live head; base #31 | IN_REVIEW; native Windows Job Objects +66 tests and real Chrome; not main or #31; laptop NOT_TESTED |
-| [#31](https://github.com/alirezamizbani/building-ai-studio/pull/31) | `integration/product-integration-01` / live PR head | IN_REVIEW; real local Studio/readback21 API cases; full597 zero-skip tests; interactive edit/Undo DEFERRED |
-| [#12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | `governance/product-tree-mission-gate` / `c3502534` | Governance proposal, stale phase locks; not active policy |
-| [#25](https://github.com/alirezamizbani/building-ai-studio/pull/25) | `wp03-03-mvp-drawing-assistant` / `e2c3ba43` | Local assistant/Windows/Chrome software checks pass; user acceptance unresolved |
-| [#26](https://github.com/alirezamizbani/building-ai-studio/pull/26) | `docs/ten-part-connection-first-roadmap-2026-11-13` / `e371d2a1` | Draft vision/roadmap proposal; reconcile overlapping docs |
-| [#27](https://github.com/alirezamizbani/building-ai-studio/pull/27) | `spike/hywe-headless-bridge` / `2954647a` | HYWE connection PASS, geometry LIMITED; isolated research |
-| [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | `spike/hywe-plan-geometry` / `ab6b48c9` | Base is #27 branch; native-plan engine UNSUITABLE under tested constraints |
+| [#12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | governance/product-tree-mission-gate / c3502534 | old governance proposal, not active policy |
+| [#25](https://github.com/alirezamizbani/building-ai-studio/pull/25) | wp03-03-mvp-drawing-assistant / e2c3ba43 | independent assistant/packaging proposal, user acceptance unresolved |
+| [#26](https://github.com/alirezamizbani/building-ai-studio/pull/26) | docs/ten-part-connection-first-roadmap-2026-11-13 / e371d2a1 | draft vision; official requirements live in existing roadmap |
+| [#27](https://github.com/alirezamizbani/building-ai-studio/pull/27) | spike/hywe-headless-bridge /2954647a | connection PASS, geometry LIMITED; research |
+| [#28](https://github.com/alirezamizbani/building-ai-studio/pull/28) | spike/hywe-plan-geometry /ab6b48c9; base #27 | tested native plan engine UNSUITABLE; retained evidence |
+| [#33](https://github.com/alirezamizbani/building-ai-studio/pull/33) | docs/site-to-building-brief-first /2f047839 | PROPOSED site/requirements/parking/BIM; not merged/fully adopted |
+| [#34](https://github.com/alirezamizbani/building-ai-studio/pull/34) | agents/human-experience-01 /0511f0db | proposed human-experience/team-coordination TOMLs; no activation proof |
 
-The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery; the five predecessor heads are unchanged from preflight. #30 and now #29 are MERGED. PR #25 is still unresolved/dirty; no code or documentation from it was copied wholesale. Main planner acceptance is576 zero-skip tests; integration full acceptance is597 tests/zero skips; selected21 API cases are included, not added twice. [Actual Studio/browser artifacts](plan-studio.md#verified-integration-acceptance--pr-31).
+New [ARCH-01 PR #35](https://github.com/alirezamizbani/building-ai-studio/pull/35) is documentation only and IN_REVIEW;
+its [report](architecture/ARCH-01.md) records the exact test/role evidence. No PR
+may be automatically merged; overlap with #33/#34 is for owner review, not copying.
 
-## Tested knowledge and effective decisions
+## Effective knowledge and current scope
 
-- HYWE .NET 10 headless JSON bridge is real; native rendering is not validated CAD. Point-only contacts, under-allocation and upper-level boundary defects make HYWE unsuitable as the required standalone plan engine at the tested pin. Diagnostic polygons are not accepted repaired native plans. Retain evidence; no required HYWE dependency. [ADR 004](decisions/004-hywe-research-boundary.md).
-- PR #29 chooses optional OR-Tools + Shapely with existing ezdxf for an explicit one-storey 10×8 m Brief, three topology families, real area/access/DXF checks. It does not establish general architecture quality or code compliance. FloorPlan6 AGPL and Concept's PyMuPDF AGPL/commercial path remain isolated evaluations. [ADR 003](decisions/003-bounded-plan-engine.md).
-- One product, ten modules, one canonical model, one shared chat/Coordinator; AI proposes, deterministic tools compute, 10 verifies. Runtime and Windows application connectors remain planned. [ADR 001](decisions/001-modular-monolith.md), [ADR 005](decisions/005-shared-coordinator.md).
-- Actions runs bounded batch jobs/tests and publishes artifacts; it is not a persistent chat server or Windows control bridge. [ADR 002](decisions/002-actions-batch-execution.md).
+Architecture is the present product focus: real site drawing, staged needs/Brief,
+architectural options/revisions and real CAD. Current MVP is not this full workflow.
+Multi-storey/units/parking/ramp/elevator/stair/3D/facade/Revit2024 remain future.
+Structural/electrical/MEP work is preserved but not heavy current development.
+One model05, generic06, specialized08 and independent10: [ADRs](decisions/001-modular-monolith.md).
+OR-Tools/Shapely is the accepted bounded engine, not general design quality;
+HYWE's successful bridge does not fix its tested geometry defects. No engine change
+is authorized. Ready-code preference, separate code/model/data/dependency licenses
+and owner decisions follow [AGENTS](../AGENTS.md).
 
-## Active mission and next permitted action
+Active **ARCH-01** changes only product/development knowledge and role handoffs.
+The [nine-role team](CODEX_TEAM.md) uses existing Codex generic Subagent capability
+with explicit shared instructions; native custom-role discovery/dispatch is
+NOT_TESTED. No runtime06 or product capability is built. Real role invocation and
+remaining limits are in the [report](architecture/ARCH-01.md).
 
-**STUDIO-MERGE-01**: user authorized only sequential #31/#32 squash merges. #31 merged and its exact main accepted. Rebuild #32 on accepted main, repeat Windows/Linux/browser acceptance, merge only if all pass, then repeat current-main acceptance and stop. Any CI failure or unexpected conflict stops work. [Checkpoint/proofs](studio-merge.md). NEEDS_DESIGN_REVIEW, UNVERIFIED inputs and interactive Undo DEFERRED remain. Personal laptop NOT_TESTED.
-
-After this authorized merge mission, stop. Personal laptop validation is separate; no additional PR merge, new feature or next mission is authorized.
-
-Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing document updates; shared README/roadmap conflicts across #25–#29 and this mission; legal review before FloorPlan6/PDF adoption; durable project storage/auth/access budgets; general architectural rules/site/BIM/structural baselines and licensed Windows test environments. See the audit's conflict table. No tested Revit 2024/AutoCAD/ETABS/SAFE connector is asserted.
-
-[Final review and actual independent no-history recovery (7/7)](architecture/ARCH-TREE-01-FINAL-REVIEW.md) historically records the tested commit, live GitHub answers, defects corrected and context-isolation limits.
+**NEEDS_DECISION:** exact identifiers/source of earlier QUALITY-FIRST missions were
+not found in main/branches or Issues/PR title search. Owner reference requested;
+no answer inferred from a request to continue. Preserve all previous IDs/statuses;
+only their definitive mapping is stopped. No old mission is deleted or marked DONE
+because of this gap. The [roadmap mapping](MASTER_ROADMAP.md) distinguishes verified
+history from this unresolved source. Other issues: #25 acceptance, proposal overlap,
+license review before adopting AGPL/model/data, general architectural rules and
+licensed app environments. None justifies unsolicited implementation.
 
 ## Exact restart procedure for the next mission
 
-1. Read this index, README, official roadmap, boundaries, SYSTEM_ARCHITECTURE and relevant ADRs; record the requested Mission-ID and acceptance scope.
-2. Inspect `git status --short`; fetch without touching existing work, verify main SHA and latest Foundation CI through GitHub. Re-list all open PRs, their base/head and successful/failed checks; do not reuse this snapshot as authorization.
-3. Read #29 review/merge state and #25 user-acceptance evidence. Recheck live merge/review state; #29 is accepted in main only for its bounded concept scope. A green workflow alone does not approve architectural quality.
-4. For any newly authorized mission after verifying main and accepted prerequisites, create its own branch from the then-current main. Confirm `building_model/`, planner optional extra and validation ports are actually present; do not cherry-pick an unapproved stack.
-5. Scope only a Studio adapter: 03 view → controlled 02 job/API → existing 05/08 model/engine → existing independent 10 checks. Preserve public 1.0.0, existing imports, explicit Brief, artifact IDs/version references and no-network deterministic generation. Reuse ports instead of rewriting the engine or building an AI brain.
-6. Define end-to-end acceptance before edits: submit explicit Brief, inspect accepted model/SVG, download DXF/JSON/reports, preserve existing independent readback and version/Undo behavior, show INFEASIBLE without fake output; set bounded test/resource budgets. Verify the chosen UI base separately.
-7. Run required tests/Ruff/schema and document actual CI/artifacts; update the same mission ledger and state index, open a review PR and stop. No automatic merge or Windows/paid-service action is implied.
-
-[Current PR #29 reconciliation evidence](plan-mvp/reconciliation.md) tracks its base, exact runs, actual test count, zero-skip acceptance, native UNKNOWN and downloaded output verification.
+Read AGENTS → this index → roadmap → architecture/ADRs → selected team role; verify
+live main/PR/CI and source/patch hashes. Identify module owner and explicit mission.
+For this mission, finish review PR/evidence then stop; no engine/UI/research product
+implementation, third repository or next mission is authorized. Major decisions:
+options/trade-offs/risks/recommendation, at most one essential question; recorded
+answers are reused, vital unanswered choices stop dependent work at NEEDS_DECISION.
