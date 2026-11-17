@@ -62,3 +62,14 @@ Actions جدید دو Runner استاندارد Linux/Windows، هر Job حدا�
 ## نخستین اجرای CI و اصلاح پذیرش مرورگر
 
 در commit `908e05c`، [پذیرش جدید Linux/Windows](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076173579) و سایر CIها اجرا شدند. تست مرورگر قبلی در [44076173382](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076173382) روی selector مبهم `#legacy-mode summary` شکست خورد؛ Artifact دانلود و stderr بررسی شد. علت دو summary تو‌در‌تو بود، نه شکست Solver. selector به فرزند مستقیم محدود و پذیرش کامل قبلی دوباره اجرا شد؛ نتیجهٔ نهایی در PR ثبت می‌شود. اجرای شکست‌خورده پنهان یا جایگزین شاهد همان کامیت نمی‌شود.
+
+
+## ثبت پذیرش CI پس از اصلاح
+
+در commit `2a32cbfde7e2ef92d29af61c6c06a74088587733`، [Foundation](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076480635)، [تمام637 آزمون/صفرSkip و پذیرش MVP](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076480845)، [Studio قدیمی/Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076480379)، [Windows بومی66/Chrome](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076480600)، [Site-to-Plan واقعی Linux و Windows،39 آزمون هرکدام](https://github.com/alirezamizbani/building-ai-studio/actions/runs/44076480697) و پذیرش DXF قبلی موفق شدند. روی شاخهٔ جدید است، نه main. دروازهٔ مستقل پس از دانلود سه DXF در هر OS موفق است؛ کیفیت حرفه‌ای تأیید نشده است.
+
+Artifact Windows اجرای نخست نیز دانلود، SHA256ZIP تأیید و هر سه مدل/DXF/تبدیل مستقل دوباره بررسی شد: worker elapsed2.031s، Job accounting CPUuser1.25s/system0.4375s و peak job commit121618432bytes؛ activeprocesses0. این اندازه‌ها به همان اجرا مربوط‌اند؛ تضمین همیشگی یا مصرف لپ‌تاپ نیستند. Linux process_usage و outer server usage در مکانیزم فعلی null هستند؛ عدد ساختگی جایگزین نمی‌شود. CRLF checkout ویندوز بایت/هش فایل را نسبت به LF لینوکس تغییر می‌دهد؛ هر Artifact هش همان فایل اصلی خود را دارد و مدل با همان داده بررسی شده است.
+
+نقص بازِ اسنادی: #35 منبع/شناسهٔ برخی مأموریت‌های نامشخص **QUALITY-FIRST را NEEDS_DECISION/PARTIAL** ثبت کرده و قبلاً یک‌بار از صاحب محصول خواسته است؛ این ورودی هنوز موجود نیست. این تحویل ادعای تطبیق کامل آن شناسه‌های ناشناخته ندارد، سؤال را تکرار نکرده و هیچ‌کدام را حذف یا DONE نکرده است. کنترل مستقل این محصول جای آن تصمیم تاریخی را نمی‌گیرد. تعارض احتمالی AGENTS/roadmap/state بین #34/#35 و اینPR فقط پس از تأیید همان PRها با ادغام معنایی حل شود؛ کمترین راهکار، حفظ یک کاتالوگ نقش/یک نقشه راه و لینک‌دادن گزارش‌های فعال‌سازی است، نه کپی دو مجموعه.
+
+پس از این ثبت، آزمون مرورگر یک assertion دیگر برای تغییر پاسخ ورودی بعد از نتیجهٔ معتبر دارد: نتیجهٔ قبلی باید قدیمی علامت‌گذاری و تأیید Brief باطل شود. شواهد کامیت تحویلِ نهایی در checks/Artifacts همان [PR36](https://github.com/alirezamizbani/building-ai-studio/pull/36) قرار می‌گیرد. Product acceptance محدود، **IN_REVIEW برای بازخورد دستی**؛ مأموریت کلی DONE نیست.

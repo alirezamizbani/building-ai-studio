@@ -34,6 +34,9 @@ const out=process.env.SITE_EVIDENCE||'site-evidence';
   await page.screenshot({path:path.join(out,'03-real-plans.png'),fullPage:true});
   assert.equal(job.history.status,'AVAILABLE');await save(page.locator('#version-downloads a[href$="/diff.json"]'),'diff.json');await save(page.locator('#version-downloads a[href$="/undo.json"]'),'undo.json');
   await page.locator('#site-studio details').last().locator('summary').click();await page.locator('#feedback-text').fill('تست واقعی: سه گزینه، ابعاد و DXF دریافت شد؛ کیفیت معماری نیازمند بازبینی است.');await save(page.locator('#feedback-save'),'feedback.json');
+  // Revising an explicit answer invalidates confirmation and marks old views.
+  await page.locator('#question-value').fill('5.6');await page.locator('#answer-next').click();
+  await page.locator('#site-feasibility').waitFor({state:'hidden'});assert.ok(await page.locator('#previous-result').isVisible());assert.equal(await page.locator('.plan-card').count(),3);
   // Invalid replacement must preserve the last accepted output, clearly marked stale.
   const rejected=page.waitForResponse(r=>r.url()===base+'/plan/site');await page.locator('#site-file').setInputFiles({name:'invalid.dxf',mimeType:'application/octet-stream',buffer:Buffer.from('invalid')});assert.equal((await rejected).status(),400);await page.locator('#site-error').filter({hasText:/./}).waitFor();assert.equal(await page.locator('.plan-card').count(),3);assert.ok(await page.locator('#previous-result').isVisible());await page.screenshot({path:path.join(out,'04-rejected-preserves-result.png'),fullPage:true});
   // Portable Brief reload reparses embedded original bytes and requires reconfirmation.
