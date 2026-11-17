@@ -55,3 +55,9 @@ $("plan-form").addEventListener("submit",async event=>{
   $("job-status").textContent="آماده؛ هیچ Job اجرا نشده است.";$("generate").disabled=false;
  }catch(error){$("job-status").textContent="UNAVAILABLE";$("job-error").textContent=error.message;}
 })();
+
+// The site workflow reuses canonical Backend views; no geometry is rebuilt here.
+document.addEventListener("site-job", event => {
+ const job=event.detail;
+ if(job.state==="COMPLETED" && job.options.length){clearResults();show(job);} else if(["QUEUED","RUNNING"].includes(job.state)){show(job);} else {$("job-status").textContent=job.state;$("job-error").textContent=job.error||"پلان تازه‌ای پذیرفته نشد؛ نتیجه قبلی حفظ شده است.";}
+});

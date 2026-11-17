@@ -89,7 +89,7 @@ class PlanService:
         self.thread = None
         self.closed = False
 
-    def submit(self, data):
+    def submit(self, data, *, source_context=None, source_bytes=None):
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -113,6 +113,12 @@ class PlanService:
             folder = self.root / ident
             folder.mkdir()
             (folder / "brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
+            if source_context is not None:
+                (folder / "source.json").write_text(
+                    json.dumps(source_context, ensure_ascii=False), encoding="utf-8"
+                )
+            if source_bytes is not None:
+                (folder / "source.dxf").write_bytes(source_bytes)
             job = {
                 "id": ident,
                 "job_record": JobRecord(
@@ -228,6 +234,10 @@ class PlanService:
                     "اجرای موتور ناموفق یا با محدودیت منابع متوقف شد؛ هیچ پلان پذیرفته‌شده‌ای نمایش داده نمی‌شود.",
                 )
             result = json.loads(result_path.read_text(encoding="utf-8"))
+            if (folder / "source.json").is_file():
+                binding = json.loads((folder / "product/site-validation.json").read_text(encoding="utf-8"))
+                if binding["status"] != "PASS":
+                    raise PlanError(500, "هندسه با زمین تأییدشده تطبیق ندارد؛ خروجی پذیرفته نشد.")
             summary = self._summary(folder / "product", result)
             with self.lock:
                 job.update(
@@ -325,6 +335,8 @@ class PlanService:
         if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
             raise PlanError(409, "خروجی Job هنوز آماده نیست.")
         allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
+        if (self.root / ident / "product/site-validation.json").is_file():
+            allowed.update({"source.json", "site-validation.json"})
         allowed.update(f for o in job["options"] for f in o["files"])
         if job["history"]["status"] == "AVAILABLE":
             allowed.update({"diff.json", "changeset.json", "edited-brief.json"})

@@ -24,15 +24,19 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
     plans = None
+    sites = None
     assets = dict(_ASSETS)
     if plan_studio:
         from .plan_service import PlanService
+        from .site_service import SiteService
 
         plans = PlanService()
+        sites = SiteService(plans)
         assets.update(
             {
                 "/plan/": ("plan.html", "text/html"),
                 "/plan/app.js": ("plan.js", "text/javascript"),
+                "/plan/site.js": ("site.js", "text/javascript"),
                 "/plan/style.css": ("plan.css", "text/css"),
             }
         )
@@ -87,6 +91,17 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                             200,
                             {"brief": default_brief(), "interactive_undo": "DEFERRED"},
                         )
+                    elif match := fullmatch(r"/plan/design/([0-9a-f]{32})(?:/(download|site.svg|source.dxf))?", self.path.split("?", 1)[0]):
+                        ident, resource = match.groups()
+                        if resource == "download":
+                            body, media, _ = sites.download(ident)
+                            self._send(200, body, media)
+                        elif resource == "source.dxf":
+                            self._send(200, sites.source_file(ident), "application/octet-stream")
+                        elif resource == "site.svg":
+                            self._send(200, sites.svg(ident), "image/svg+xml")
+                        else:
+                            self._json(200, sites.get(ident))
                     elif match := JOB_ROUTE.fullmatch(self.path):
                         ident, name = match.groups()
                         if name:
@@ -117,8 +132,9 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
-            is_plan = plans is not None and self.path == "/plan/jobs"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan:
+            is_plan = plans is not None and self.path in {"/plan/jobs", "/plan/design"}
+            is_site = plans is not None and self.path == "/plan/site"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_site:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -157,7 +173,15 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    self._json(202, plans.submit(payload))
+                    if self.path == "/plan/design":
+                        if not isinstance(payload, dict):
+                            raise ValueError
+                        if payload.get("action") == "dimensions":
+                            self._json(200, sites.create_dimensions(payload))
+                        else:
+                            self._json(200, sites.action(payload))
+                    else:
+                        self._json(202, plans.submit(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
                 except (ValueError, UnicodeError, RecursionError, OSError):
@@ -185,6 +209,16 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             if len(data) != length:
                 self._error(400, "دریافت فایل کامل نشد.")
+                return
+            if is_site:
+                from .plan_service import PlanError
+
+                try:
+                    self._json(200, sites.upload(data, filename))
+                except PlanError as error:
+                    self._error(error.status, str(error))
+                except (ValueError, UnicodeError, RecursionError, OSError) as error:
+                    self._error(400, str(error)[:500] or "مرز زمین قابل خواندن نیست.")
                 return
             try:
                 if self.path == "/crosscheck":

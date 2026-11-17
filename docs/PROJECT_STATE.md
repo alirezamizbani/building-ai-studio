@@ -4,6 +4,16 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## Current checkpoint — MASTER-ARCH-01 (2026-11-17 UTC)
+
+Live main remains **d3dec60599a558304c089347352204d129c878fd**: #31 and #32 are merged. [Main Linux598/zero skips](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921366545), [Windows66](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921361875), [Studio/browser](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43921371434). The pre-merge states below are historical, not current instructions or authorization.
+
+**IN_PR, not main:** branch `product/master-arch-01` adds bounded confirmed rectangular DXF → explicit staged Brief → existing planner/model/checks → same Studio/downloads. [Implementation/evidence](master-arch-01/report.md), [manual Windows test package](master-arch-01/manual-test.md). Local637 tests/zero skips, actual Chromium and independent readback passed; exact CI is linked in [PR36](https://github.com/alirezamizbani/building-ai-studio/pull/36)/report; dedicated Linux+Windows site39/zero skips and existing Windows66 are successful. Product architecture quality remains NEEDS_DESIGN_REVIEW; interactive Undo DEFERRED; laptop NOT_TESTED. No strategic engine, public contract or module ownership change.
+
+Open proposals checked separately: #33 `2f047839` site-to-building vision; #34 `f77f9c91` two development roles; #35 `b7152cb8` northstar/nine roles; #25 `e2c3ba43` older assistant. No merges, closes or branch changes. Unidentified historical QUALITY-FIRST source mapping remains NEEDS_DECISION/PARTIAL as recorded in #35; no broad quality/design mission is declared DONE. Generic specialist handoffs were tested; native TOML activation NOT_TESTED.
+
+**Active authorized step:** review this product PR and hand the bounded Windows/manual scenario to the owner, then stop for feedback. Do not implement multi-storey/parking/BIM/live Windows connectors or merge any PR without new explicit authorization. Architecture06 remains domain-neutral;05 is the canonical source;08 design;10 independent checks.
+
 ## STUDIO-MERGE-01 checkpoint
 
 Main **64d43b509dc12c27bf5438d8e7279cc3d274a796** now contains squash-merged #31.
@@ -43,7 +53,7 @@ The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery;
 - One product, ten modules, one canonical model, one shared chat/Coordinator; AI proposes, deterministic tools compute, 10 verifies. Runtime and Windows application connectors remain planned. [ADR 001](decisions/001-modular-monolith.md), [ADR 005](decisions/005-shared-coordinator.md).
 - Actions runs bounded batch jobs/tests and publishes artifacts; it is not a persistent chat server or Windows control bridge. [ADR 002](decisions/002-actions-batch-execution.md).
 
-## Active mission and next permitted action
+## Historical active mission at the earlier checkpoint
 
 **STUDIO-MERGE-01**: user authorized only sequential #31/#32 squash merges. #31 merged and its exact main accepted. Rebuild #32 on accepted main, repeat Windows/Linux/browser acceptance, merge only if all pass, then repeat current-main acceptance and stop. Any CI failure or unexpected conflict stops work. [Checkpoint/proofs](studio-merge.md). NEEDS_DESIGN_REVIEW, UNVERIFIED inputs and interactive Undo DEFERRED remain. Personal laptop NOT_TESTED.
 
