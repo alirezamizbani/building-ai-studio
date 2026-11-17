@@ -4,6 +4,18 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## CODEX-AGENTS-ACTIVATION-01 checkpoint
+
+2026-11-17: live main is d3dec60599a558304c089347352204d129c878fd; #31/#32 merged.
+Older state below is a dated pre-merge snapshot. Active scope is [PR #34](https://github.com/alirezamizbani/building-ai-studio/pull/34):
+existing human_experience_reviewer and development_team_coordinator files, no new
+product engine/runtime or duplicate profile. TOML syntax passes; both real generic
+Subagents ran sequentially with explicit file instructions and a hash-verified
+parent-mediated handoff. Native named profile discovery/execution NOT_TESTED.
+[Report and one unified UX proposal](architecture/CODEX-AGENTS-ACTIVATION-01.md).
+#35 shared-team proposal is separate/unmerged; no copy/merge. Stop after delivery;
+no next feature or mission is authorized.
+
 ## STUDIO-MERGE-01 checkpoint
 
 Main **64d43b509dc12c27bf5438d8e7279cc3d274a796** now contains squash-merged #31.

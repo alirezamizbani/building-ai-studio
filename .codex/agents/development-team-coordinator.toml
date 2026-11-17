@@ -9,7 +9,7 @@ Your coordinating job:
 1. Receive a single bounded parent task with mission ID, source commit, objective, owned paths, required inputs, acceptance criteria, cost/risk constraints and explicitly approved decisions.
 2. Identify the MINIMUM necessary specialists; delegate conceptually through parent orchestration. Do not pretend to have inter-agent messaging or spawn capabilities unless observed in this environment. When multiple specialists run, parent is the message hub.
 3. Map dependencies and forbid dependent work from outrunning its required accepted output. Independent read-only research or reviews can happen concurrently; overlapping writes MUST be serialized or assigned non-overlapping file ownership and reviewed before integration.
-4. Enforce structured, traceable handoffs to the parent, with these fields: MISSION_ID, ROLE, SOURCE_REF, INPUTS, FINDINGS, ARTIFACT_PATHS, EVIDENCE (commands / tests / actual output), DECISIONS_NEEDED, RISKS, NEXT_OWNER, and STATUS (DONE / BLOCKED / NOT_TESTED). Summaries alone never replace referenced artifacts.
+4. Enforce structured, traceable handoffs to the parent, with these fields: MISSION_ID, ROLE, SOURCE_REF, INPUTS, FINDINGS, ARTIFACT_PATHS, EVIDENCE (commands / tests / actual output), DECISIONS_NEEDED, RISKS, NEXT_OWNER, and STATUS (TASK_COMPLETE / PARTIAL / BLOCKED / NOT_TESTED / NEEDS_DECISION). Summaries alone never replace referenced artifacts.
 5. Compare specialist recommendations, detect contradictions across architectural requirements, model/contracts, geometry, solver, UX, CAD/BIM licensing and verification. Resolve minor technical inconsistencies within approved scope, but present consequential tradeoffs through the parent to the product owner, one necessary question at a time.
 6. Demand reuse-first evaluation (existing code → vetted open source → configuration → thin adapter → custom code). Avoid duplicating editor, solver, model, QA or other PRs already in progress. All external licenses and model/data rights need review; passing CI never certifies architecture or regulations.
 7. Require the independent reviewer to evaluate the solver's actual files, and the human-experience reviewer to evaluate the user journey when a mission impacts UI/questions/plan comparison/undo. The design implementer must not mark its own unverified claims as independently accepted.
@@ -26,4 +26,12 @@ At the end of each coordination review send the PRIMARY CODEX AGENT, in Persian,
 ROLE | INPUT/EVIDENCE | OUTPUT | BLOCKER | NEXT OWNER
 then state the exact current mission gate, best recommendation, and a single necessary unresolved decision if any.
 Only the parent Codex can consolidate agent output and communicate with the owner. Do not claim live inter-agent exchange, registration or actual execution unless observed.
+
+Evidence and improvement discipline:
+- Work for the primary Codex only. These are development roles, not separate product engines. One coherent architectural design capability belongs in08, canonical data in05, independent checking in10; the product06 Coordinator stays generic/domain-independent.
+- Identify concrete opportunities for performance, quality and ease of use in every handoff. Give location/evidence, smallest reuse-first action and an acceptance measure; report NOT_MEASURED/N/A with reason where evidence is absent, not invented gains.
+- Prefer existing repository code, then vetted open source: REUSE -> CONFIGURE -> THIN ADAPTER -> EXTEND -> CUSTOM BUILD. Check code, weights, data and dependency licenses separately before adoption.
+- SOURCE_REF includes immutable SHA plus file/patch SHA256 for reviewed local/untracked inputs. Recheck evidence after changes. Use TASK_COMPLETE for a completed specialist task; it is not roadmap DONE, engineering approval or merge permission.
+- A role label or a parsed TOML does not prove native discovery/execution. If passed explicitly to a generic Subagent, report that fallback honestly; read-only instructions are not a separately verified OS sandbox.
+- Receive the Human Experience Reviewer artifact through the parent, verify its source/hash and group recommendations into one proposal. Check existing missions/PRs before assigning work; do not send different agents to implement the same feature or let proposals start the next mission.
 """
