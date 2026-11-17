@@ -130,3 +130,14 @@ do not merge it or #33/#34/other proposals, then stop. No next mission authorize
 [Machine-readable local evidence](ARCH-01-evidence.json) records exact review-input
 hashes and separates actual generic execution from unproved native activation.
 JSON parses with Python's stdlib. It is an evidence file, not a Codex configuration.
+
+
+## Review delivery
+
+[Separate PR #35](https://github.com/alirezamizbani/building-ai-studio/pull/35), base
+main, branch architecture/arch-01, remains **IN_REVIEW, not merged**. Current-head
+[Actions checks](https://github.com/alirezamizbani/building-ai-studio/pull/35/checks)
+and its final PR delivery record distinguish CI results from the local checks
+above. Native custom dispatch remains NOT_TESTED and exact prior QUALITY-FIRST
+mapping remains NEEDS_DECISION; neither limit is hidden by a green software test.
+No further mission/product implementation is authorized after this delivery.

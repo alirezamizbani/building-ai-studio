@@ -73,5 +73,8 @@
   },
   "new_dependencies_or_licenses_adopted": false,
   "paid_api_gpu_codespaces_used": false,
-  "next_action": "review this PR and provide QUALITY-FIRST source; no next implementation"
+  "next_action": "review this PR and provide QUALITY-FIRST source; no next implementation",
+  "review_pr": 35,
+  "mission_status": "IN_REVIEW",
+  "current_head_ci": "https://github.com/alirezamizbani/building-ai-studio/pull/35/checks"
 }

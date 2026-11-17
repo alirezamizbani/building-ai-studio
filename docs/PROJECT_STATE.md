@@ -37,7 +37,7 @@ Revit/AutoCAD/ETABS/SAFE connector or runtime06.
 | [#33](https://github.com/alirezamizbani/building-ai-studio/pull/33) | docs/site-to-building-brief-first /2f047839 | PROPOSED site/requirements/parking/BIM; not merged/fully adopted |
 | [#34](https://github.com/alirezamizbani/building-ai-studio/pull/34) | agents/human-experience-01 /0511f0db | proposed human-experience/team-coordination TOMLs; no activation proof |
 
-New ARCH-01 branch is documentation only and IN_REVIEW once its PR is opened;
+New [ARCH-01 PR #35](https://github.com/alirezamizbani/building-ai-studio/pull/35) is documentation only and IN_REVIEW;
 its [report](architecture/ARCH-01.md) records the exact test/role evidence. No PR
 may be automatically merged; overlap with #33/#34 is for owner review, not copying.
 
