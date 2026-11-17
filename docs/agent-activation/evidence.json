@@ -1,0 +1,99 @@
+{
+  "mission": "CODEX-AGENTS-ACTIVATION-01",
+  "pr": 34,
+  "baseline_pr_head": "0511f0db18d7bb95aafcc07380e379561d9aa098",
+  "product_main": "d3dec60599a558304c089347352204d129c878fd",
+  "format_and_native_probes": {
+    "development_team_coordinator": {
+      "toml_syntax": "PASS",
+      "sha256": "3429befab7577c69f23b213bc93b7fb368aad86a5f2ad5f71f42d4c1cd6eb2df",
+      "native_discovery": "NOT_VERIFIED"
+    },
+    "human_experience_reviewer": {
+      "toml_syntax": "PASS",
+      "sha256": "71e2be5c55e1c8fb538d35072fd72951ab52d79021f827ac76312027600e7b0c",
+      "native_discovery": "NOT_VERIFIED"
+    },
+    "diagnostic_existing": {
+      "exit": 0,
+      "conclusion": "not native execution evidence"
+    },
+    "diagnostic_missing": {
+      "exit": 0,
+      "conclusion": "not native execution evidence"
+    },
+    "diagnostic_malformed": {
+      "exit": 0,
+      "conclusion": "not native execution evidence"
+    },
+    "codex_version": "codex-cli 0.167.0-alpha.4"
+  },
+  "generic_subagents": {
+    "human_experience_reviewer": {
+      "task": "/root/activation_human_experience",
+      "status": "TASK_COMPLETE",
+      "native_profile_execution": "NOT_TESTED"
+    },
+    "development_team_coordinator": {
+      "task": "/root/activation_development_coordinator",
+      "status": "TASK_COMPLETE",
+      "native_profile_execution": "NOT_TESTED"
+    },
+    "execution": "sequential, explicit existing TOML instructions",
+    "fork_turns": "none",
+    "parent_mediated_file_handoff": true,
+    "direct_inter_agent_communication": false,
+    "os_enforced_role_sandbox_proven": false
+  },
+  "human_handoff_sha256": "cc8a6dbac389617f2fd6e764dc0e619a1d8811ac934f940fef85923374e9104f",
+  "coordinator_handoff_sha256": "f549f66151257404cf8c5da3410d2178b78c87c30bcc76717f7b9dbc13fc9f6d",
+  "fresh_browser_by": "primary Codex, not specialist",
+  "browser": {
+    "status": "STUDIO_BROWSER_PASS",
+    "browser": "156.0.8078.79",
+    "job_id": "6ed3bcfb48554b61bb816fe8774a2cf6",
+    "actual_downloads": 23,
+    "real_brief_gateway_solver_views": "PASS",
+    "invalid_brief": "PASS",
+    "unknown_no_fake_views": "PASS",
+    "infeasible_no_fake_views": "PASS",
+    "backend_version_diff_view": "PASS",
+    "interactive_edit": "DEFERRED",
+    "interactive_undo": "DEFERRED",
+    "architecture_quality": "NEEDS_DESIGN_REVIEW",
+    "daylight_furniture": "UNVERIFIED",
+    "javascript_errors": []
+  },
+  "dxf_upload": {
+    "fixture": "gateway/fixtures/multi-line.dxf",
+    "analysis_visible": true,
+    "plan_dimensions": [
+      "10",
+      "8"
+    ],
+    "direct_site_to_brief": "NOT_IMPLEMENTED",
+    "staged_questions": "NOT_IMPLEMENTED"
+  },
+  "fresh_screenshot_sha256": {
+    "00-dxf-analysis.png": "c926a2e55909a971d110d4b4610246fd17532eaabee201cc2497bd81055fcfcf",
+    "01-brief.png": "662dde98d059c0ef57f939749694ed2d58ea31566c2269e1c6e84d6d246323a0",
+    "02-three-plans.png": "0580bba44895934d0fa0463c20099528d695e08cc08282f13b506976bbd35b1d",
+    "03-version-diff.png": "dc69924d8b66af1a20daf19a9f3cc1f455e3225b9afc33b45cf175bbd631457d"
+  },
+  "user_study": "NOT_TESTED",
+  "performance_improvement": "NOT_MEASURED",
+  "product_changes": false,
+  "native_registration_or_new_profiles_added": false,
+  "next_action": "review PR34 with explicit generic fallback; no merge or next mission",
+  "local_checks": {
+    "pytest_passed": 598,
+    "pytest_skipped": 0,
+    "pytest_seconds": 40.23,
+    "ruff": "PASS",
+    "schema_catalogs": 2,
+    "schema_models": 17,
+    "markdown_links_checked": 153,
+    "git_diff_check": "PASS",
+    "product_paths_diff": "empty"
+  }
+}
