@@ -34,8 +34,17 @@ def _validate_filename(filename: str) -> None:
         raise ValueError("Expected a standalone DXF filename")
 
 
-def _snapshot(info: os.stat_result) -> tuple[int, ...]:
-    return info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+def _snapshot(info: os.stat_result, *, cross_api: bool = False) -> tuple[int, ...]:
+    identity = (
+        info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns,
+        getattr(info, "st_reparse_tag", 0),
+    )
+    if sys.platform == "win32":
+        # Windows path and handle queries can expose different values as ctime.
+        # Compare creation time across APIs and check ctime within each API.
+        times = (info.st_birthtime_ns,)
+        return identity + times if cross_api else identity + times + (info.st_ctime_ns,)
+    return identity + (info.st_ctime_ns,)
 
 
 def _read_input(input_dir: Path, filename: str) -> bytes:
@@ -65,14 +74,21 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
         fd = os.open(path, flags)
 
     with os.fdopen(fd, "rb") as stream:
-        if _snapshot(os.fstat(fd)) != _snapshot(before):
+        opened = os.fstat(fd)
+        if _snapshot(opened, cross_api=True) != _snapshot(before, cross_api=True):
             raise ValueError("Input changed before reading")
         data = stream.read(MAX_INPUT_BYTES + 1)
         if len(data) > MAX_INPUT_BYTES:
             raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
+        if sys.platform == "win32":
+            # Windows stat results can retain the original timestamps after an
+            # in-place rewrite. Verify the bounded bytes on the same handle too.
+            stream.seek(0)
+            if stream.read(MAX_INPUT_BYTES + 1) != data:
+                raise ValueError("Input changed during reading")
         if (
             len(data) != before.st_size
-            or _snapshot(os.fstat(fd)) != _snapshot(before)
+            or _snapshot(os.fstat(fd)) != _snapshot(opened)
             or _snapshot(path.lstat()) != _snapshot(before)
             or not os.path.samestat(original_directory, root.stat())
             or root.resolve(strict=True) != root
