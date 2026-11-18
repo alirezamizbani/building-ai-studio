@@ -184,13 +184,18 @@ def test_same_size_content_change_during_read_is_rejected(
     @contextmanager
     def mutate_during_read(fd, *args, **kwargs):
         with original_fdopen(fd, *args, **kwargs) as stream:
+            changed = False
+
             def read(size):
+                nonlocal changed
                 data = stream.read(size)
-                selected_file.write_bytes(modified)
-                os.utime(selected_file, ns=(before.st_atime_ns, before.st_mtime_ns))
+                if not changed:
+                    selected_file.write_bytes(modified)
+                    os.utime(selected_file, ns=(before.st_atime_ns, before.st_mtime_ns))
+                    changed = True
                 return data
 
-            yield SimpleNamespace(read=read)
+            yield SimpleNamespace(read=read, seek=stream.seek)
 
     monkeypatch.setattr(os, "fdopen", mutate_during_read)
     output = tmp_path / "output"

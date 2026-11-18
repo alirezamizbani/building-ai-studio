@@ -80,6 +80,12 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
         data = stream.read(MAX_INPUT_BYTES + 1)
         if len(data) > MAX_INPUT_BYTES:
             raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
+        if sys.platform == "win32":
+            # Windows stat results can retain the original timestamps after an
+            # in-place rewrite. Verify the bounded bytes on the same handle too.
+            stream.seek(0)
+            if stream.read(MAX_INPUT_BYTES + 1) != data:
+                raise ValueError("Input changed during reading")
         if (
             len(data) != before.st_size
             or _snapshot(os.fstat(fd)) != _snapshot(opened)
