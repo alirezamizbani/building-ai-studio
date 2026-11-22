@@ -15,6 +15,7 @@ dependencies = [
 building-ai-plan = "building_ai.design.plan_job:main"
 
 [project.optional-dependencies]
+cad = ["pywin32==312; sys_platform == 'win32'"]
 plan = [
     "ortools==9.14.6206",
     "shapely==2.1.2",

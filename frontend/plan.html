@@ -4,7 +4,7 @@
 <title>Building AI Studio — پلان مفهومی</title><link rel="stylesheet" href="/plan/style.css"><script src="/plan/app.js" defer></script></head>
 <body><header><a href="/">تحلیل نقشه DXF</a><span>Building AI Studio · مسیر محلی</span></header>
 <main><h1>از Brief تا پلان مفهومی</h1>
-<p class="notice">فقط یک طبقه، زمین مستطیلی و سه خانوادهٔ محدود. کیفیت معماری: <b>NEEDS_DESIGN_REVIEW</b>؛ نورگیری، شمال، مبلمان و مقررات: <b>UNVERIFIED</b>. هیچ اتصال نرم‌افزار مهندسی یا AI ادعا نمی‌شود.</p>
+<p class="notice">فقط یک طبقه، زمین مستطیلی و سه خانوادهٔ محدود. کیفیت معماری: <b>NEEDS_DESIGN_REVIEW</b>؛ نورگیری، شمال، مبلمان و مقررات: <b>UNVERIFIED</b>. ساخت DWG جدید در AutoCAD فقط با انتخاب صریح کاربر و فعال‌سازی اتصال محلی انجام می‌شود.</p>
 <form id="plan-form"><fieldset><legend>زمین و ورودی — واحد متر</legend><div class="inputs">
 <label>عرض زمین <input id="width" type="number" min="4" max="20" step="0.1" required></label>
 <label>طول زمین <input id="length" type="number" min="4" max="20" step="0.1" required></label>
@@ -15,6 +15,7 @@
 <button id="generate" type="submit" disabled>تولید پلان</button></form>
 <section class="job"><h2>وضعیت واقعی Job</h2><p id="job-status" role="status" aria-live="polite">در حال دریافت Brief از Backend…</p><p id="job-error" role="alert"></p><p id="job-meta"></p><div id="job-downloads"></div></section>
 <section id="plan-results" hidden><h2>مقایسهٔ گزینه‌های پذیرفته‌شدهٔ هندسی</h2><p id="acceptance-note"></p><div id="plan-cards"></div></section>
+<section><h2>خروجی‌های پایدار AutoCAD</h2><p id="cad-availability">در حال بررسی اتصال فعال‌شده…</p><div id="cad-jobs" aria-live="polite"></div></section>
 <section id="versions" hidden><h2>نسخهٔ تغییرکرده و Diff واقعی Backend</h2><p id="version-note"></p><p id="version-ids"></p><img id="version-image" alt="نسخهٔ تغییرکردهٔ واقعی"><details><summary>فهرست تغییرات داده</summary><pre id="version-diff"></pre></details><div id="version-downloads"></div></section>
 <section><h2>حدود نسخه‌بندی این رابط</h2><p>نمایش نسخهٔ تغییرکرده و Diff از خروجی واقعی Backend است. ویرایش آزاد نسخه و Undo تعاملی: <strong>DEFERRED</strong>. Undo خودکار آزمایشی موتور به‌معنای Undo تعاملی در این رابط نیست.</p><button id="undo" disabled title="DEFERRED: عملیات Undo تعاملی Backend در این مأموریت ارائه نشده است">Undo تعاملی — DEFERRED</button></section>
 </main></body></html>

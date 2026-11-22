@@ -48,6 +48,18 @@ and [executed engine comparison / license boundaries](docs/plan-mvp/engines.md).
 
 ## Studio محلی پلان — PRODUCT-INTEGRATION-01
 
+اتصال اختیاری CAD-04 به AutoCAD 2026 در Windows: [راهنمای اجرا و شواهد](docs/cad-04.md).
+پس از `uv sync --locked --extra plan --extra cad`:
+
+```powershell
+.\.venv\Scripts\python.exe -m gateway.dxf_web_app --plan-studio --autocad --port 8765
+```
+
+در `/plan/` حداقل و هدف خواب A را ۱۴ قرار دهید، پلان بسازید و «ساخت در AutoCAD» را در کارت
+گزینه پذیرفته‌شده انتخاب کنید. AutoCAD باید با همان حساب عادی کاربر باز و آماده باشد.
+DWG جدید و مدل/گزارش بازخوانی در `Documents/BuildingAIStudio/cad` پایدار می‌مانند؛
+`--cad-output` مسیر را تعیین می‌کند. آزمون پس از بستن خود Codex هنوز NOT_TESTED است.
+
 ```bash
 uv sync --locked --extra plan
 uv run --extra plan python -m gateway.dxf_web_app --plan-studio --port 8765

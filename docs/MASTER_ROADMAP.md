@@ -1,5 +1,15 @@
 # نقشهٔ جامع Building AI Studio
 
+## CAD-04 — 2026-11-22 — IN_REVIEW / پذیرش کامل BLOCKED
+
+مالک08 آداپتور CAD،10 کنترل مستقل،02 Job/Windows،03 دکمه Studio؛ مدل/تاریخچه05 موجود.
+شاخه مستقل `feature/cad-04-studio-autocad` از main `d3dec605`؛ [راهنما و شواهد](cad-04.md).
+UI واقعی → خواب۱۴٫۰۸m² → COM → DWG جدید → بازگشایی/بازخوانی PASS،۱۵XData،اختلاف۰m در1e-8m.
+تکرار امن و بازیابی پس از اجرای مجدد Studio PASS؛ فایل‌های قبلی با هش یکسان محفوظ.
+اجرای پس از بستن خود Codex NOT_TESTED؛ full suite بومی Windows دارای شکست‌های ثبت‌شده main است.
+بدون ادغام یا اعلام DONE؛ [PR38 — Draft](https://github.com/alirezamizbani/building-ai-studio/pull/38).
+CI مستقل Linux/Windows در همان PR پیگیری می‌شود. توسعه مرحله بعد مجاز نشده است.
+
 مرجع رسمی و یگانهٔ دامنه، برنامه و وضعیت مأموریت‌ها. وضعیت main در PRODUCT-INTEGRATION-01 (2026-11-16): `fa6217a`؛ #30 و موتور محدود #29 ادغام شده‌اند، دو کاتالوگ Schema برای ۱۷ مدل، Ruff و **۵۳۸ آزمون پایه + ۳۸ Skip اختیاری آشکار** در Foundation؛ [پذیرش اختصاصی main: ۵۷۶ موفق، صفر Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898898041). خط پایهٔ ۴۰۰ آزمون در `44d1e76` [سابقهٔ تاریخی](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035) است. کد PRهای باز هنوز main نیست. [نمایهٔ وضعیت](PROJECT_STATE.md) · [درخت موجود/هدف](SYSTEM_ARCHITECTURE.md) · [ممیزی شواهد](architecture/ARCH-TREE-01.md).
 
 ## دامنه و جهت وابستگی

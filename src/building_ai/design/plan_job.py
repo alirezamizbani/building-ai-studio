@@ -36,7 +36,9 @@ def _publish(model, brief, directory):
     write_svg(model, directory / "plan.svg")
     write_dxf(model, directory / "plan.dxf")
     # Check the actual published model/SVG, not just the in-memory model.
-    restored = type(model).model_validate_json((directory / "model.json").read_text(encoding="utf-8"))
+    restored = type(model).model_validate_json(
+        (directory / "model.json").read_text(encoding="utf-8")
+    )
     if restored != model:
         raise ValueError("Exported model JSON differs from the accepted model")
     try:
@@ -90,7 +92,18 @@ def run_job(brief: PlanBrief, output: Path):
     comparison = compare_options(accepted, brief)
     write_json(output / "comparison.json", comparison)
     undo = {"status": "NOT_MET", "reason": "No accepted base version"}
-    if accepted:
+    sample_edit = any(
+        rule.role == "bedroom_a"
+        and rule.min_area_m2 < 14 <= rule.max_area_m2
+        and rule.target_area_m2 <= 14
+        for rule in brief.spaces
+    )
+    if accepted and not sample_edit:
+        undo = {
+            "status": "NOT_APPLICABLE",
+            "reason": "Sample bedroom edit is already satisfied or outside this Brief",
+        }
+    if accepted and sample_edit:
         original = accepted[0]
         payload = brief.model_dump(mode="json")
         for rule in payload["spaces"]:
@@ -102,6 +115,12 @@ def run_job(brief: PlanBrief, output: Path):
             original.family,
             parent_version_id=original.design_version.version_id,
         )
+        if edited is not None and edited.floor.spaces == original.floor.spaces:
+            undo = {
+                "status": "NOT_APPLICABLE",
+                "reason": "Sample solve produced no real space change",
+            }
+            edited = None
         if edited is not None:
             passed, _, _ = _publish(edited, edited_brief, output / "version-2")
             if passed:
