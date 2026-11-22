@@ -1,7 +1,8 @@
 # CAD-04 — Studio → AutoCAD → reopened DWG
 
 Base main: d3dec60599a558304c089347352204d129c878fd.
-Branch: feature/cad-04-studio-autocad. IN_REVIEW; not merged.
+Branch: feature/cad-04-studio-autocad. [Draft PR38](https://github.com/alirezamizbani/building-ai-studio/pull/38).
+IN_REVIEW; not merged.
 
 ## اجرای مستقل
 
@@ -73,6 +74,7 @@ DWG SHA256: `44cf224e558ec7d99582c0e0f7a9b0f7d9fff7e2f2e8eea65f6dbc2ecc985681`.
 
 ۱۷آزمون جدید قرارداد/امنیت PASS؛ doubles فقط unit-test هستند، شاهد COM واقعی نیستند.
 انتخاب هدفمند CAD/plan_mvp/Windows: ۵۵PASS در اجرای ثبت‌شده؛ Ruff، ۲کاتالوگ/۱۷مدل Schema و diff check PASS.
+انتخاب گسترده‌تر Studio: ۷۳PASS/۱FAIL/۳deselected؛ شکست همان قطع اتصال WinError10053 در رد CSRF است.
 Full suite بومی Windows سبز نیست: اجرای ثبت‌شده۵۹۸PASS/۱۲FAIL/۴SKIP؛ main مستقل با بایت‌های
 اصلی Fixture نیز۵۷۹PASS/۱۵FAIL/۴SKIP. شکست‌ها شامل metadata موجود main، فرض POSIX سه تست منابع و
 قطع متناوب اتصال Windows هنگام رد HTTP هستند. اعداد اجرای مختلف جمع نشده‌اند و این مشکلات رفع نشده‌اند.

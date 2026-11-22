@@ -1,7 +1,7 @@
 # Project state — operational index
 
 CAD-04 checkpoint 2026-11-22: [Studio/AutoCAD integration and actual readback](cad-04.md),
-branch `feature/cad-04-studio-autocad` from main d3dec605, IN_REVIEW; not merged.
+branch `feature/cad-04-studio-autocad` from main d3dec605, [draft PR38](https://github.com/alirezamizbani/building-ai-studio/pull/38), IN_REVIEW; not merged.
 Real UI/COM/reopen PASS; Codex-closed acceptance NOT_TESTED, overall acceptance BLOCKED.
 Existing open branches/local work preserved. Mission status and remaining gates belong to MASTER_ROADMAP.
 
