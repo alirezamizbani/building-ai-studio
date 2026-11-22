@@ -20,15 +20,22 @@ _ASSETS = {
 }
 
 
-def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServer:
+def create_server(
+    port: int, *, plan_studio: bool = False, cad_output: Path | None = None
+) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
     plans = None
+    cad = None
     assets = dict(_ASSETS)
     if plan_studio:
         from .plan_service import PlanService
 
         plans = PlanService()
+        if cad_output is not None:
+            from .cad_service import CadService
+
+            cad = CadService(cad_output)
         assets.update(
             {
                 "/plan/": ("plan.html", "text/html"),
@@ -82,7 +89,20 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 from .plan_service import JOB_ROUTE, PlanError, default_brief
 
                 try:
-                    if self.path == "/plan/brief":
+                    from .cad_service import CAD_ROUTE
+
+                    if self.path == "/plan/cad/jobs":
+                        self._json(
+                            200, cad.list() if cad else {"enabled": False, "jobs": []}
+                        )
+                    elif cad and (match := CAD_ROUTE.fullmatch(self.path)):
+                        ident, name = match.groups()
+                        if name:
+                            body, media = cad.file(ident, name)
+                            self._send(200, body, media)
+                        else:
+                            self._json(200, cad.get(ident))
+                    elif self.path == "/plan/brief":
                         self._json(
                             200,
                             {"brief": default_brief(), "interactive_undo": "DEFERRED"},
@@ -118,7 +138,14 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if not self._valid_host():
                 return
             is_plan = plans is not None and self.path == "/plan/jobs"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan:
+            from .cad_service import BUILD_ROUTE
+
+            build = BUILD_ROUTE.fullmatch(self.path) if cad else None
+            if (
+                self.path not in {"/analyze", "/crosscheck"}
+                and not is_plan
+                and not build
+            ):
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -143,7 +170,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan:
+            if is_plan or build:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -157,7 +184,14 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    self._json(202, plans.submit(payload))
+                    if build:
+                        if not isinstance(payload, dict) or set(payload) != {"option"}:
+                            raise PlanError(400, "فقط شماره گزینه پذیرفته‌شده مجاز است.")
+                        self._json(
+                            202, cad.submit(plans, build.group(1), payload["option"])
+                        )
+                    else:
+                        self._json(202, plans.submit(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
                 except (ValueError, UnicodeError, RecursionError, OSError):
@@ -227,12 +261,15 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
         daemon_threads = True
 
         def server_close(self):
+            if cad:
+                cad.close()
             if plans:
                 plans.close()
             super().server_close()
 
     server = LocalServer(("127.0.0.1", port), Handler)
     server.plan_service = plans
+    server.cad_service = cad
     return server
 
 
@@ -244,13 +281,30 @@ def main() -> None:
         action="store_true",
         help="Enable the bounded local plan page at /plan/",
     )
+    parser.add_argument(
+        "--autocad",
+        action="store_true",
+        help="Allow explicit user-requested AutoCAD rebuilds (Windows only)",
+    )
+    parser.add_argument(
+        "--cad-output",
+        type=Path,
+        default=Path.home() / "Documents" / "BuildingAIStudio" / "cad",
+        help="Persistent CAD output directory owned by this Studio",
+    )
     args = parser.parse_args()
+    if args.autocad and not args.plan_studio:
+        parser.error("--autocad requires --plan-studio")
 
     def stop(signum, frame):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
-    with create_server(args.port, plan_studio=args.plan_studio) as server:
+    with create_server(
+        args.port,
+        plan_studio=args.plan_studio,
+        cad_output=args.cad_output if args.autocad else None,
+    ) as server:
         suffix = "/plan/" if args.plan_studio else ""
         print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
         try:
