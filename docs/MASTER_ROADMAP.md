@@ -235,3 +235,5 @@ DXF-SECURITY-FIX-02 — 2026-11-23: local fix/dxf-security-fix-02 from d3dec605;
 DXF-SECURITY-CI-03 — 2026-11-23: IN_REVIEW preparation on fix/dxf-security-fix-02. Existing DXF File Job extended to Linux/Windows with mandatory applicable-test gate; exact-head CI and independent security review pending in the dedicated Draft PR. No merge; PR37/39 unchanged. [Report](dxf-security-fix-02.md).
 
 DXF-SECURITY-CI-03: [Draft PR40](https://github.com/alirezamizbani/building-ai-studio/pull/40), IN_REVIEW. Security matrix45185406806 passed Windows45/0 skips and Linux40/5 Windows-only skips. Narrow general acceptance reporter compatibility preserves failures/applicable-skip rejection; final-head CI/review recorded in PR. Main/PR37/39 not changed; no merge.
+
+FINAL-STABILIZATION-04 — IN_REVIEW: independent combined PR39+PR40+5fe8a7c candidate; owners02/03/08/10. Actual local product API→AutoCAD/reopen/readback PASS; hosted realCAD and Codex-closed NOT_TESTED. Exact-head combined CI and gated sequential merges pending. [Evidence](final-stabilization-04.md).

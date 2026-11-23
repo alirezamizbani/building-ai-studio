@@ -47,8 +47,25 @@ const out=process.env.SITE_EVIDENCE||'site-evidence';
   let state=await(await page.request.post(base+'/plan/design',{headers,data:{action:'dimensions',width_m:'10',length_m:'8'}})).json();
   state=await(await page.request.post(base+'/plan/design',{headers,data:{action:'answer',session_id:state.id,revision:state.revision,key:'storeys',value:2}})).json();assert.equal(state.status,'UNSUPPORTED');
   const block=await page.request.post(base+'/plan/design',{headers,data:{action:'generate',session_id:state.id,revision:state.revision}});assert.equal(block.status(),409);
-  assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'browser.json'),JSON.stringify({status:'PASS',browser:browser.version(),source_sha256:initial.source.source.sha256,job_id:job.id,three_options:'PASS',source_binding:'checked separately',brief_reload:'PASS',invalid_input:'PASS',unsupported:'PASS',retained_previous:'PASS',interactive_undo:'DEFERRED',architectural_quality:'NEEDS_DESIGN_REVIEW',javascript_errors:errors},null,2));
-  const imgs=['01-confirm-site','02-confirm-brief','03-real-plans','04-rejected-preserves-result'];await fs.writeFile(path.join(out,'index.html'),'<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>MASTER-ARCH-01 — Evidence</title><h1>زمین واقعی تا پلان؛ گزارش ثابت، نه چت زنده</h1><p>NEEDS_DESIGN_REVIEW · نورگیری، شمال، مبلمان و مقررات UNVERIFIED · Undo تعاملی DEFERRED</p>'+imgs.map(x=>`<h2>${x}</h2><img style="max-width:100%" src="${x}.png">`).join('')+'<p>خروجی‌ها در downloads/؛ اجرای زنده نیازمند راه‌اندازی محلی Studio است.</p></html>');
+  // The UI patch must retain evidence-based Persian failure and explicit sample reset.
+  await page.locator('#legacy-mode > summary').click();
+  await page.locator('#width').fill('12.3');await page.locator('#length').fill('5');await page.locator('#entry').fill('0.1');
+  await page.locator('#generate').click();await page.locator('#job-status').filter({hasText:/با این قیود/}).waitFor({timeout:30000});
+  assert.match(await page.locator('#job-error').textContent(),/60.*54.74/);assert.match(await page.locator('#job-meta').textContent(),/INFEASIBLE/);
+  assert.equal(await page.locator('.plan-card button:not([disabled])').count(),0);
+  page.once('dialog',dialog=>dialog.accept());await page.locator('#reset-sample').click();
+  await page.locator('#sample-note').filter({hasText:/نمونه جایگزین شد/}).waitFor();
+  assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');
+  await page.locator('#confirm-brief').click();await page.locator('#site-generate:not([disabled])').waitFor();await page.locator('#site-generate').click();
+  await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const resetJobId=(await page.locator('#job-meta').textContent()).match(/Job: ([a-f0-9]+)/)[1];
+  const resetJob=await(await page.request.get(base+'/plan/jobs/'+resetJobId)).json();assert.ok(resetJob.options.length>=1);
+  const resetModel=await(await page.request.get(base+`/plan/jobs/${resetJobId}/files/option-1/model.json`)).json();
+  assert.equal(Number(resetModel.project.site.width_m),10);assert.equal(Number(resetModel.project.site.length_m),8);
+  await fs.writeFile(path.join(out,'reset-job.json'),JSON.stringify(resetJob,null,2));
+  await page.screenshot({path:path.join(out,'05-reset-and-plan.png'),fullPage:true});
+  assert.deepEqual(errors,[]);await fs.writeFile(path.join(out,'browser.json'),JSON.stringify({status:'PASS',browser:browser.version(),source_sha256:initial.source.source.sha256,job_id:job.id,three_options:'PASS',source_binding:'checked separately',persian_failure:'PASS',sample_reset:'PASS',brief_reload:'PASS',invalid_input:'PASS',unsupported:'PASS',retained_previous:'PASS',interactive_undo:'DEFERRED',architectural_quality:'NEEDS_DESIGN_REVIEW',javascript_errors:errors},null,2));
+  const imgs=['01-confirm-site','02-confirm-brief','03-real-plans','04-rejected-preserves-result','05-reset-and-plan'];await fs.writeFile(path.join(out,'index.html'),'<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>MASTER-ARCH-01 — Evidence</title><h1>زمین واقعی تا پلان؛ گزارش ثابت، نه چت زنده</h1><p>NEEDS_DESIGN_REVIEW · نورگیری، شمال، مبلمان و مقررات UNVERIFIED · Undo تعاملی DEFERRED</p>'+imgs.map(x=>`<h2>${x}</h2><img style="max-width:100%" src="${x}.png">`).join('')+'<p>خروجی‌ها در downloads/؛ اجرای زنده نیازمند راه‌اندازی محلی Studio است.</p></html>');
   console.log(JSON.stringify({status:'PASS',job_id:job.id,browser:browser.version()}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
