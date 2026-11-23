@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
-let template, csrf, polling = false;
+let template, csrf, polling = false, cadEnabled = false;
 function text(tag, content) { const el=document.createElement(tag);el.textContent=content;return el; }
 async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(15000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
@@ -25,7 +25,15 @@ function show(job){
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
   for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
-  card.append(downloads);$("plan-cards").append(card);
+  card.append(downloads);
+  const build=text("button","ساخت در AutoCAD");build.type="button";build.disabled=!cadEnabled;
+  build.addEventListener("click",async()=>{
+   build.disabled=true;
+   try{const cadJob=await api(`/plan/jobs/${job.id}/autocad`,{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({option:option.option})});await watchCAD(cadJob);}
+   catch(error){$("cad-availability").textContent=error.message;}
+   finally{build.disabled=!cadEnabled;}
+  });
+  card.append(build);$("plan-cards").append(card);
  }
  if(job.history.status==="AVAILABLE"){
   $("versions").hidden=false;$("version-note").textContent=job.history.note;
@@ -48,7 +56,9 @@ $("plan-form").addEventListener("submit",async event=>{
 });
 (async()=>{
  try{
-  const [session,data]=await Promise.all([api("/session"),api("/plan/brief")]);csrf=session.csrf;template=data.brief;
+  const [session,data,cad]=await Promise.all([api("/session"),api("/plan/brief"),api("/plan/cad/jobs")]);csrf=session.csrf;template=data.brief;cadEnabled=cad.enabled&&!cad.blocked;
+  $("cad-availability").textContent=cad.enabled?`ساخت DWG جدید با انتخاب گزینه؛ خروجی پایدار: ${cad.output_root}${cad.blocked?" · عملیات قبلی نامشخص؛ اجرای جدید مسدود است.":""}`:"اتصال AutoCAD فعال نیست؛ برنامه را با --autocad در Windows اجرا کنید.";
+  for(const job of cad.jobs){renderCAD(job);if(["QUEUED","RUNNING"].includes(job.state))watchCAD(job).catch(error=>{$("cad-availability").textContent=error.message;});}
   $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;
   for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min="0.001";input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
   for(const assumption of template.assumptions)$("assumptions").append(text("li",assumption));
@@ -61,3 +71,13 @@ document.addEventListener("site-job", event => {
  const job=event.detail;
  if(job.state==="COMPLETED" && job.options.length){clearResults();show(job);} else if(["QUEUED","RUNNING"].includes(job.state)){show(job);} else {$("job-status").textContent=job.state;$("job-error").textContent=job.error||"پلان تازه‌ای پذیرفته نشد؛ نتیجه قبلی حفظ شده است.";}
 });
+function renderCAD(job){
+ let row=document.getElementById(`cad-${job.id}`);if(!row){row=document.createElement("article");row.id=`cad-${job.id}`;$("cad-jobs").prepend(row);}row.replaceChildren();
+ row.append(text("h3",`AutoCAD · گزینه ${job.option} · ${job.state}`));
+ row.append(text("p",job.error||`DWG: ${job.dwg}`));
+ if(job.state==="UNKNOWN"){cadEnabled=false;for(const button of document.querySelectorAll(".plan-card button"))button.disabled=true;}
+ const files=job.state==="PASS"?["plan.dwg","model.json","brief.json","verification.json","readback.json","readback.dxf"]:["job.json"];
+ for(const name of files){const a=text("a",name);a.href=`/plan/cad/jobs/${job.id}/files/${name}`;a.download=name;row.append(a,document.createTextNode(" · "));}
+ if(job.verification)row.append(text("p",`بازخوانی: ${job.verification.status} · خطای مختصات ${job.verification.max_coordinate_delta_m} m · شناسه‌ها ${job.verification.xdata_ids}`));
+}
+async function watchCAD(job){renderCAD(job);while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,500));job=await api(`/plan/cad/jobs/${job.id}`);renderCAD(job);}}

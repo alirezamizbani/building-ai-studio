@@ -1,5 +1,13 @@
 # Project state — operational index
 
+PRODUCT-INTEGRATION-02 local checkpoint: [combined acceptance](product-integration-02.md),
+IN_REVIEW; actual Windows chain PASS, no remote merge and no new CI claim.
+
+CAD-04 checkpoint 2026-11-22: [Studio/AutoCAD integration and actual readback](cad-04.md),
+branch `feature/cad-04-studio-autocad` from main d3dec605, [draft PR38](https://github.com/alirezamizbani/building-ai-studio/pull/38), IN_REVIEW; not merged.
+Real UI/COM/reopen PASS; Codex-closed acceptance NOT_TESTED, overall acceptance BLOCKED.
+Existing open branches/local work preserved. Mission status and remaining gates belong to MASTER_ROADMAP.
+
 Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a second roadmap or a machine authorization policy. Mission status belongs only to [MASTER_ROADMAP](MASTER_ROADMAP.md). Physical/target ownership: [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md); audit and provenance: [ARCH-TREE-01](architecture/ARCH-TREE-01.md).
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
