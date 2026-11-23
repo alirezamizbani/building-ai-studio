@@ -1,8 +1,12 @@
 """Do not confuse OS-inapplicable security cases with skipped applicable coverage."""
 
+import sys
+from pathlib import Path
 from xml.etree.ElementTree import Element, SubElement
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools.plan_acceptance import check_test_cases
 
