@@ -1,5 +1,8 @@
 # Project state — operational index
 
+STUDIO-DIAG-01 local checkpoint: [diagnosis and small UX changes](studio-diag-01.md),
+IN_REVIEW; original PR39 unchanged, no push or merge.
+
 PRODUCT-INTEGRATION-02 local checkpoint: [combined acceptance](product-integration-02.md),
 IN_REVIEW; actual Windows chain PASS, no remote merge and no new CI claim.
 

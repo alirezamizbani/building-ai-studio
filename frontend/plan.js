@@ -9,13 +9,14 @@ function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
 function clearResults(){ $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function show(job){
+ if(job.state!=="COMPLETED")for(const button of document.querySelectorAll(".plan-card button"))button.disabled=true;
  $("job-status").textContent=`${job.state}${job.result?" · "+job.result.status:""}`;
  $("job-meta").textContent=`Job: ${job.id} · ${(job.transitions||[]).join(" → ")}${job.elapsed_seconds?" · "+job.elapsed_seconds.toFixed(2)+"s":""}`;
  if(job.error)$("job-error").textContent=job.error;
  if(!["COMPLETED","NO_SOLUTION"].includes(job.state))return;
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
- if(!job.options.length){$("job-error").textContent="پلان پذیرفته‌شده‌ای تولید نشد؛ UNKNOWN اثبات ناممکن بودن نیست و INFEASIBLE فقط در دامنهٔ همین خانواده‌هاست.";return;}
+ if(!job.options.length){$("job-status").textContent=job.result.status==="UNKNOWN"?"نتیجه حل هنوز مشخص نیست":"با این قیود در سه خانواده فعلی پلانی پیدا نشد";$("job-error").textContent=(job.diagnosis?.reasons||["UNKNOWN اثبات ناممکن بودن نیست؛ INFEASIBLE محدود به خانواده‌های فعلی است."]).join("\n");$("job-meta").textContent+=" · "+(job.diagnosis?.families||[]).map(f=>`${f.family}: ${f.status}`).join(" · ");return;}
  $("plan-results").hidden=false;
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
@@ -69,7 +70,7 @@ $("plan-form").addEventListener("submit",async event=>{
 // The site workflow reuses canonical Backend views; no geometry is rebuilt here.
 document.addEventListener("site-job", event => {
  const job=event.detail;
- if(job.state==="COMPLETED" && job.options.length){clearResults();show(job);} else if(["QUEUED","RUNNING"].includes(job.state)){show(job);} else {$("job-status").textContent=job.state;$("job-error").textContent=job.error||"پلان تازه‌ای پذیرفته نشد؛ نتیجه قبلی حفظ شده است.";}
+ if(job.state==="COMPLETED" && job.options.length){clearResults();show(job);} else if(["QUEUED","RUNNING"].includes(job.state)){show(job);} else {show(job);}
 });
 function renderCAD(job){
  let row=document.getElementById(`cad-${job.id}`);if(!row){row=document.createElement("article");row.id=`cad-${job.id}`;$("cad-jobs").prepend(row);}row.replaceChildren();
@@ -81,3 +82,5 @@ function renderCAD(job){
  if(job.verification)row.append(text("p",`بازخوانی: ${job.verification.status} · خطای مختصات ${job.verification.max_coordinate_delta_m} m · شناسه‌ها ${job.verification.xdata_ids}`));
 }
 async function watchCAD(job){renderCAD(job);while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,500));job=await api(`/plan/cad/jobs/${job.id}`);renderCAD(job);}}
+
+document.addEventListener("sample-reset",()=>{clearResults();$("job-status").textContent="نمونه آماده مرور است؛ قیود را تأیید و سپس پلان تولید کنید.";});

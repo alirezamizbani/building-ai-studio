@@ -43,7 +43,9 @@ class PlanError(ValueError):
 
 
 def default_brief():
-    return json.loads((ROOT / "fixtures/plan_mvp/brief.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (ROOT / "fixtures/plan_mvp/brief.json").read_text(encoding="utf-8")
+    )
 
 
 def validate(data):
@@ -76,6 +78,40 @@ def validate(data):
     ):
         raise PlanError(400, "ابعاد داخلی از سقف ۲۰ متر بیشتر است.")
     return brief
+
+
+def explain_failure(brief, result):
+    reasons = []
+    site = brief.project.site
+    inner = (site.width_m - 2 * brief.exterior_wall_m) * (
+        site.length_m - 2 * brief.exterior_wall_m
+    )
+    minimum = sum(rule.min_area_m2 for rule in brief.spaces)
+    if minimum > inner:
+        reasons.append(
+            f"مجموع حداقل مساحت فضاها {minimum} مترمربع است؛ سطح داخل دیوار بیرونی فقط {inner} مترمربع است. ابعاد یا حداقل مساحت‌ها را خودتان بازبینی کنید."
+        )
+    left = brief.entry_center.x - brief.entry_clear_width_m / 2
+    right = brief.entry_center.x + brief.entry_clear_width_m / 2
+    if left < brief.exterior_wall_m or right > site.width_m - brief.exterior_wall_m:
+        reasons.append(
+            "دهانه ورودی از محدوده داخلی دیوار بیرون می‌زند؛ مرکز ورودی را با توجه به عرض دهانه و دیوار بازبینی کنید."
+        )
+    if any(o["solver"]["status"] == "UNKNOWN" for o in result["options"]):
+        reasons.append(
+            "حل‌گر در بودجه تعیین‌شده به نتیجه قطعی نرسید؛ این وضعیت اثبات ناممکن بودن نیست."
+        )
+    if not reasons:
+        reasons.append(
+            "در سه خانواده محدود این موتور پلان پذیرفته‌شده پیدا نشد؛ این نتیجه به همه طرح‌های معماری تعمیم ندارد."
+        )
+    return {
+        "reasons": reasons,
+        "families": [
+            {"family": o["family"], "status": o["solver"]["status"]}
+            for o in result["options"]
+        ],
+    }
 
 
 class PlanService:
@@ -112,7 +148,9 @@ class PlanService:
             ident = job_uuid.hex
             folder = self.root / ident
             folder.mkdir()
-            (folder / "brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
+            (folder / "brief.json").write_text(
+                brief.model_dump_json(), encoding="utf-8"
+            )
             if source_context is not None:
                 (folder / "source.json").write_text(
                     json.dumps(source_context, ensure_ascii=False), encoding="utf-8"
@@ -168,7 +206,16 @@ class PlanService:
         folder = self.root / ident
         env = {
             k: os.environ[k]
-            for k in ("PATH", "LANG", "LC_ALL", "TMPDIR", "TMP", "TEMP", "SYSTEMROOT", "WINDIR")
+            for k in (
+                "PATH",
+                "LANG",
+                "LC_ALL",
+                "TMPDIR",
+                "TMP",
+                "TEMP",
+                "SYSTEMROOT",
+                "WINDIR",
+            )
             if k in os.environ
         }
         env.update(
@@ -235,14 +282,22 @@ class PlanService:
                 )
             result = json.loads(result_path.read_text(encoding="utf-8"))
             if (folder / "source.json").is_file():
-                binding = json.loads((folder / "product/site-validation.json").read_text(encoding="utf-8"))
+                binding = json.loads(
+                    (folder / "product/site-validation.json").read_text(
+                        encoding="utf-8"
+                    )
+                )
                 if binding["status"] != "PASS":
-                    raise PlanError(500, "هندسه با زمین تأییدشده تطبیق ندارد؛ خروجی پذیرفته نشد.")
+                    raise PlanError(
+                        500, "هندسه با زمین تأییدشده تطبیق ندارد؛ خروجی پذیرفته نشد."
+                    )
             summary = self._summary(folder / "product", result)
             with self.lock:
                 job.update(
                     summary,
-                    limits=json.loads((folder / "limits.json").read_text(encoding="utf-8")),
+                    limits=json.loads(
+                        (folder / "limits.json").read_text(encoding="utf-8")
+                    ),
                     elapsed_seconds=time.monotonic() - started,
                     process_usage=process.usage(),
                 )
@@ -318,6 +373,12 @@ class PlanService:
             )
         return {
             "result": result,
+            "diagnosis": explain_failure(
+                PlanBrief.model_validate_json((root / "brief.json").read_bytes()),
+                result,
+            )
+            if not options
+            else None,
             "options": options,
             "history": history,
             "architecture_quality": "NEEDS_DESIGN_REVIEW",

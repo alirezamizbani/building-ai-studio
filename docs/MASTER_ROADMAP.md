@@ -1,5 +1,8 @@
 # نقشهٔ جامع Building AI Studio
 
+STUDIO-DIAG-01: IN_REVIEW رویfix/studio-diag-01 از01c6d0f؛[علتJob،اصلاحUXوپذیرشواقعی](studio-diag-01.md).
+50تست هدفمند وDWGبازخوانی‌شدهPASS؛بدونPush/Merge،CodexبستهNOT_TESTED.
+
 PRODUCT-INTEGRATION-02: IN_REVIEW, local integration of PR36/38 from d3dec605;
 [actual Windows DXF → Studio → AutoCAD → reopened DWG evidence](product-integration-02.md).
 No remote merge; combined branch CI and owner approval pending; Codex-closed NOT_TESTED.
