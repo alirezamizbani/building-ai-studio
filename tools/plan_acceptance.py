@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
@@ -95,13 +96,34 @@ def check_product(root):
     return checks
 
 
+def check_test_cases(cases, *, platform):
+    """Reject failures and skips, except the named Windows-only security cases on POSIX."""
+    windows_only = {
+        "test_windows_compares_birthtime_across_stat_apis[True]": "Windows stat APIs",
+        "test_windows_compares_birthtime_across_stat_apis[False]": "Windows stat APIs",
+        "test_directory_junction_is_rejected": "Windows directory reparse point",
+        "test_existing_writer_rejected_and_guard_released": "Windows mandatory sharing",
+        "test_guard_blocks_separate_process_and_allows_readers": "Windows mandatory sharing",
+    }
+    not_applicable = []
+    for case in cases:
+        assert case.find("error") is None and case.find("failure") is None, case.attrib
+        skipped = case.find("skipped")
+        if skipped is not None:
+            assert (
+                platform != "win32"
+                and case.get("classname") == "tests.test_dxf_file_job"
+                and case.get("name") in windows_only
+                and skipped.get("message") == windows_only[case.get("name")]
+            ), case.attrib
+            not_applicable.append(case.get("name"))
+    return not_applicable
+
+
 def check(root):
     cases = ElementTree.parse(root / "logs/tests.xml").findall(".//testcase")
     assert len(cases) >= 576, "Full current suite must run with the planner extra"
-    for case in cases:
-        assert not any(
-            case.find(tag) is not None for tag in ("skipped", "error", "failure")
-        )
+    not_applicable = check_test_cases(cases, platform=sys.platform)
     checks = check_product(root / "product")
     check_product(root / "repeat")
     for name in ("option-1", "option-2", "option-3", "version-2", "undo-restored"):
@@ -122,8 +144,9 @@ def check(root):
         negative[name] = {"status": status, "no_fabricated_geometry": True}
     return {
         "status": "ACCEPTANCE_PASS",
-        "tests_passed": len(cases),
-        "tests_skipped": 0,
+        "tests_passed": len(cases) - len(not_applicable),
+        "tests_skipped": len(not_applicable),
+        "platform_not_applicable_tests": not_applicable,
         "minimum_mvp": "PASS",
         "three_options": "PASS",
         "undo": "PASS",
