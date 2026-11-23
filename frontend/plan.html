@@ -1,20 +1,39 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Building AI Studio — پلان مفهومی</title><link rel="stylesheet" href="/plan/style.css"><script src="/plan/app.js" defer></script></head>
+<title>Building AI Studio — پلان مفهومی</title><link rel="stylesheet" href="/plan/style.css"><script src="/plan/app.js" defer></script><script src="/plan/site.js" defer></script></head>
 <body><header><a href="/">تحلیل نقشه DXF</a><span>Building AI Studio · مسیر محلی</span></header>
-<main><h1>از Brief تا پلان مفهومی</h1>
-<p class="notice">فقط یک طبقه، زمین مستطیلی و سه خانوادهٔ محدود. کیفیت معماری: <b>NEEDS_DESIGN_REVIEW</b>؛ نورگیری، شمال، مبلمان و مقررات: <b>UNVERIFIED</b>. هیچ اتصال نرم‌افزار مهندسی یا AI ادعا نمی‌شود.</p>
+<main><h1>از زمین و نیازهای شما تا پلان مفهومی</h1>
+<p class="notice">فقط یک طبقه، زمین مستطیلی و سه خانوادهٔ محدود. کیفیت معماری: <b>NEEDS_DESIGN_REVIEW</b>؛ نورگیری، شمال، مبلمان و مقررات: <b>UNVERIFIED</b>. ساخت DWG جدید در AutoCAD فقط با انتخاب صریح کاربر و فعال‌سازی اتصال محلی انجام می‌شود.</p>
+<p>مسیر کار: زمین ← نیازها ← تولید پلان ← AutoCAD و تأیید بازخوانی</p><button id="reset-sample" type="button">بازگرداندن نمونه آزمایش‌شده ۱۰×۸ متر</button><p id="sample-note" role="status"></p><section id="site-studio"><h2>درخواست طراحی</h2>
+<p>دامنه فعلی: زمین مستطیلی هم‌راستا با محور، ۴ تا ۲۰ متر و شبکه ۰٫۱ متر؛ یک طبقه، یک واحد مسکونی دوخوابه و شش فضای مشخص. پارکینگ و ساختمان چندطبقه پشتیبانی نمی‌شوند.</p>
+<p id="site-progress" role="status" aria-live="polite">۱. معرفی زمین ← ۲. تأیید مرز ← ۳. نیازها ← ۴. مرور و بررسی ← ۵. پلان</p>
+<p id="site-error" role="alert"></p><p id="previous-result" hidden>نتیجهٔ اجرای قبلی؛ مربوط به ورودی‌های فعلی نیست. فایل‌های قبلی تا پایان این نشست قابل دانلودند.</p>
+<div id="site-input"><label>درخواست شما (اختیاری؛ فقط ابعاد از الگوی محدود متن پیشنهاد می‌شود)
+<input id="request-text" placeholder="برای زمین ۱۰ در ۸ متر، یک واحد دوخوابه طراحی کن"></label>
+<div id="drop-site" tabindex="0"><label>فایل زمین DXF — بکشید و رها کنید یا انتخاب کنید <input id="site-file" type="file" accept=".dxf"></label><p>فقط یک مرز بستهٔ LWPOLYLINE مستطیلی، بدون منحنی و ارتفاع. واحد باید تأیید شود.</p></div>
+<fieldset><legend>یا ابعاد اعلام‌شده توسط شما — متر، بدون فایل</legend><label>عرض <input id="site-width" type="number" min="4" max="20" step="0.1"></label><label>طول <input id="site-length" type="number" min="4" max="20" step="0.1"></label><button id="site-dimensions" type="button">بررسی ابعاد</button></fieldset>
+<label>بارگذاری Brief ذخیره‌شده <input id="brief-load" type="file" accept=".json"></label></div>
+<section id="site-confirm" hidden><h3>بررسی زمین</h3><pre id="site-provenance"></pre><img id="site-image" alt="مرز واقعی زمین در دستگاه محلی">
+<div id="unit-question" hidden><label>واحد مختصات فایل چیست؟ <select id="site-unit"><option value="">انتخاب کنید؛ واحد حدس زده نمی‌شود</option value="mm">میلی‌متر</option><option value="cm">سانتی‌متر</option><option value="m">متر</option></select></label><button id="confirm-unit" type="button">اعمال واحد اعلام‌شده</button></div>
+<p>خروجی در مختصات محلی متر است؛ تبدیل از مختصات فایل همراه خروجی دانلود می‌شود. جهت شمال تأیید نشده است.</p><button id="confirm-site" type="button">مرز، ابعاد و واحد را تأیید می‌کنم</button></section>
+<section id="requirements" hidden><h3>نیازهای معماری — یک پرسش در هر مرحله</h3><p id="question-label"></p><div id="question-control"></div><button id="answer-next" type="button">ثبت پاسخ و ادامه</button><button id="answer-back" type="button">ویرایش پاسخ قبلی</button></section>
+<section id="brief-review" hidden><h3>مرور نیازها و قیود پیشنهادی</h3><p id="answer-summary"></p><p>مقادیر زیر پیشنهاد آزمایشی قابل ویرایش‌اند؛ ضابطهٔ ساختمانی یا خواستهٔ تأییدشدهٔ شما محسوب نمی‌شوند تا تأیید کنید.</p><p>حداقل: کمتر از این مساحت قبول نیست؛ هدف: مقدار ترجیحی؛ حداکثر: سقف مجاز. حداقل ≤ هدف ≤ حداکثر. حداقل ضلع: باریک‌ترین بعد مجاز؛ نسبت ابعاد: میزان کشیدگی فضا.</p><div class="scroll"><table><thead><tr><th>فضا</th><th>حداقل m²</th><th>هدف m²</th><th>حداکثر m²</th><th>حداقل ضلع m</th><th>حداکثر نسبت</th></tr></thead><tbody id="site-space-rules"></tbody></table></div><p>دیوار بیرونی ۰٫۲، داخلی ۰٫۱، گردش ۱٫۲ و دهانهٔ ۱ متر؛ نورگیری، مبلمان و مقررات UNVERIFIED.</p><button id="edit-answers" type="button">ویرایش پاسخ‌ها</button><button id="confirm-brief" type="button">تأیید نیازها و بررسی اولیه</button></section>
+<section id="site-feasibility" hidden><h3>امکان‌سنجی در دامنهٔ محدود</h3><p id="feasibility-result"></p><button id="site-generate" type="button">تولید پلان از همین زمین و نیازهای تأییدشده</button></section>
+<div id="site-downloads" class="downloads"></div><details id="brief-history" hidden><summary>نسخه‌ها و تفاوت‌های Brief</summary><pre id="brief-diff"></pre></details>
+<details><summary>بازخورد شما — ذخیره در فایل، بدون ارسال خصوصی</summary><label>کیفیت چیدمان، اندازه‌ها، دسترسی، راحتی و تغییر دلخواه<textarea id="feedback-text" rows="4"></textarea></label><button id="feedback-save" type="button">دانلود بازخورد</button></details></section>
+<details id="legacy-mode"><summary>تنظیمات پیشرفته / مسیر آزمایشی مستقیم Brief (مستقل از فایل زمین)</summary>
 <form id="plan-form"><fieldset><legend>زمین و ورودی — واحد متر</legend><div class="inputs">
 <label>عرض زمین <input id="width" type="number" min="4" max="20" step="0.1" required></label>
 <label>طول زمین <input id="length" type="number" min="4" max="20" step="0.1" required></label>
 <label>مختصات X ورودی در لبهٔ Y=0 <input id="entry" type="number" min="0.1" max="20" step="0.1" required></label>
 <label>بودجهٔ هر خانواده (ثانیه، حداکثر ۵) <input id="budget" type="number" min="0.000000001" max="5" step="any" required></label></div></fieldset>
-<fieldset><legend>قیود صریح فضاها — فرض آزمایشی، نه ضابطهٔ ساختمانی</legend><div class="scroll"><table><thead><tr><th>فضا</th><th>حداقل m²</th><th>هدف m²</th><th>حداکثر m²</th><th>حداقل ضلع m</th><th>حداکثر نسبت</th></tr></thead><tbody id="space-inputs"></tbody></table></div></fieldset>
+<fieldset><legend>قیود صریح فضاها — فرض آزمایشی، نه ضابطهٔ ساختمانی</legend><p>حداقل: کمتر از این مساحت قبول نیست؛ هدف: مقدار ترجیحی؛ حداکثر: سقف مجاز. حداقل ≤ هدف ≤ حداکثر. حداقل ضلع: باریک‌ترین بعد مجاز؛ نسبت ابعاد: میزان کشیدگی فضا.</p><div class="scroll"><table><thead><tr><th>فضا</th><th>حداقل m²</th><th>هدف m²</th><th>حداکثر m²</th><th>حداقل ضلع m</th><th>حداکثر نسبت</th></tr></thead><tbody id="space-inputs"></tbody></table></div></fieldset>
 <details><summary>فرض‌ها و محدودیت‌های ثابت این مسیر</summary><ul id="assumptions"></ul><p>شبکه ۰٫۱ متر؛ دیوار بیرونی ۰٫۲ و داخلی ۰٫۱ متر؛ راهروی ۱٫۲ متر و دهانهٔ ۱ متر. این اندازه‌ها تأیید دسترس‌پذیری نیستند. حافظه موقت: حداکثر ۸ Job، یک اجرا در هر لحظه؛ پس از توقف سرور داده‌ها حذف می‌شوند. خروجی‌ها را دانلود کنید.</p></details>
-<button id="generate" type="submit" disabled>تولید پلان</button></form>
+<button id="generate" type="submit" disabled>تولید پلان</button></form></details>
 <section class="job"><h2>وضعیت واقعی Job</h2><p id="job-status" role="status" aria-live="polite">در حال دریافت Brief از Backend…</p><p id="job-error" role="alert"></p><p id="job-meta"></p><div id="job-downloads"></div></section>
 <section id="plan-results" hidden><h2>مقایسهٔ گزینه‌های پذیرفته‌شدهٔ هندسی</h2><p id="acceptance-note"></p><div id="plan-cards"></div></section>
+<section><h2>خروجی‌های پایدار AutoCAD</h2><p id="cad-availability">در حال بررسی اتصال فعال‌شده…</p><div id="cad-jobs" aria-live="polite"></div></section>
 <section id="versions" hidden><h2>نسخهٔ تغییرکرده و Diff واقعی Backend</h2><p id="version-note"></p><p id="version-ids"></p><img id="version-image" alt="نسخهٔ تغییرکردهٔ واقعی"><details><summary>فهرست تغییرات داده</summary><pre id="version-diff"></pre></details><div id="version-downloads"></div></section>
 <section><h2>حدود نسخه‌بندی این رابط</h2><p>نمایش نسخهٔ تغییرکرده و Diff از خروجی واقعی Backend است. ویرایش آزاد نسخه و Undo تعاملی: <strong>DEFERRED</strong>. Undo خودکار آزمایشی موتور به‌معنای Undo تعاملی در این رابط نیست.</p><button id="undo" disabled title="DEFERRED: عملیات Undo تعاملی Backend در این مأموریت ارائه نشده است">Undo تعاملی — DEFERRED</button></section>
 </main></body></html>

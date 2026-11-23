@@ -49,6 +49,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           uv run --extra plan python -m building_ai.contracts.schema_export --check | Tee-Object studio-evidence/schema.stdout
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Portable CAD contracts and independent verification (no AutoCAD on hosted CI)
+        shell: pwsh
+        run: |
+          uv run --no-sync --extra plan pytest -q tests/test_autocad.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Native Job Objects, real solver, secure HTTP and Chrome
         shell: pwsh
         run: |

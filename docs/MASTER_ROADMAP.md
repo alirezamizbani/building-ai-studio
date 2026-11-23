@@ -1,5 +1,22 @@
 # نقشهٔ جامع Building AI Studio
 
+STUDIO-DIAG-01: IN_REVIEW رویfix/studio-diag-01 از01c6d0f؛[علتJob،اصلاحUXوپذیرشواقعی](studio-diag-01.md).
+50تست هدفمند وDWGبازخوانی‌شدهPASS؛بدونPush/Merge،CodexبستهNOT_TESTED.
+
+PRODUCT-INTEGRATION-02: IN_REVIEW, local integration of PR36/38 from d3dec605;
+[actual Windows DXF → Studio → AutoCAD → reopened DWG evidence](product-integration-02.md).
+No remote merge; combined branch CI and owner approval pending; Codex-closed NOT_TESTED.
+
+## CAD-04 — 2026-11-22 — IN_REVIEW / پذیرش کامل BLOCKED
+
+مالک08 آداپتور CAD،10 کنترل مستقل،02 Job/Windows،03 دکمه Studio؛ مدل/تاریخچه05 موجود.
+شاخه مستقل `feature/cad-04-studio-autocad` از main `d3dec605`؛ [راهنما و شواهد](cad-04.md).
+UI واقعی → خواب۱۴٫۰۸m² → COM → DWG جدید → بازگشایی/بازخوانی PASS،۱۵XData،اختلاف۰m در1e-8m.
+تکرار امن و بازیابی پس از اجرای مجدد Studio PASS؛ فایل‌های قبلی با هش یکسان محفوظ.
+اجرای پس از بستن خود Codex NOT_TESTED؛ full suite بومی Windows دارای شکست‌های ثبت‌شده main است.
+بدون ادغام یا اعلام DONE؛ [PR38 — Draft](https://github.com/alirezamizbani/building-ai-studio/pull/38).
+CI مستقل Linux/Windows در همان PR پیگیری می‌شود. توسعه مرحله بعد مجاز نشده است.
+
 مرجع رسمی و یگانهٔ دامنه، برنامه و وضعیت مأموریت‌ها. وضعیت main در PRODUCT-INTEGRATION-01 (2026-11-16): `fa6217a`؛ #30 و موتور محدود #29 ادغام شده‌اند، دو کاتالوگ Schema برای ۱۷ مدل، Ruff و **۵۳۸ آزمون پایه + ۳۸ Skip اختیاری آشکار** در Foundation؛ [پذیرش اختصاصی main: ۵۷۶ موفق، صفر Skip](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43898898041). خط پایهٔ ۴۰۰ آزمون در `44d1e76` [سابقهٔ تاریخی](https://github.com/alirezamizbani/building-ai-studio/actions/runs/43310459035) است. کد PRهای باز هنوز main نیست. [نمایهٔ وضعیت](PROJECT_STATE.md) · [درخت موجود/هدف](SYSTEM_ARCHITECTURE.md) · [ممیزی شواهد](architecture/ARCH-TREE-01.md).
 
 ## دامنه و جهت وابستگی
@@ -210,3 +227,13 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 است؛ [رکورد زندهٔ #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
 مرجع SHA ادغام و اجرای نهایی است. پس از موفقیت گیت‌ها فقط ادغام مجاز و کنترل
 main انجام شود؛ کیفیت معماری تأیید نشده و Undo تعاملی DEFERRED باقی است.
+
+
+
+DXF-SECURITY-FIX-02 — 2026-11-23: local fix/dxf-security-fix-02 from d3dec605; owner02 secure DXF read. Windows41 passed/4 symlink skips; Linux NOT_TESTED, overall acceptance BLOCKED. [Evidence and safety boundary](dxf-security-fix-02.md). No push/merge; PR37/39 unchanged.
+
+DXF-SECURITY-CI-03 — 2026-11-23: IN_REVIEW preparation on fix/dxf-security-fix-02. Existing DXF File Job extended to Linux/Windows with mandatory applicable-test gate; exact-head CI and independent security review pending in the dedicated Draft PR. No merge; PR37/39 unchanged. [Report](dxf-security-fix-02.md).
+
+DXF-SECURITY-CI-03: [Draft PR40](https://github.com/alirezamizbani/building-ai-studio/pull/40), IN_REVIEW. Security matrix45185406806 passed Windows45/0 skips and Linux40/5 Windows-only skips. Narrow general acceptance reporter compatibility preserves failures/applicable-skip rejection; final-head CI/review recorded in PR. Main/PR37/39 not changed; no merge.
+
+FINAL-STABILIZATION-04 — IN_REVIEW: independent combined PR39+PR40+5fe8a7c candidate; owners02/03/08/10. Actual local product API→AutoCAD/reopen/readback PASS; hosted realCAD and Codex-closed NOT_TESTED. Exact-head combined CI and gated sequential merges pending. [Evidence](final-stabilization-04.md).

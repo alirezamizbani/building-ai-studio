@@ -1,0 +1,66 @@
+name: Confirmed site to real plan
+on:
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - 'gateway/**'
+      - 'src/**'
+      - 'tests/test_site*'
+      - 'fixtures/site_to_plan/**'
+      - 'scripts/site-to-plan-acceptance.cjs'
+      - 'tools/*site*'
+      - '.github/workflows/site-to-plan.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-to-plan-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  site:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 7
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Locked dependencies and site workflow tests
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+          mkdir -p site-evidence
+          uv run --extra plan ruff check . | tee site-evidence/ruff.stdout
+          uv run --extra plan python -m building_ai.contracts.schema_export --check | tee site-evidence/schema.stdout
+          uv run --extra plan python -m pytest tests/test_site_boundary.py tests/test_site_binding.py tests/test_site_service.py tests/test_site_http.py -q --junitxml=site-evidence/tests.xml | tee site-evidence/tests.stdout
+          uv run --extra plan python -c 'from xml.etree import ElementTree as E; cs=E.parse("site-evidence/tests.xml").findall(".//testcase"); assert cs and all(not any(c.find(t) is not None for t in ("skipped","failure","error")) for c in cs)'
+      - name: Real Chrome, source confirmation, solver and downloaded DXF readback
+        run: |
+          npm install --prefix "$RUNNER_TEMP/site-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/site-browser/node_modules/playwright-core"
+          uv run --no-sync --extra plan python tools/site_studio_acceptance.py
+          cp fixtures/site_to_plan/translated-mm.dxf site-evidence/sample-site.dxf
+          cp docs/master-arch-01/manual-test.md site-evidence/README.md
+          cp docs/master-arch-01/report.md site-evidence/mission-report.md
+      - name: Download visual report, source, models, CAD, Brief and feedback
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MASTER-ARCH-01-${{ matrix.os }}-${{ github.run_id }}
+          path: site-evidence/
+          retention-days: 7
+          if-no-files-found: error
