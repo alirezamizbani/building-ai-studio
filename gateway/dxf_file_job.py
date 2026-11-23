@@ -6,6 +6,7 @@ import os
 import stat
 import sys
 from collections.abc import Sequence
+from contextlib import contextmanager
 from hmac import compare_digest
 from pathlib import Path
 from unicodedata import category
@@ -34,8 +35,58 @@ def _validate_filename(filename: str) -> None:
         raise ValueError("Expected a standalone DXF filename")
 
 
-def _snapshot(info: os.stat_result) -> tuple[int, ...]:
-    return info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+def _snapshot(info: os.stat_result, *, cross_api: bool = False) -> tuple[int, ...]:
+    identity = (
+        info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns,
+        getattr(info, "st_reparse_tag", 0),
+    )
+    if sys.platform == "win32":
+        # Windows path and handle queries can expose different values as ctime.
+        # Compare creation time across APIs and check ctime within each API.
+        times = (info.st_birthtime_ns,)
+        return identity + times if cross_api else identity + times + (info.st_ctime_ns,)
+    return identity + (info.st_ctime_ns,)
+
+
+@contextmanager
+def _windows_read_guard(path: Path):
+    """Deny concurrent writes/deletes before taking the first path snapshot.
+
+    Windows sharing checks also reject an already-open writer or writable mapping.
+    Keep this handle alive through verification; never fall back to an unlocked read.
+    """
+    if sys.platform != "win32":
+        yield None
+        return
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    create = kernel.CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+                       wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    close = kernel.CloseHandle
+    close.argtypes = [wintypes.HANDLE]
+    close.restype = wintypes.BOOL
+    # GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, OPEN_REPARSE_POINT.
+    handle = create(str(path), 0x80000000, 1, None, 3, 0x00200000, None)
+    if handle == wintypes.HANDLE(-1).value:
+        raise ValueError("Input cannot be secured for reading") from ctypes.WinError(
+            ctypes.get_last_error()
+        )
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except BaseException:
+        close(handle)
+        raise
+    try:
+        yield os.fstat(fd)
+    except OSError as error:
+        raise ValueError("Input changed during reading") from error
+    finally:
+        os.close(fd)
 
 
 def _read_input(input_dir: Path, filename: str) -> bytes:
@@ -43,11 +94,20 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
     root = Path(os.path.abspath(input_dir))
     if root.resolve(strict=True) != root or not root.is_dir():
         raise ValueError("Input directory must be a real directory without symbolic links")
+    with _windows_read_guard(root / filename) as guarded:
+        return _read_checked_input(root, filename, guarded)
+
+
+def _read_checked_input(root: Path, filename: str, guarded: os.stat_result | None) -> bytes:
     path = root / filename
     original_directory = root.stat()
     before = path.lstat()
     if not stat.S_ISREG(before.st_mode) or getattr(before, "st_reparse_tag", 0):
         raise ValueError("Input must be a regular file without symbolic links")
+    if guarded is not None and _snapshot(guarded, cross_api=True) != _snapshot(
+        before, cross_api=True
+    ):
+        raise ValueError("Input changed before reading")
     if before.st_size > MAX_INPUT_BYTES:
         raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
 
@@ -62,17 +122,27 @@ def _read_input(input_dir: Path, filename: str) -> bytes:
         finally:
             os.close(directory)
     else:
-        fd = os.open(path, flags)
+        try:
+            fd = os.open(path, flags)
+        except OSError as error:
+            raise ValueError("Input changed before reading") from error
 
     with os.fdopen(fd, "rb") as stream:
-        if _snapshot(os.fstat(fd)) != _snapshot(before):
+        opened = os.fstat(fd)
+        if _snapshot(opened, cross_api=True) != _snapshot(before, cross_api=True):
             raise ValueError("Input changed before reading")
         data = stream.read(MAX_INPUT_BYTES + 1)
         if len(data) > MAX_INPUT_BYTES:
             raise ValueError(f"Input exceeds {MAX_INPUT_BYTES} bytes")
+        if sys.platform == "win32":
+            # Windows stat results can retain the original timestamps after an
+            # in-place rewrite. Verify the bounded bytes on the same handle too.
+            stream.seek(0)
+            if stream.read(MAX_INPUT_BYTES + 1) != data:
+                raise ValueError("Input changed during reading")
         if (
             len(data) != before.st_size
-            or _snapshot(os.fstat(fd)) != _snapshot(before)
+            or _snapshot(os.fstat(fd)) != _snapshot(opened)
             or _snapshot(path.lstat()) != _snapshot(before)
             or not os.path.samestat(original_directory, root.stat())
             or root.resolve(strict=True) != root

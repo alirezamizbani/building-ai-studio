@@ -226,17 +226,9 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 main انجام شود؛ کیفیت معماری تأیید نشده و Undo تعاملی DEFERRED باقی است.
 
 
-## MASTER-ARCH-01 — نخستین مسیر زمین تا پلان (2026-11-17)
 
-وضعیت مأموریت **IN_REVIEW**، شاخهٔ مستقل `product/master-arch-01` از main `d3dec60599a558304c089347352204d129c878fd`؛ قابلیت جدید هنوز main نیست. #31/#32 اکنون ادغام‌شده‌اند؛ وضعیت‌های قدیمی بالا دربارهٔ بازبودنشان تاریخی‌اند. [گزارش شواهد](master-arch-01/report.md) و [بستهٔ آزمون دستی Windows](master-arch-01/manual-test.md) مرجع همین تحویل‌اند، نه نقشهٔ راه موازی.
+DXF-SECURITY-FIX-02 — 2026-11-23: local fix/dxf-security-fix-02 from d3dec605; owner02 secure DXF read. Windows41 passed/4 symlink skips; Linux NOT_TESTED, overall acceptance BLOCKED. [Evidence and safety boundary](dxf-security-fix-02.md). No push/merge; PR37/39 unchanged.
 
-اولویت فوریِ مأموریت جدید: DXF مستطیلیِ همان زمین → تأیید واحد/مرز → پاسخ مرحله‌ای → Brief05 → بررسی اولیهٔ صادقانه → موتور08 موجود → کنترل10 → نما و CAD واقعی. مالکیت‌ها 02/03/04/05/08/10 حفظ و موتور/قرارداد01 بدون تغییر مانده‌اند. شواهد محلی637 آزمون بدونSkip و مرورگر واقعی سه‌گزینه/DXF؛ پذیرش دستی صاحب محصول هنوز انجام نشده و مأموریت اولین محصول قابل آزمون **DONE نیست**. NEEDS_DESIGN_REVIEW، UNVERIFIED و Undo تعاملیDEFERRED حفظ می‌شوند.
+DXF-SECURITY-CI-03 — 2026-11-23: IN_REVIEW preparation on fix/dxf-security-fix-02. Existing DXF File Job extended to Linux/Windows with mandatory applicable-test gate; exact-head CI and independent security review pending in the dedicated Draft PR. No merge; PR37/39 unchanged. [Report](dxf-security-fix-02.md).
 
-#33/#34/#35/#25 همچنان پیشنهاد/کار مستقل درPR هستند، خودکار ادغام/جایگزین نشده‌اند. برنامهٔ جاری با QUALITY-FIRST تعارض ندارد: کنترل مستقل ورودی/هندسه/DXF و بازبینی انسانی، دروازهٔ تحویل فعلی‌اند؛ هیچ شناسهٔ تاریخی حذف، تغییرشماره یا بدون تصمیم DONE نشده است.
-
-پس از تحویل این نسخه، **توقف برای بازخورد دستی**؛ سه بهبود پیشنهادی کم‌هزینه: رفع مشکلات مشاهده‌شدهٔ تعامل/ابعاد (اول)، توسعهٔ Benchmark کیفیت/دسترسی بر مدل05 (دوم)، و اصلاح نسخه‌دار/Undo تعاملی با تأیید مستقل (سوم). هرکدام مأموریت و پذیرش مستقل می‌خواهد.
-
-برنامهٔ آینده حفظ است: چندطبقه/چندواحد و هستهٔ پله/آسانسور وابسته به توسعهٔ مدل05 و Benchmark10؛ پارکینگ/رمپ وابسته به هندسهٔ ظرفیت/مانور/تراز و دادهٔ مستند مقررات؛ 2D/3D/نما/IFC از همان05 و Adapter08 با مجوز مناسب؛ AutoCADLive/Revit2024 وابسته به محیط واقعی مجاز، تأیید صاحب محصول و read-back؛ حافظه/یادگیری07 وابسته به بازخورد/Benchmark و خط‌پایه، نه آموزش بی‌داده. سازه09، برق و تأسیسات آینده محفوظ‌اند و فعلاً توسعهٔ سنگین ندارند. این بخش مجوز اجرای آن مراحل نیست.
-
-
-شاهد تحویل PR36: پذیرش Linux637/zeroSkip، Site-to-Plan39 در هر OS، Windows66 و مرورگر/DXF قدیمی در [کامیت2a32cbf و Actions](https://github.com/alirezamizbani/building-ai-studio/pull/36/checks) موفق‌اند؛ [جزئیات](master-arch-01/report.md#ثبت-پذیرش-ci-پس-از-اصلاح). منبع بعضی مأموریت‌های نامشخص QUALITY-FIRST همچون #35 **NEEDS_DECISION/PARTIAL** می‌ماند؛ تطبیق کامل آن‌ها بدون منبع ادعا نشده و سؤال قبلاً ثبت‌شده تکرار نمی‌شود. این ابهام مجوز حذف/تغییر شناسه‌ها نیست.
+DXF-SECURITY-CI-03: [Draft PR40](https://github.com/alirezamizbani/building-ai-studio/pull/40), IN_REVIEW. Security matrix45185406806 passed Windows45/0 skips and Linux40/5 Windows-only skips. Narrow general acceptance reporter compatibility preserves failures/applicable-skip rejection; final-head CI/review recorded in PR. Main/PR37/39 not changed; no merge.
