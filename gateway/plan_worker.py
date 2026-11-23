@@ -43,6 +43,20 @@ def main():
 
     brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
     report = run_job(brief, args.output)
+    source_path = args.brief.parent / "source.json"
+    if source_path.is_file():
+        from building_ai.verification.site_plan import check_site_binding
+
+        context = json.loads(source_path.read_text(encoding="utf-8"))
+        models = list(args.output.glob("option-*/model.json"))
+        models += list(args.output.glob("version-2/model.json"))
+        models += list(args.output.glob("undo-restored/model.json"))
+        original = args.brief.parent / "source.dxf"
+        binding = check_site_binding(brief, context, models, original_bytes=original.read_bytes() if original.is_file() else None)
+        (args.output / "source.json").write_text(json.dumps(context, ensure_ascii=False), encoding="utf-8")
+        (args.output / "site-validation.json").write_text(json.dumps(binding, indent=2), encoding="utf-8")
+        if binding["status"] != "PASS":
+            return 3
     print(json.dumps(report))
     return 0 if report["accepted_plan_count"] else 2
 

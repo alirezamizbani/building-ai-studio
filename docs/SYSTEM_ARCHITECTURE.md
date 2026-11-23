@@ -1,5 +1,7 @@
 # System architecture — physical and target trees
 
+Current live checkpoint (2026-11-17): main `d3dec605` contains accepted #31 Studio and #32 native Windows confinement; older IN_PR labels for those two below are historical. MASTER-ARCH-01 remains **IN_PR** on `product/master-arch-01`:04 `drawing/site_boundary.py` →05 `building_model/site_session.py` (adapter to existing canonical Brief) →02 `gateway/site_service.py` / existing PlanService →08 unchanged solver/export →10 `verification/site_plan.py` plus unchanged plan/DXF checks →03 `frontend/site.js` / existing model views. No eleventh module, alternative building model or domain-specific06 was added. See [current state](PROJECT_STATE.md#current-checkpoint--master-arch-01-2026-11-17-utc) and [bounded evidence](master-arch-01/report.md).
+
 Companion to [ownership boundaries](architecture-boundaries.md), not a competing roadmap. Status vocabulary here describes capability location: **IN_MAIN**, **IN_PR**, **PLANNED**, **BLOCKED**, **REJECTED**. It does not replace mission states such as IN_REVIEW/DONE in [MASTER_ROADMAP](MASTER_ROADMAP.md). Historical runtime-tree snapshot `3416e184`; current main `fa6217a` includes #30 knowledge documents and merged bounded #29 planner/model/verification. Original PR heads and complete tracked source tree: [AS_IS audit](architecture/ARCH-TREE-01.md).
 
 ## Product intent and runtime boundary
