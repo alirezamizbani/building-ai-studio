@@ -48,9 +48,26 @@ and [executed engine comparison / license boundaries](docs/plan-mvp/engines.md).
 
 ## Studio محلی پلان — PRODUCT-INTEGRATION-01
 
+اتصال اختیاری CAD-04 به AutoCAD 2026 در Windows: [راهنمای اجرا و شواهد](docs/cad-04.md).
+پس از `uv sync --locked --extra plan --extra cad`:
+
+```powershell
+.\.venv\Scripts\python.exe -m gateway.dxf_web_app --plan-studio --autocad --port 8765
+```
+
+در `/plan/` حداقل و هدف خواب A را ۱۴ قرار دهید، پلان بسازید و «ساخت در AutoCAD» را در کارت
+گزینه پذیرفته‌شده انتخاب کنید. AutoCAD باید با همان حساب عادی کاربر باز و آماده باشد.
+DWG جدید و مدل/گزارش بازخوانی در `Documents/BuildingAIStudio/cad` پایدار می‌مانند؛
+`--cad-output` مسیر را تعیین می‌کند. آزمون پس از بستن خود Codex هنوز NOT_TESTED است.
+
 ```bash
 uv sync --locked --extra plan
 uv run --extra plan python -m gateway.dxf_web_app --plan-studio --port 8765
 ```
 
 در main پذیرفته‌شدهٔ #31، `http://127.0.0.1:8765/plan/` فرم واقعی، Job، سه SVG و دانلود مدل/DXF/گزارش را دارد. [دامنه، محدودیت امنیت/منابع، شواهد و DEFERREDهای نسخه‌بندی](docs/plan-studio.md). بدون این flag، رابط DXF قبلی حفظ است. Undo تعاملی غیرفعال است؛ نمایش نسخه/Diff نمونه از Backend می‌آید. شواهد پایهٔ #31 مربوط به Linux/POSIX است. [پذیرش بومی Windows در PR وابستهٔ #32](docs/plan-windows.md) با Job Objects و Runner واقعی به‌صورت مستقل ثبت می‌شود؛ نصب روی لپ‌تاپ شخصی، بستهٔ EXE و کنترل نرم‌افزارها ادعا نمی‌شود.
+
+
+### آزمون دستی زمین تا پلان — MASTER-ARCH-01 (شاخهٔ مستقل، IN_REVIEW)
+
+[راهنمای Windows و فایل نمونه](docs/master-arch-01/manual-test.md)؛ [شواهد و مرز پذیرش](docs/master-arch-01/report.md). جریان جدید فایل زمین مستطیلی را به Brief و همان موتور موجود متصل می‌کند؛ هنوز main نیست. کیفیت معماری NEEDS_DESIGN_REVIEW، شمال/نورگیری/مقررات UNVERIFIED و Undo تعاملی DEFERRED است. نسخهٔ Cloud localhost لینک عمومی محصول نیست؛ Artifact ثابت نیز چت زنده نیست.
