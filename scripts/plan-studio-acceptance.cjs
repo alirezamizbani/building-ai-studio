@@ -24,6 +24,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
   for(const img of await page.locator('.plan-card img').all()){await img.waitFor({state:'visible'});assert.ok(await img.evaluate(i=>i.complete&&i.naturalWidth>0));}
   const job=await (await page.request.get(base+'/plan/jobs/'+start.id)).json();
+  assert.equal(job.id,start.id);
   assert.equal(job.options.length,3);assert.equal(job.result.three_options_acceptance,'PASS');
   assert.deepEqual(job.transitions,['QUEUED','RUNNING','COMPLETED']);
   assert.equal(job.interactive_undo,'DEFERRED');assert.equal(await page.locator('#undo').isDisabled(),true);
@@ -54,18 +55,45 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();
   assert.equal(await page.locator('.plan-card').count(),0);assert.match(await page.locator('#job-error').textContent(),/400/);
   await page.screenshot({path:path.join(out,'04-invalid-brief.png'),fullPage:true});
+  async function noSolution(submitted,expected){
+   assert.match(submitted.id,/^[a-f0-9]{32}$/);
+   const deadline=Date.now()+90000;let current;
+   do{
+    const response=await page.request.get(base+'/plan/jobs/'+submitted.id);assert.equal(response.status(),200);
+    current=await response.json();assert.equal(current.id,submitted.id);
+    if(!['QUEUED','RUNNING'].includes(current.state))break;
+    await page.waitForTimeout(100);
+   }while(Date.now()<deadline);
+   assert.equal(current.state,'NO_SOLUTION');assert.equal(current.result.status,expected);
+   assert.equal(current.options.length,0);assert.equal(current.result.accepted_plan_count,0);
+   const statuses=current.result.options.map(o=>o.solver.status);assert.equal(statuses.length,3);
+   assert.ok(statuses.every(s=>s==='UNKNOWN'||s==='INFEASIBLE'));
+   if(expected==='UNKNOWN')assert.ok(statuses.includes('UNKNOWN'));
+   else assert.ok(statuses.every(s=>s==='INFEASIBLE'));
+   // Wait for the terminal rendering of THIS Job, never a previous Job's message.
+   await page.locator('#job-meta').filter({hasText:submitted.id}).filter({hasText:'NO_SOLUTION'}).waitFor({timeout:15000});
+   assert.match(await page.locator('#job-status').textContent(),/[\u0600-\u06ff]/);
+   const explanation=await page.locator('#job-error').textContent();assert.match(explanation,/[\u0600-\u06ff]/);
+   assert.ok(current.diagnosis.reasons.length>0);
+   for(const reason of current.diagnosis.reasons)assert.ok(explanation.includes(reason));
+   assert.deepEqual(current.diagnosis.families.map(f=>f.status),statuses);
+   assert.equal(await page.locator('.plan-card').count(),0);assert.ok(await page.locator('#plan-results').isHidden());
+   assert.equal(await page.locator('.plan-card button:not([disabled])').count(),0);
+   assert.equal(await page.locator('.plan-card img').count(),0);
+   return current;
+  }
   await page.locator('#living-target_area_m2').fill('24');await page.locator('#budget').fill('0.000000001');
   const unknownStart=await (await run()).json();
-  await page.locator('#job-status').filter({hasText:'NO_SOLUTION · UNKNOWN'}).waitFor({timeout:90000});
-  assert.equal(await page.locator('.plan-card').count(),0);
-  await fs.writeFile(path.join(out,'unknown-job.json'),JSON.stringify(await (await page.request.get(base+'/plan/jobs/'+unknownStart.id)).json(),null,2));
+  assert.notEqual(unknownStart.id,start.id);
+  const unknown=await noSolution(unknownStart,'UNKNOWN');
+  await fs.writeFile(path.join(out,'unknown-job.json'),JSON.stringify(unknown,null,2));
   await page.screenshot({path:path.join(out,'05-unknown.png'),fullPage:true});
   await page.locator('#budget').fill('5');
   for(const f of ['min_area_m2','target_area_m2','max_area_m2'])await page.locator('#living-'+f).fill('100');
   const impossible=await (await run()).json();
-  await page.locator('#job-status').filter({hasText:'NO_SOLUTION · INFEASIBLE'}).waitFor({timeout:90000});
-  assert.equal(await page.locator('.plan-card').count(),0);
-  await fs.writeFile(path.join(out,'infeasible-job.json'),JSON.stringify(await (await page.request.get(base+'/plan/jobs/'+impossible.id)).json(),null,2));
+  assert.notEqual(impossible.id,unknownStart.id);assert.notEqual(impossible.id,start.id);
+  const infeasible=await noSolution(impossible,'INFEASIBLE');
+  await fs.writeFile(path.join(out,'infeasible-job.json'),JSON.stringify(infeasible,null,2));
   await page.screenshot({path:path.join(out,'06-infeasible.png'),fullPage:true});
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:23,
