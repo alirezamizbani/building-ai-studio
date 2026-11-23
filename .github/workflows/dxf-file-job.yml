@@ -6,6 +6,8 @@ on:
       - gateway/dxf_file_job.py
       - gateway/fixtures/multi-line.dxf
       - tests/test_dxf_file_job.py
+      - tests/test_dxf_input.py
+      - tests/test_dxf_web_app.py
       - .github/workflows/dxf-file-job.yml
       - src/building_ai/drawing/**
 
@@ -14,8 +16,17 @@ permissions:
 
 jobs:
   dxf-file-job:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,15 +41,39 @@ jobs:
         run: uv python install 3.12
       - name: Install locked dependencies
         run: uv sync --locked
+      - name: Targeted security tests and checks
+        run: |
+          mkdir -p dxf-security-evidence
+          uv run ruff check gateway/dxf_file_job.py tests/test_dxf_file_job.py
+          uv run python -m pytest tests/test_dxf_file_job.py tests/test_dxf_input.py tests/test_dxf_web_app.py -q --junitxml=dxf-security-evidence/tests.xml | tee dxf-security-evidence/tests.stdout
+      - name: Require every applicable security test (including symlinks)
+        run: |
+          uv run python - <<'PY'
+          import sys
+          from xml.etree import ElementTree as E
+          cases = E.parse('dxf-security-evidence/tests.xml').findall('.//testcase')
+          assert cases
+          allowed = set() if sys.platform == 'win32' else {
+              'Windows stat APIs', 'Windows directory reparse point',
+              'Windows mandatory sharing',
+          }
+          for case in cases:
+              assert case.find('failure') is None and case.find('error') is None, case.attrib
+              skipped = case.find('skipped')
+              assert skipped is None or skipped.get('message') in allowed, case.attrib
+          print('All applicable security tests executed successfully')
+          PY
       - name: Inspect the repository integration fixture
         run: uv run python -m gateway.dxf_file_job --input-dir gateway/fixtures --filename multi-line.dxf --output-dir dxf-file-output
       - name: Upload geometry report and manifest
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dxf-file-report
+          name: dxf-file-report-${{ matrix.os }}
           path: |
             dxf-file-output/dxf-input-manifest.json
             dxf-file-output/dxf-analysis.json
             dxf-file-output/dxf-analysis-manifest.json
+            dxf-security-evidence/
           if-no-files-found: error
           retention-days: 1

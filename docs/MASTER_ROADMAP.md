@@ -210,3 +210,8 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 است؛ [رکورد زندهٔ #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
 مرجع SHA ادغام و اجرای نهایی است. پس از موفقیت گیت‌ها فقط ادغام مجاز و کنترل
 main انجام شود؛ کیفیت معماری تأیید نشده و Undo تعاملی DEFERRED باقی است.
+
+
+DXF-SECURITY-FIX-02 — 2026-11-23: local fix/dxf-security-fix-02 from d3dec605; owner02 secure DXF read. Windows41 passed/4 symlink skips; Linux NOT_TESTED, overall acceptance BLOCKED. [Evidence and safety boundary](dxf-security-fix-02.md). No push/merge; PR37/39 unchanged.
+
+DXF-SECURITY-CI-03 — 2026-11-23: IN_REVIEW preparation on fix/dxf-security-fix-02. Existing DXF File Job extended to Linux/Windows with mandatory applicable-test gate; exact-head CI and independent security review pending in the dedicated Draft PR. No merge; PR37/39 unchanged. [Report](dxf-security-fix-02.md).
