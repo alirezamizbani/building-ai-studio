@@ -1,5 +1,7 @@
 # ARCH-BRAIN-02 — IN_REVIEW / PARTIAL
 
+Draft [PR44](https://github.com/alirezamizbani/building-ai-studio/pull/44), base unmerged PR43; no merge.
+
 2026-11-24; branch feature/arch-brain-02; explicitly dependent on PR43 head5499676d33b0765ede0c706f06b15343f6c25dce (PR41/43 still unmerged). No merge or global configuration change. All controllable new environments/caches/artifacts under H:/alie. Installed base Python on C is used read-only.
 
 ## Implemented / ownership
