@@ -22,11 +22,13 @@ _ASSETS = {
 
 def create_server(
     port: int, *, plan_studio: bool = False, cad_output: Path | None = None,
-    engine_result: Path | None = None
+    engine_result: Path | None = None, engine_output: Path | None = None, engine_config: Path | None = None
 ) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     from .engine_preview import engine_page, preview_snapshot
+    from .engine_service import EngineService
 
+    engines = EngineService(engine_output, json.loads(engine_config.read_text(encoding="utf-8")) if engine_config else None) if plan_studio and engine_output else None
     engine_snapshot = preview_snapshot(engine_result) if plan_studio else None
     token = secrets.token_urlsafe(32)
     plans = None
@@ -49,6 +51,7 @@ def create_server(
                 "/plan/app.js": ("plan.js", "text/javascript"),
                 "/plan/site.js": ("site.js", "text/javascript"),
                 "/plan/style.css": ("plan.css", "text/css"),
+                "/plan/engines.js": ("engines.js", "text/javascript"),
             }
         )
 
@@ -99,7 +102,9 @@ def create_server(
                 try:
                     from .cad_service import CAD_ROUTE
 
-                    if self.path == "/plan/engines/":
+                    if self.path == "/plan/engines/status":
+                        self._json(200, engines.inventory() if engines else {"engines":[],"disabled":"Launch with --engine-output"})
+                    elif self.path == "/plan/engines/":
                         self._send(200, engine_page(engine_snapshot), "text/html")
                     elif self.path == "/plan/engines/catalog.json":
                         from building_ai.design.engines import catalog
@@ -166,11 +171,12 @@ def create_server(
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
+            is_engine = engines is not None and self.path == "/plan/engines/probe"
             is_plan = plans is not None and self.path in {"/plan/jobs", "/plan/design"}
             is_site = plans is not None and self.path == "/plan/site"
             from .cad_service import BUILD_ROUTE
             build = BUILD_ROUTE.fullmatch(self.path) if cad else None
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_site and not build:
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_site and not build and not is_engine:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -195,6 +201,18 @@ def create_server(
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
+            if is_engine:
+                if length > 4096 or self.headers.get_all("Content-Type") != ["application/json"]:
+                    self._error(400, "درخواست باید JSON کوچک باشد.")
+                    return
+                try:
+                    payload = json.loads(self.rfile.read(length))
+                    if not isinstance(payload, dict) or set(payload) != {"engine_id"} or not isinstance(payload["engine_id"], str):
+                        raise ValueError("فقط شناسه موتور مجاز است؛ فرمان یا مسیر پذیرفته نمی‌شود.")
+                    self._json(200, engines.probe(payload["engine_id"]))
+                except (ValueError, OSError) as error:
+                    self._error(400, str(error))
+                return
             if is_plan or build:
                 from .plan_service import MAX_BODY, PlanError
 
@@ -335,6 +353,8 @@ def main() -> None:
         help="Persistent CAD output directory owned by this Studio",
     )
     parser.add_argument("--engine-result", type=Path, help="Explicit validated research proposal directory; view only")
+    parser.add_argument("--engine-output", type=Path, help="Opt-in persistent fixed engine probes")
+    parser.add_argument("--engine-config", type=Path, help="Operator-only IFC Python mapping")
     args = parser.parse_args()
     if args.engine_result and not args.plan_studio:
         parser.error("--engine-result requires --plan-studio")
@@ -349,6 +369,7 @@ def main() -> None:
         args.port,
         plan_studio=args.plan_studio,
         engine_result=args.engine_result,
+        engine_output=args.engine_output, engine_config=args.engine_config,
         cad_output=args.cad_output if args.autocad else None,
     ) as server:
         suffix = "/plan/" if args.plan_studio else ""
