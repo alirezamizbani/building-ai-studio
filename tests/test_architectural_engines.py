@@ -18,8 +18,13 @@ from building_ai.design.engines import (
 from building_ai.design.text2floorplan import import_text2floorplan
 from building_ai.exporters.proposal_svg import write_proposal_svg
 from building_ai.verification.proposal_check import verify_proposal
-from gateway.dxf_web_app import create_server
-from gateway.engine_preview import preview_snapshot
+
+
+@pytest.fixture(autouse=True)
+def gateway_path(monkeypatch):
+    # Gateway is a repository module, not an installed src-layout package.
+    # Match existing portable CAD tests for both pytest executable and python -m.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -181,6 +186,9 @@ def test_independent_gate_rejects(raw, mutation):
 
 
 def test_unsafe_labels_escaped_and_only_fixed_preview_routes(raw, tmp_path):
+    from gateway.dxf_web_app import create_server
+    from gateway.engine_preview import preview_snapshot
+
     raw["rooms"][0]["type"] = "<script>alert(1)</script>"
     proposal = imported(raw)
     (tmp_path / "proposal.json").write_text(
@@ -216,6 +224,8 @@ def test_unsafe_labels_escaped_and_only_fixed_preview_routes(raw, tmp_path):
 
 
 def test_rejected_proposal_cannot_be_published(raw, tmp_path):
+    from gateway.engine_preview import preview_snapshot
+
     raw["openings"] = []
     proposal = imported(raw)
     (tmp_path / "proposal.json").write_text(

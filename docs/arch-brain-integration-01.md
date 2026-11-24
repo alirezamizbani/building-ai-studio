@@ -184,3 +184,12 @@ BSD3/0BSD/MIT/Zlib/CC0 components, ShapelyBSD3/GEOSLGPL, Matplotlib's own licens
 tqdmMPL2+MIT and HFHubApache2; safetensors metadata lacks a license field, so its
 separate upstream license review remains explicit rather than inferred from packaging.
 No vendor/model assets or raw generated model output redistributed in Git.
+
+### CI follow-up
+
+Initial headc99ff26 exposed a test collection import-path issue on Linux:
+`pytest` executable did not expose the repository-only `gateway` package, whereas
+local `python -m pytest` did. Only the new test imports/fixture were adjusted to the
+existing portable-CAD `monkeypatch.syspath_prepend(ROOT)` pattern. No product behavior,
+security gate, model output or test assertion was relaxed. Final-head CI is recorded
+in PR43 and local `ci-results.json`; initial failures remain visible in Actions.
