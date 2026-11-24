@@ -502,7 +502,7 @@
     "id": "qwen_local",
     "official_repository": "https://github.com/QwenLM/Qwen3",
     "reviewed_revision": "7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
-    "version": "source revision 7a2f61ffc7a2",
+    "version": "qwen3:8b digest500a1f067a9f; Ollama0.40.16",
     "tasks": [
       "code_review"
     ],
@@ -514,19 +514,20 @@
     "data_license": "NOT_APPLICABLE; user input rights remain external",
     "dependencies": "Existing Ollama + qwen3:8b; no paid API",
     "resources": "8B quantized H assets; active service checked separately",
-    "state": "CATALOG_ONLY_NOT_EXECUTED_IN_THIS_MISSION",
+    "state": "REFERENCE_NEURAL_SAMPLE_OK_OPT_IN",
     "adapter": false,
     "priority": 10,
     "local_execution": false,
     "evidence_url": "https://github.com/QwenLM/Qwen3/tree/7a2f61ffc7a20d47efcd2bf97f6f2bf52729042e",
     "reviewed_at": "2026-11-24",
-    "tested": false,
+    "tested": true,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
-    "observed_installation": "H Ollama manifest qwen3/8b; not loaded by this mission",
+    "observed_installation": "Existing H blobs verified; opt-in transient localhost11435 process resolves actual model",
     "model_license_source": "https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE",
     "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
     "tool_type": "trained_model",
-    "connection_blocker": "H manifest exists; active Ollama lists zero models; no global path changes permitted; dedicated protected runtime needed"
+    "connection_blocker": "Requires operator-only qwen_local process configuration; no global server/path changes",
+    "acceptance_evidence": "docs/arch-brain-03a.md"
   },
   {
     "id": "ollama",
@@ -555,7 +556,7 @@
     "observed_installation": "Existing C Windows executable; H assets; API observation in local-environment.json",
     "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
     "tool_type": "service",
-    "connection_blocker": "Existing service has zero listed local models; no generation attempted"
+    "connection_blocker": "Global11434 has stale C model-root environment; transient opt-in11435 resolves H; do not change global service automatically"
   },
   {
     "id": "ezdxf",
@@ -685,10 +686,10 @@
     "outputs": "DSL living_unit/corridor/core polygons",
     "building_model_conversion": "Needs reviewed DSL parser, units and polygon conversion; not apartment-room design",
     "code_license": "Apache-2.0",
-    "model_license": "UNVERIFIED separately for1.7B; review its card before download",
+    "model_license": "Apache-2.0 per official model card checked2026-11-24; not downloaded",
     "data_license": "ODbL per ADSKAILab/floora_dataset card fb26fb83d75f258eab7f50c4ae469612618765d7; no dataset downloaded",
     "dependencies": "Isolated torch, transformers/custom tokenizer; optional vLLM; HFdataset only for dataset-driven example",
-    "resources": "Download size requires separate review/approval; not downloaded",
+    "resources": "Weights5,649,209,784bytes (two safetensor shards), plus tokenizer/runtime; RAM/VRAM NOT_MEASURED",
     "state": "BLOCKED_NO_LOCAL_WEIGHTS; ADAPTER_FAILS_CLOSED",
     "adapter": false,
     "priority": 10,
@@ -700,7 +701,7 @@
     "observed_installation": "No FLOORA weights/source/env in H model/project roots",
     "model_license_source": "https://huggingface.co/ADSKAILab/floora-1.7b",
     "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
-    "model_revision": "UNVERIFIED; not downloaded",
+    "model_revision": "83cae06a9bb26ca1526025c0a168fce5dfb26d9a",
     "tool_type": "trained_model",
     "connection_blocker": "Absent weights; size/license/runtime review and download approval required"
   }

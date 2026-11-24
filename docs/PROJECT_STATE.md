@@ -1,5 +1,8 @@
 # Project state — operational index
 
+ARCH-BRAIN-03A IN_REVIEW/PARTIAL: [real Qwen and two-engine transfer](arch-brain-03a.md), dependent on unmergedPR44; Text2 isolation blocked.
+
+
 ARCH-BRAIN-02 IN_REVIEW/PARTIAL: [protocol and six real local samples](arch-brain-02.md), dependent on unmergedPR43; not main.
 
 
