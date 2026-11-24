@@ -1,5 +1,7 @@
 # ARCH-BRAIN-INTEGRATION-01 — IN_REVIEW / PARTIAL
 
+Draft [PR43](https://github.com/alirezamizbani/building-ai-studio/pull/43), base PR41; no merge.
+
 2026-11-24. Branch `feature/arch-brain-integration-01`, explicitly dependent on
 PR41 `integration/final-stabilization-04` at `4e52bfb085898746eadae51cf0513da2a57c313b`.
 GitHub main observed `d3dec60599a558304c089347352204d129c878fd`; PR36–41 all open,

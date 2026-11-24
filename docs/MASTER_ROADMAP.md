@@ -242,7 +242,7 @@ FINAL-STABILIZATION-04 — IN_REVIEW: independent combined PR39+PR40+5fe8a7c can
 ## ARCH-BRAIN-INTEGRATION-01 — 2026-11-24 — IN_REVIEW / PARTIAL
 
 مالک:02 اجرای محدود/پیش‌نمایش،03 لینک Studio،05 پیشنهاد پژوهشی نسخه‌دار،08 Registry/آداپتور،10 کنترل مستقل.
-پایهٔ صریح مأموریت:PR41 سر4e52bfb؛ main وPRهای قبلی بدون تغییر.
+پایهٔ صریح مأموریت:PR41 سر4e52bfb؛ [Draft PR43](https://github.com/alirezamizbani/building-ai-studio/pull/43) به همان شاخه وابسته است؛ main وPRهای قبلی بدون تغییر.
 [گزارش و شواهد](arch-brain-integration-01.md): OR-Tools واقعی VALIDATED؛ یک اجرای واقعی Text2Floorplan روی H با وزن موجود،
 تبدیل۶ فضا/۲۱ دیوار/۱۱ بازشو وPROPOSAL_GEOMETRY_PASS. تبدیل کامل BuildingPlan وAI→DWG مسدود به‌علت داده‌های غایب؛
 FLOORA فقط placeholder مسدود و دستورالعمل؛ وزن جدید دریافت نشد.۲۱ ابزار/مدل با تفکیک مجوز/وضعیت ثبت شدند.
