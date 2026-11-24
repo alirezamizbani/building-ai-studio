@@ -20,6 +20,7 @@ class PlanProcess:
         env,
         stdout,
         stderr,
+        stdin=None,
         memory_bytes=4 * 1024**3,
         cpu_seconds=45,
     ):
@@ -40,6 +41,7 @@ class PlanProcess:
                 env=env,
                 stdout=stdout,
                 stderr=stderr,
+                stdin=stdin,
                 **({"creationflags": 0x4} if self.job else {"start_new_session": True}),
             )
             if self.job:

@@ -247,3 +247,8 @@ FINAL-STABILIZATION-04 — IN_REVIEW: independent combined PR39+PR40+5fe8a7c can
 تبدیل۶ فضا/۲۱ دیوار/۱۱ بازشو وPROPOSAL_GEOMETRY_PASS. تبدیل کامل BuildingPlan وAI→DWG مسدود به‌علت داده‌های غایب؛
 FLOORA فقط placeholder مسدود و دستورالعمل؛ وزن جدید دریافت نشد.۲۱ ابزار/مدل با تفکیک مجوز/وضعیت ثبت شدند.
 موتور و مسیر قبلی CAD بازنویسی نشد. Draft PR وابسته؛ DONE یا ادغام اعلام نمی‌شود.
+
+
+## ARCH-BRAIN-02 — IN_REVIEW / PARTIAL — 2026-11-24
+
+مالک02/03/08؛ پایه صریحPR43 سر5499676؛ [Draft PR44](https://github.com/alirezamizbani/building-ai-studio/pull/44). [گزارش](arch-brain-02.md): پروتکل1.0 و۲۴ ابزار،۶ handshake و۶نمونه واقعی،۲نصب ایزوله سبک رویH. مدل مشترک وAI→CAD تغییر نکرد. اجرای مدل‌های خارجی تا جداسازی معتبر/مجوز دانلود مسدود؛ بدونMerge. شواهد وCI درDraft PR مأموریت ثبت می‌شود.

@@ -1,5 +1,8 @@
 # Project state — operational index
 
+ARCH-BRAIN-02 IN_REVIEW/PARTIAL: [protocol and six real local samples](arch-brain-02.md), dependent on unmergedPR43; not main.
+
+
 ARCH-BRAIN-INTEGRATION-01 checkpoint2026-11-24: [registry, real H inference and conversion gaps](arch-brain-integration-01.md),
 IN_REVIEW/PARTIAL on dependent PR41 base4e52bfb. OR-Tools reference validated; Text2Floorplan research proposal geometry verified;
 full BuildingPlan/CAD conversion blocked. No neural weights downloaded, no merge. This is not a main capability.

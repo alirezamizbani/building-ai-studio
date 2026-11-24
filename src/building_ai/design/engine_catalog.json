@@ -25,7 +25,9 @@
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "H isolated product venv,9.14.6206",
     "acceptance_evidence": "docs/arch-brain-integration-01.md#actual-local-evidence",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "computational_engine",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "text2floorplan",
@@ -54,7 +56,9 @@
     "observed_installation": "H separate CPU venv; existing H flow/CLIP weights",
     "acceptance_evidence": "docs/arch-brain-integration-01.md#actual-local-evidence",
     "model_license_source": "External weights; no commercial grant verified; https://github.com/simerionon/Text2Floorplan/blob/7c78ace2e587ac246a780abc144defb147b838ed/THIRD_PARTY_NOTICES.md",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "trained_model",
+    "connection_blocker": "Installed H model; blocked: existing external runner has no filesystem sandbox protecting personal credentials. Historical ARCH-BRAIN-01 output is not new protocol evidence."
   },
   {
     "id": "floora",
@@ -83,7 +87,9 @@
     "observed_installation": "No FLOORA weights/source/env in H model/project roots",
     "model_license_source": "https://github.com/AutodeskAILab/floora/blob/8d260782d98ae82363db109d671e3d9fa21481b7/MODEL_CARD.md",
     "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
-    "model_revision": "3bb3cf51c693a75f9cd2db6d9f984d144b1328a0"
+    "model_revision": "3bb3cf51c693a75f9cd2db6d9f984d144b1328a0",
+    "tool_type": "trained_model",
+    "connection_blocker": "Absent weights:0.6B repository ~1.77GB; download approval and isolated runtime required"
   },
   {
     "id": "hypergraphformer",
@@ -111,7 +117,9 @@
     "local_execution_feasibility": "BLOCKED pending identity/license review",
     "observed_installation": "NOT_INSPECTED",
     "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
-    "model_license_source": "https://huggingface.co/NikitaKlimenko/HypergraphFormer; repository code license remains UNVERIFIED"
+    "model_license_source": "https://huggingface.co/NikitaKlimenko/HypergraphFormer; repository code license remains UNVERIFIED",
+    "tool_type": "trained_model",
+    "connection_blocker": "Code license unverified; no executable integration"
   },
   {
     "id": "hywe",
@@ -138,7 +146,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "computational_engine",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "housediffusion",
@@ -165,7 +175,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "trained_model",
+    "connection_blocker": "Research-only grant, absent weights/RPLAN permissions; protected legacy runtime needed"
   },
   {
     "id": "houseganpp",
@@ -192,7 +204,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "trained_model",
+    "connection_blocker": "Research-only grant, absent weights/RPLAN permissions; protected legacy runtime needed"
   },
   {
     "id": "floorplan6",
@@ -219,7 +233,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "computational_engine",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "layoutgen",
@@ -246,7 +262,9 @@
     "tested": false,
     "local_execution_feasibility": "BLOCKED pending identity/license review",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "framework",
+    "connection_blocker": "Candidate identity and code license unverified"
   },
   {
     "id": "resplan",
@@ -273,7 +291,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "dataset",
+    "connection_blocker": "Dataset not installed; no large download approval"
   },
   {
     "id": "shapely",
@@ -300,7 +320,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "H product+Text2 env2.1.2",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "library",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "roomformer",
@@ -327,13 +349,15 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "trained_model",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "aeclib",
     "official_repository": "https://github.com/aeclib/aeclib",
     "reviewed_revision": "a70163a512ed6145cdb333753c58f0bb71b6e1ae",
-    "version": "source revision a70163a512ed",
+    "version": "0.3.0",
     "tasks": [
       "code_analysis"
     ],
@@ -353,8 +377,10 @@
     "reviewed_at": "2026-11-24",
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
-    "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "observed_installation": "Isolated H:/alie/Projects/aeclib-brain-02/.venv",
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "library",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "opencalque",
@@ -381,7 +407,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "external_software",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "openplan3d",
@@ -408,13 +436,15 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "external_software",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "ifcopenshell",
     "official_repository": "https://github.com/IfcOpenShell/IfcOpenShell",
     "reviewed_revision": "16f9a41443566540b3b5cee1435c26e27f876123",
-    "version": "source revision 16f9a4144356",
+    "version": "0.9.0.post1",
     "tasks": [
       "bim_exchange"
     ],
@@ -434,8 +464,10 @@
     "reviewed_at": "2026-11-24",
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
-    "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "observed_installation": "Isolated H:/alie/Projects/ifcopenshell-brain-02/.venv",
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "library",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "bonsai",
@@ -462,7 +494,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "external_software",
+    "connection_blocker": "Blender/Bonsai not installed in inspected H roots; system install not performed"
   },
   {
     "id": "qwen_local",
@@ -490,7 +524,9 @@
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "H Ollama manifest qwen3/8b; not loaded by this mission",
     "model_license_source": "https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "trained_model",
+    "connection_blocker": "H manifest exists; active Ollama lists zero models; no global path changes permitted; dedicated protected runtime needed"
   },
   {
     "id": "ollama",
@@ -517,7 +553,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "Existing C Windows executable; H assets; API observation in local-environment.json",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "service",
+    "connection_blocker": "Existing service has zero listed local models; no generation attempted"
   },
   {
     "id": "ezdxf",
@@ -544,7 +582,9 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "H product venv1.4.5",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "library",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
   },
   {
     "id": "similar_plan_retrieval",
@@ -570,6 +610,98 @@
     "tested": false,
     "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
     "observed_installation": "NOT_INSPECTED",
-    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer"
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "planned_service",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
+  },
+  {
+    "id": "dxf_analyzer",
+    "official_repository": "https://github.com/alirezamizbani/building-ai-studio",
+    "reviewed_revision": "5499676d33b0765ede0c706f06b15343f6c25dce",
+    "version": "PR43 existing adapter at5499676",
+    "tasks": [
+      "drawing_analysis"
+    ],
+    "inputs": "Bounded DXF bytes",
+    "outputs": "Existing inspect_dxf_bytes report",
+    "building_model_conversion": "Existing04 reader/08 export/10 readback reused",
+    "code_license": "Existing project terms; ezdxf dependency MIT separately",
+    "model_license": "NOT_APPLICABLE_NO_MODEL_IN_THIS_TOOL",
+    "data_license": "NOT_APPLICABLE; user input rights remain external",
+    "dependencies": "Existing ezdxf1.4.5/Pydantic product environment",
+    "resources": "CPU",
+    "state": "EXISTING_LOCKED_DEPENDENCY",
+    "adapter": false,
+    "priority": 10,
+    "local_execution": true,
+    "evidence_url": "https://github.com/alirezamizbani/building-ai-studio/tree/5499676d33b0765ede0c706f06b15343f6c25dce",
+    "reviewed_at": "2026-11-24",
+    "tested": false,
+    "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
+    "observed_installation": "H product venv1.4.5",
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "computational_engine",
+    "connection_blocker": "No reviewed executable runtime installed; discovery only"
+  },
+  {
+    "id": "autocad_adapter",
+    "official_repository": "https://github.com/alirezamizbani/building-ai-studio",
+    "reviewed_revision": "5499676d33b0765ede0c706f06b15343f6c25dce",
+    "version": "PR43 existing adapter at5499676",
+    "tasks": [
+      "cad_export"
+    ],
+    "inputs": "Accepted BuildingPlan + explicit user action",
+    "outputs": "DWG from accepted deterministic plan",
+    "building_model_conversion": "Existing canonical model; no AI weights",
+    "code_license": "Existing project terms; ezdxf dependency MIT separately",
+    "model_license": "NOT_APPLICABLE",
+    "data_license": "User-owned CAD data",
+    "dependencies": "ortools==9.14.6206; Shapely2.1.2",
+    "resources": "CPU, one solver worker",
+    "state": "EXISTING_NOT_PROBED_IN_THIS_MISSION",
+    "adapter": false,
+    "priority": 0,
+    "local_execution": true,
+    "evidence_url": "https://github.com/alirezamizbani/building-ai-studio/tree/5499676d33b0765ede0c706f06b15343f6c25dce",
+    "reviewed_at": "2026-11-24",
+    "tested": false,
+    "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
+    "observed_installation": "H isolated product venv,9.14.6206",
+    "acceptance_evidence": "docs/arch-brain-integration-01.md#actual-local-evidence",
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "tool_type": "external_software",
+    "connection_blocker": "Preserved; explicit CAD operation excluded from this mission"
+  },
+  {
+    "id": "floora_1_7b",
+    "official_repository": "https://github.com/AutodeskAILab/floora",
+    "reviewed_revision": "8d260782d98ae82363db109d671e3d9fa21481b7",
+    "version": "FLOORA1.7B model; not installed",
+    "tasks": [
+      "multifamily_layout"
+    ],
+    "inputs": "Massing-conditioned building DSL; optional existing space polygons",
+    "outputs": "DSL living_unit/corridor/core polygons",
+    "building_model_conversion": "Needs reviewed DSL parser, units and polygon conversion; not apartment-room design",
+    "code_license": "Apache-2.0",
+    "model_license": "UNVERIFIED separately for1.7B; review its card before download",
+    "data_license": "ODbL per ADSKAILab/floora_dataset card fb26fb83d75f258eab7f50c4ae469612618765d7; no dataset downloaded",
+    "dependencies": "Isolated torch, transformers/custom tokenizer; optional vLLM; HFdataset only for dataset-driven example",
+    "resources": "Download size requires separate review/approval; not downloaded",
+    "state": "BLOCKED_NO_LOCAL_WEIGHTS; ADAPTER_FAILS_CLOSED",
+    "adapter": false,
+    "priority": 10,
+    "local_execution": false,
+    "evidence_url": "https://github.com/AutodeskAILab/floora/tree/8d260782d98ae82363db109d671e3d9fa21481b7",
+    "reviewed_at": "2026-11-24",
+    "tested": false,
+    "local_execution_feasibility": "Possible as a separate local runtime; NOT_TESTED here",
+    "observed_installation": "No FLOORA weights/source/env in H model/project roots",
+    "model_license_source": "https://huggingface.co/ADSKAILab/floora-1.7b",
+    "state_scope": "Reference evidence only; not a runtime installation/health guarantee on another computer",
+    "model_revision": "UNVERIFIED; not downloaded",
+    "tool_type": "trained_model",
+    "connection_blocker": "Absent weights; size/license/runtime review and download approval required"
   }
 ]
