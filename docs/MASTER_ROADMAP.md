@@ -256,4 +256,4 @@ FLOORA فقط placeholder مسدود و دستورالعمل؛ وزن جدید �
 
 ## ARCH-BRAIN-03A — IN_REVIEW / PARTIAL — 2026-11-24
 
-مالک02/08؛ پایهPR44 سرf94280e؛ [گزارش](arch-brain-03a.md). Qwen3:8b واقعی ازHTTPBackend، تبادل خروجی آن باShapely و۶رگرسیون واقعی PASS؛Text2 اجرای جدیدBLOCKED تا sandbox فایل‌سیستم. UI/مدل/OR-Tools/AutoCAD تغییر نکرد؛ بدونMerge وبدون دانلود مدل. شواهدH وCI درDraftPRمأموریت.
+مالک02/08؛ پایهPR44 سرf94280e؛ [Draft PR45](https://github.com/alirezamizbani/building-ai-studio/pull/45)؛ [گزارش](arch-brain-03a.md). Qwen3:8b واقعی ازHTTPBackend، تبادل خروجی آن باShapely و۶رگرسیون واقعی PASS؛Text2 اجرای جدیدBLOCKED تا sandbox فایل‌سیستم. UI/مدل/OR-Tools/AutoCAD تغییر نکرد؛ بدونMerge وبدون دانلود مدل. شواهدH وCI درDraftPRمأموریت.

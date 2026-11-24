@@ -1,5 +1,7 @@
 # ARCH-BRAIN-03A — PARTIAL / IN_REVIEW
 
+Draft [PR45](https://github.com/alirezamizbani/building-ai-studio/pull/45), dependent on PR44; no merge.
+
 2026-11-24. Dependent branch feature/arch-brain-03a from unmerged PR44 f94280e0fe73748b0b33fa2d294a7b529550d5ad. Fresh GitHub checks:PR41/43/44 open/unmerged. No merges. Existing24-entry Registry and protocol1.0 reused; no UI/05 model/OR-Tools/AutoCAD implementation change.02 owns transient transport and bounded backend workflow. Public17-model schemas unchanged.
 
 ## Qwen actual execution, not hello
