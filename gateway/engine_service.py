@@ -19,6 +19,19 @@ class EngineService:
         self.root = root.resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.lock = threading.Lock()
+        runtimes = dict(runtimes or {})
+        self.qwen = runtimes.pop("qwen_local", None)
+        if self.qwen is not None:
+            if not isinstance(self.qwen, dict) or set(self.qwen) != {
+                "ollama",
+                "models",
+            }:
+                raise ValueError(
+                    "Qwen config requires operator-only ollama/models paths"
+                )
+            self.qwen = {
+                k: str(Path(v).resolve(strict=True)) for k, v in self.qwen.items()
+            }
         self.runtimes = {
             k: Path(v).resolve(strict=True) for k, v in (runtimes or {}).items()
         }
@@ -27,6 +40,8 @@ class EngineService:
         self.enabled = {"ortools", "shapely", "ezdxf", "dxf_analyzer"} | set(
             self.runtimes
         )
+        if self.qwen:
+            self.enabled.add("qwen_local")
 
     def inventory(self):
         results = []
@@ -54,17 +69,17 @@ class EngineService:
             results.append(item)
         return {"protocol_version": "1.0", "engines": results}
 
-    def probe(self, engine):
+    def probe(self, engine, payload=None):
         if engine not in self.enabled:
             raise ValueError("Engine is disabled; no executable adapter")
         if not self.lock.acquire(blocking=False):
             raise ValueError("Another engine is running; sequential execution only")
         try:
-            return self._probe(engine)
+            return self._probe(engine, payload)
         finally:
             self.lock.release()
 
-    def _probe(self, engine):
+    def _probe(self, engine, payload=None):
         output = self.root / engine / uuid4().hex
         output.mkdir(parents=True)
         artifacts = output / "artifacts"
@@ -72,6 +87,17 @@ class EngineService:
             request(engine, op)
             for op in ("hello", "status", "capabilities", "run_sample")
         ]
+        if payload is not None:
+            if engine != "shapely":
+                raise ValueError(
+                    "Only bounded Shapely rectangle validation accepts payload"
+                )
+            from gateway.engine_worker import rectangle_dimensions
+
+            rectangle_dimensions(payload)
+            messages[-1] = messages[-1].model_copy(
+                update={"operation": "validate", "payload": payload}
+            )
         (output / "requests.jsonl").write_text(
             "".join(m.model_dump_json() + "\n" for m in messages), encoding="utf-8"
         )
@@ -92,6 +118,9 @@ class EngineService:
             OMP_NUM_THREADS="1",
             OPENBLAS_NUM_THREADS="1",
         )
+        if engine == "qwen_local":
+            env["BUILDING_AI_OLLAMA_BINARY"] = self.qwen["ollama"]
+            env["BUILDING_AI_OLLAMA_MODELS"] = self.qwen["models"]
         env["PYTHONPATH"] = os.pathsep.join(
             (
                 str(Path(__file__).resolve().parents[1]),
@@ -135,10 +164,10 @@ class EngineService:
                     stdin=stdin,
                     stdout=stdout,
                     stderr=stderr,
-                    memory_bytes=2 * 1024**3,
-                    cpu_seconds=25,
+                    memory_bytes=(12 if engine == "qwen_local" else 2) * 1024**3,
+                    cpu_seconds=240 if engine == "qwen_local" else 25,
                 )
-                code = worker.wait(timeout=40)
+                code = worker.wait(timeout=130 if engine == "qwen_local" else 40)
                 record["exit_code"] = code
                 record["resource_usage"] = worker.usage()
                 lines = (output / "responses.jsonl").read_bytes().splitlines()

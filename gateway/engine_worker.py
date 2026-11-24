@@ -13,6 +13,7 @@ from building_ai.design.engine_protocol import EngineMessage
 from building_ai.foundation.process_usage import process_usage
 
 MODULES = {
+    "qwen_local": "json",
     "ortools": "ortools",
     "shapely": "shapely",
     "ezdxf": "ezdxf",
@@ -23,6 +24,7 @@ MODULES = {
 
 
 OPERATIONS = {
+    "qwen_local": "run_sample",
     "ortools": "solve",
     "shapely": "validate",
     "dxf_analyzer": "query",
@@ -32,7 +34,24 @@ OPERATIONS = {
 }
 
 
-def sample(engine, output):
+def rectangle_dimensions(payload):
+    import math
+
+    if not isinstance(payload, dict) or set(payload) != {"width_m", "height_m"}:
+        raise ValueError("Only rectangle dimensions accepted")
+    values = tuple(payload[k] for k in ("width_m", "height_m"))
+    if any(
+        isinstance(v, bool)
+        or not isinstance(v, (int, float))
+        or not math.isfinite(v)
+        or not 0 < v <= 100
+        for v in values
+    ):
+        raise ValueError("Dimensions must be finite positive metres <=100")
+    return values
+
+
+def sample(engine, output, payload=None):
     if engine == "aeclib":
         from aeclib.us.interior.generic import validate_minimum_room_width
 
@@ -61,6 +80,15 @@ def sample(engine, output):
     if engine == "shapely":
         from shapely.geometry import Polygon
 
+        if payload is not None:
+            width, height = rectangle_dimensions(payload)
+            polygon = Polygon([(0, 0), (width, 0), (width, height), (0, height)])
+            return {
+                "source_dimensions": payload,
+                "valid": polygon.is_valid,
+                "area_m2": polygon.area,
+                "geometry": polygon.__geo_interface__,
+            }
         polygon = Polygon([(0, 0), (10, 0), (10, 6), (6, 6), (6, 10), (0, 10)])
         return {
             "geometry": polygon.__geo_interface__,
@@ -126,7 +154,12 @@ def main():
             if (
                 message.status != "REQUEST"
                 or message.engine_id != args.engine
-                or message.payload
+                or (
+                    message.payload
+                    and not (
+                        args.engine == "shapely" and message.operation == "validate"
+                    )
+                )
                 or message.result is not None
                 or message.error is not None
                 or message.artifact_manifest
@@ -156,13 +189,20 @@ def main():
                     membership = True
                 finally:
                     close(handle)
+            if args.engine == "qwen_local":
+                from gateway.qwen_sample import local_qwen
+
+                result = local_qwen(message.operation, args.output)
+                reply.update(status="OK", result=result)
             module = importlib.import_module(MODULES[args.engine])
             version = getattr(module, "__version__", None)
             if version is None:
                 from importlib.metadata import version as package_version
 
                 version = package_version(MODULES[args.engine])
-            if message.operation in {"hello", "status", "capabilities"}:
+            if args.engine == "qwen_local":
+                pass
+            elif message.operation in {"hello", "status", "capabilities"}:
                 result = {
                     "version": version,
                     "operations": [
@@ -177,7 +217,7 @@ def main():
                     "cancel": "UNSUPPORTED; transport timeout terminates worker tree",
                 }
             elif message.operation in {"run_sample", OPERATIONS[args.engine]}:
-                result = sample(args.engine, args.output)
+                result = sample(args.engine, args.output, message.payload or None)
             else:
                 raise ValueError("Operation not supported")
             reply.update(status="OK", result=result)
@@ -200,7 +240,9 @@ def main():
                 "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
             }
             for p in sorted(args.output.rglob("*"))
-            if p.is_file() and p.stat().st_size <= 8 * 1024**2
+            if p.is_file()
+            and "ollama-home" not in p.relative_to(args.output).parts
+            and p.stat().st_size <= 8 * 1024**2
         ]
         print(json.dumps(reply, ensure_ascii=False, default=str), flush=True)
     return 0

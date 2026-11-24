@@ -252,3 +252,8 @@ FLOORA فقط placeholder مسدود و دستورالعمل؛ وزن جدید �
 ## ARCH-BRAIN-02 — IN_REVIEW / PARTIAL — 2026-11-24
 
 مالک02/03/08؛ پایه صریحPR43 سر5499676؛ [Draft PR44](https://github.com/alirezamizbani/building-ai-studio/pull/44). [گزارش](arch-brain-02.md): پروتکل1.0 و۲۴ ابزار،۶ handshake و۶نمونه واقعی،۲نصب ایزوله سبک رویH. مدل مشترک وAI→CAD تغییر نکرد. اجرای مدل‌های خارجی تا جداسازی معتبر/مجوز دانلود مسدود؛ بدونMerge. شواهد وCI درDraft PR مأموریت ثبت می‌شود.
+
+
+## ARCH-BRAIN-03A — IN_REVIEW / PARTIAL — 2026-11-24
+
+مالک02/08؛ پایهPR44 سرf94280e؛ [گزارش](arch-brain-03a.md). Qwen3:8b واقعی ازHTTPBackend، تبادل خروجی آن باShapely و۶رگرسیون واقعی PASS؛Text2 اجرای جدیدBLOCKED تا sandbox فایل‌سیستم. UI/مدل/OR-Tools/AutoCAD تغییر نکرد؛ بدونMerge وبدون دانلود مدل. شواهدH وCI درDraftPRمأموریت.
