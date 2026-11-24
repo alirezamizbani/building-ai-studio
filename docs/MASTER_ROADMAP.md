@@ -237,3 +237,13 @@ DXF-SECURITY-CI-03 — 2026-11-23: IN_REVIEW preparation on fix/dxf-security-fix
 DXF-SECURITY-CI-03: [Draft PR40](https://github.com/alirezamizbani/building-ai-studio/pull/40), IN_REVIEW. Security matrix45185406806 passed Windows45/0 skips and Linux40/5 Windows-only skips. Narrow general acceptance reporter compatibility preserves failures/applicable-skip rejection; final-head CI/review recorded in PR. Main/PR37/39 not changed; no merge.
 
 FINAL-STABILIZATION-04 — IN_REVIEW: independent combined PR39+PR40+5fe8a7c candidate; owners02/03/08/10. Actual local product API→AutoCAD/reopen/readback PASS; hosted realCAD and Codex-closed NOT_TESTED. Exact-head combined CI and gated sequential merges pending. [Evidence](final-stabilization-04.md).
+
+
+## ARCH-BRAIN-INTEGRATION-01 — 2026-11-24 — IN_REVIEW / PARTIAL
+
+مالک:02 اجرای محدود/پیش‌نمایش،03 لینک Studio،05 پیشنهاد پژوهشی نسخه‌دار،08 Registry/آداپتور،10 کنترل مستقل.
+پایهٔ صریح مأموریت:PR41 سر4e52bfb؛ main وPRهای قبلی بدون تغییر.
+[گزارش و شواهد](arch-brain-integration-01.md): OR-Tools واقعی VALIDATED؛ یک اجرای واقعی Text2Floorplan روی H با وزن موجود،
+تبدیل۶ فضا/۲۱ دیوار/۱۱ بازشو وPROPOSAL_GEOMETRY_PASS. تبدیل کامل BuildingPlan وAI→DWG مسدود به‌علت داده‌های غایب؛
+FLOORA فقط placeholder مسدود و دستورالعمل؛ وزن جدید دریافت نشد.۲۱ ابزار/مدل با تفکیک مجوز/وضعیت ثبت شدند.
+موتور و مسیر قبلی CAD بازنویسی نشد. Draft PR وابسته؛ DONE یا ادغام اعلام نمی‌شود.

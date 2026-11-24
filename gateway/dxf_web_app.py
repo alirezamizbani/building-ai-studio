@@ -21,9 +21,13 @@ _ASSETS = {
 
 
 def create_server(
-    port: int, *, plan_studio: bool = False, cad_output: Path | None = None
+    port: int, *, plan_studio: bool = False, cad_output: Path | None = None,
+    engine_result: Path | None = None
 ) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
+    from .engine_preview import engine_page, preview_snapshot
+
+    engine_snapshot = preview_snapshot(engine_result) if plan_studio else None
     token = secrets.token_urlsafe(32)
     plans = None
     sites = None
@@ -95,7 +99,17 @@ def create_server(
                 try:
                     from .cad_service import CAD_ROUTE
 
-                    if self.path == "/plan/cad/jobs":
+                    if self.path == "/plan/engines/":
+                        self._send(200, engine_page(engine_snapshot), "text/html")
+                    elif self.path == "/plan/engines/catalog.json":
+                        from building_ai.design.engines import catalog
+                        self._json(200, {"engines": catalog()})
+                    elif engine_snapshot and self.path == "/plan/engines/preview.svg":
+                        self._send(200, engine_snapshot["svg"], "image/svg+xml")
+                    elif engine_snapshot and self.path in {"/plan/engines/proposal.json", "/plan/engines/validation.json"}:
+                        key = "proposal" if self.path.endswith("proposal.json") else "validation"
+                        self._json(200, engine_snapshot[key])
+                    elif self.path == "/plan/cad/jobs":
                         self._json(
                             200, cad.list() if cad else {"enabled": False, "jobs": []}
                         )
@@ -320,7 +334,10 @@ def main() -> None:
         default=Path.home() / "Documents" / "BuildingAIStudio" / "cad",
         help="Persistent CAD output directory owned by this Studio",
     )
+    parser.add_argument("--engine-result", type=Path, help="Explicit validated research proposal directory; view only")
     args = parser.parse_args()
+    if args.engine_result and not args.plan_studio:
+        parser.error("--engine-result requires --plan-studio")
     if args.autocad and not args.plan_studio:
         parser.error("--autocad requires --plan-studio")
 
@@ -331,6 +348,7 @@ def main() -> None:
     with create_server(
         args.port,
         plan_studio=args.plan_studio,
+        engine_result=args.engine_result,
         cad_output=args.cad_output if args.autocad else None,
     ) as server:
         suffix = "/plan/" if args.plan_studio else ""
