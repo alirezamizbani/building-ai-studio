@@ -1,0 +1,641 @@
+{
+  "version": "8.4.1",
+  "changes": [
+    {
+      "old": "flowchart TB",
+      "new": "flowchart TB\n%% V8.4.1 — design audit correction; V8.4 is immutable. Not implemented or scientifically accepted.\n%% Data and control paths are design intents; group membership is not execution. Explicit gate contracts define required joins."
+    },
+    {
+      "old": "TRUSTED[\"Trusted Domain Handler<br/>Bounded Internal Computation\"]",
+      "new": "TRUSTED[\"Trusted Domain Handler<br/>Exactly one selected admitted operation<br/>Bounded pure computation / No nested wait\"]"
+    },
+    {
+      "old": "QUAR[\"02.15 Result Quarantine<br/>Schema / Hash / Path / Size<br/>Task-Result Binding\"]",
+      "new": "QUAR[\"02.15 Result Quarantine<br/>Schema / Hash / Path / Size<br/>Task-Result Binding\"]\nDOMAINRETURN[\"Actual Internal Handler Return<br/>Selected handler has completed<br/>Typed success or structured failure\"]\nRESULTACCEPT{\"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease / Schema<br/>Accept only first matching terminal outcome\"}\nLEASESETTLE[\"Idempotent Lease Settlement<br/>Actual usage / Release on terminal outcome\"]"
+    },
+    {
+      "old": "WORKER --> QUAR",
+      "new": "%% Worker result returns through RAWRESULT."
+    },
+    {
+      "old": "BRIDGE --> QUAR",
+      "new": "%% Application result returns through RAWRESULT."
+    },
+    {
+      "old": "TRUSTED --> QUAR",
+      "new": "TRUSTED -->|After selected handler completes| DOMAINRETURN\nDOMAINRETURN --> QUAR"
+    },
+    {
+      "old": "QUAR -->|Validated result| ROUTER",
+      "new": "QUAR -->|Validated result| RESULTACCEPT\nRESULTACCEPT -->|First matching terminal outcome| ROUTER\nRESULTACCEPT -->|Duplicate or stale| AUDIT\nRESULTACCEPT -->|Matching terminal outcome| LEASESETTLE"
+    },
+    {
+      "old": "QUAR -->|Validated artifact| STORE",
+      "new": "RESULTACCEPT -->|Accepted staged artifact| STORE"
+    },
+    {
+      "old": "QUAR -->|Invalid result| DENIED",
+      "new": "QUAR -->|Invalid result| DENIED\nDENIED -->|Settle matching lease only if acquired| LEASESETTLE"
+    },
+    {
+      "old": "ROUTER[\"02.16 Typed Result Router<br/>Capability / Mission / Attempt<br/>Subject Hash / Result Type\"]",
+      "new": "ROUTER[\"02.16 Typed Result Router<br/>One accepted outcome / One completion event<br/>Capability / Mission / Attempt / Subject Hash\"]"
+    },
+    {
+      "old": "ROUTER -->|AI result| STRUCTOUTPUT",
+      "new": "ROUTER -.->|Payload view of accepted AI result| STRUCTOUTPUT"
+    },
+    {
+      "old": "STRUCTOUTPUT --> AGG",
+      "new": "STRUCTOUTPUT -.->|Same accepted result; no second completion| AGG"
+    },
+    {
+      "old": "PREREPORT --> AGG",
+      "new": "PREREPORT -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "PREFAIL --> AGG",
+      "new": "PREFAIL -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "PREBLOCK --> AGG",
+      "new": "PREBLOCK -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "POSTREPORT --> AGG",
+      "new": "POSTREPORT -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "POSTFAIL --> AGG",
+      "new": "POSTFAIL -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "FINAL --> AGG",
+      "new": "FINAL -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "EVALBLOCK --> AGG",
+      "new": "EVALBLOCK -.->|Domain record bound to accepted attempt| AGG"
+    },
+    {
+      "old": "IMPORT --> QUAR",
+      "new": "IMPORT -.->|Selected drawing handler return payload| DOMAINRETURN"
+    },
+    {
+      "old": "LEDGER[\"Global Budget Ledger<br/>Atomic Reservations / Actual Usage<br/>Nested Tasks / Iterations / Deadline\"]",
+      "new": "LEDGER[\"Single Authoritative Budget Ledger<br/>Atomic lease grant / Settlement / Actual usage<br/>Deadline / Nested task entitlement / Iterations\"]"
+    },
+    {
+      "old": "RESERVE[\"02.8 Resource Reservation<br/>CPU / GPU / RAM / Disk<br/>Wall-time / Model Calls\"]",
+      "new": "RESERVE[\"02.8 Resource Lease Acquisition<br/>Atomic grant from 06 ledger<br/>CPU / GPU / RAM / Disk / Time / Model Calls\"]"
+    },
+    {
+      "old": "LEDGER[\"Single Authoritative Budget Ledger<br/>Atomic lease grant / Settlement / Actual usage<br/>Deadline / Nested task entitlement / Iterations\"]",
+      "new": "LEDGER[\"Single Authoritative Budget Ledger<br/>Atomic lease grant / Settlement / Actual usage<br/>Deadline / Nested task entitlement / Iterations\"]\nTASKWAIT[\"Parent Wait Protocol<br/>Release execution slot before child wait<br/>Retain logical budget only / Bounded DAG<br/>No synchronous nested wait\"]"
+    },
+    {
+      "old": "LEDGER -.-> RESERVE",
+      "new": "LEDGER -.-> RESERVE\nLEASESETTLE --> LEDGER\nTASKWAIT -.-> LEDGER\nTASKWAIT -.-> DAG"
+    },
+    {
+      "old": "CONTINUE -->|Next bounded task| DAG",
+      "new": "CONTINUE -->|Next bounded task after settlement| DAG"
+    },
+    {
+      "old": "SOLVEGATE -->|Other status| GEOCONFLICT",
+      "new": "SOLVEGATE -->|INFEASIBLE in encoded scope| INFEASIBLE\nSOLVEGATE -->|UNKNOWN or timeout| UNKNOWN\nSOLVEGATE -->|MODEL_INVALID| INVALID\nSOLVEGATE -->|Runtime or capability failure| STATUS"
+    },
+    {
+      "old": "INFEASIBLE[\"INFEASIBLE_IN_SCOPE<br/>Proof / Exact Domain\"]",
+      "new": "INFEASIBLE[\"INFEASIBLE_IN_SCOPE<br/>Encoded model / Profile / Assumptions / Proof<br/>Inner approximation UNSAT is not global UNSAT\"]"
+    },
+    {
+      "old": "UNKNOWN[\"UNKNOWN<br/>No Conclusive Solve Result\"]",
+      "new": "UNKNOWN[\"UNKNOWN<br/>No conclusive solve result<br/>Timeout or budget exhaustion is not contradiction\"]"
+    },
+    {
+      "old": "INVALID --> EXPLAIN",
+      "new": "INVALID -->|Compiler defect; no design relaxation| EXPLAIN"
+    },
+    {
+      "old": "UNKNOWN --> EXPLAIN",
+      "new": "UNKNOWN -->|Inconclusive; retry only within budget| EXPLAIN"
+    },
+    {
+      "old": "REQUIRECHANGE[\"Explicit Requirement Revision Proposal\"]",
+      "new": "REQUIRECHANGE[\"Explicit Requirement Revision Proposal\"]\nDIAGSTOP[\"Typed Diagnostic Stop<br/>Partial / Blocked / Unknown<br/>Evidence / Scope / Remaining budget\"]"
+    },
+    {
+      "old": "EXPLAIN --> REFORM",
+      "new": "EXPLAIN -->|Representation or encoding issue only| REFORM\nEXPLAIN -->|Proven original conflict or proposed new requirement| REQUIRECHANGE\nEXPLAIN -->|Unresolved or exhausted budget| DIAGSTOP"
+    },
+    {
+      "old": "GEOCONFLICT --> STATUS",
+      "new": "GEOCONFLICT --> STATUS\nDIAGSTOP -.->|Typed partial or terminal outcome| AGG"
+    },
+    {
+      "old": "TOPOCHECK[\"Necessary Topology Checks<br/>Connectivity / Contradictions<br/>Representation-specific Conditions\"]",
+      "new": "TOPOCHECK{\"Necessary Topology Checks<br/>Connectivity / Contradictions<br/>Representation-specific conditions\"}"
+    },
+    {
+      "old": "TOPOCHECK --> SIGNATURE",
+      "new": "TOPOCHECK -->|Scoped necessary checks pass| SIGNATURE\nTOPOCHECK -->|Proven topology conflict| GEOCONFLICT\nTOPOCHECK -->|Unknown or unsupported| STATUS"
+    },
+    {
+      "old": "INDCHECKSPEC[\"Independent Verification Specification<br/>Original Requirement IDs<br/>Scope / Applicability / Required Evidence\"]",
+      "new": "INDCHECKSPEC[\"Independent Verification Specification Reference<br/>Produced by module 10 from original requirements<br/>Scope / Applicability / Required evidence\"]"
+    },
+    {
+      "old": "TRACEMAP --> INDCHECKSPEC",
+      "new": "TRACEMAP -.->|Trace reference; not checker derivation| INDCHECKSPEC"
+    },
+    {
+      "old": "ABSGATE{\"Abstract Formulation Outcome\"}",
+      "new": "ABSGATE{\"Abstract Formulation Outcome<br/>AND pinned domain / predicates / objectives<br/>AND uncertainty / traceability<br/>Necessary tests only, not proof of feasibility\"}"
+    },
+    {
+      "old": "OBJSEM -.-> ABSIR",
+      "new": "OBJSEM --> ABSGATE"
+    },
+    {
+      "old": "TRACEMAP -.-> ABSIR",
+      "new": "TRACEMAP --> ABSGATE"
+    },
+    {
+      "old": "DESIGNDOMAIN -.-> ABSIR",
+      "new": "DESIGNDOMAIN --> ABSGATE"
+    },
+    {
+      "old": "ABSCHECK --> ABSGATE",
+      "new": "ABSCHECK --> ABSGATE\nABSGATE -.->|All outcomes and scope| FORMREPORT"
+    },
+    {
+      "old": "FORMREQ[\"FormulationRequest<br/>Problem + Strategy + Profile<br/>Exact Versions and Hashes\"]",
+      "new": "FORMREQ[\"Admitted FormulationRequest<br/>Problem / AbstractIR / Checked strategy / Topology<br/>Profile / Backend / Manifest / Budget\"]"
+    },
+    {
+      "old": "FORMREQ[\"Admitted FormulationRequest<br/>Problem / AbstractIR / Checked strategy / Topology<br/>Profile / Backend / Manifest / Budget\"]",
+      "new": "FORMREQ[\"Admitted FormulationRequest<br/>Problem / AbstractIR / Checked strategy / Topology<br/>Profile / Backend / Manifest / Budget\"]\nFORMJOIN{\"Formulation Input Join<br/>AND all inputs present and hash-bound<br/>Original problem unchanged / Qualified backend\"}"
+    },
+    {
+      "old": "FORMREQ --> PROFILE",
+      "new": "FORMREQ --> FORMJOIN\nFORMJOIN -->|Valid| PROFILE\nFORMJOIN -->|Missing or mismatched| STATUS\nFORMJOIN -.->|Failure report| FORMREPORT"
+    },
+    {
+      "old": "HARDINV --> ENCODING",
+      "new": "HARDINV -.->|Original predicates for typed compilation| FORMJOIN"
+    },
+    {
+      "old": "CONDPRED --> RULEENC",
+      "new": "CONDPRED -.->|Applicable conditional predicates| FORMJOIN"
+    },
+    {
+      "old": "DEPEND --> ACTENC",
+      "new": "DEPEND --> ACTENC\nDEPEND -.-> RULEENC"
+    },
+    {
+      "old": "DESIGNTASK --> FORMREQ",
+      "new": "DESIGNTASK -.->|Requested profile and strategy reference; not execution| FORMREQ"
+    },
+    {
+      "old": "ABSIR -.-> FORMREQ",
+      "new": "ABSIR -.->|Pinned abstract problem| FORMJOIN"
+    },
+    {
+      "old": "TOPOLOGY -.-> FORMREQ",
+      "new": "SIGNATURE -.->|Exact checked strategy and topology reference| FORMJOIN"
+    },
+    {
+      "old": "COMPGATE{\"Compilation Outcome\"}",
+      "new": "COMPGATE{\"Compilation Outcome<br/>AND coverage / encoding / objectives<br/>AND independent check reference / Numerical safety<br/>AND backend capability / Bound hashes\"}"
+    },
+    {
+      "old": "COMPGATE -->|Ready for search| PACKAGE",
+      "new": "COMPGATE -->|Ready for bounded search| PACKAGE\nCOMPGATE -.->|Every outcome including failure| FORMREPORT"
+    },
+    {
+      "old": "PACKAGE --> FORMREPORT",
+      "new": "PACKAGE -.->|Successful package reference| FORMREPORT"
+    },
+    {
+      "old": "PREFSPEC -.-> PACKAGE",
+      "new": "PREFSPEC --> COMPGATE"
+    },
+    {
+      "old": "ENCODING -.-> PACKAGE",
+      "new": "ENCODING --> COMPGATE"
+    },
+    {
+      "old": "COVERAGE -.-> PACKAGE",
+      "new": "COVERAGE -.->|Coverage record| COMPGATE"
+    },
+    {
+      "old": "INDCHECKSPEC -.-> PACKAGE",
+      "new": "INDCHECKSPEC --> COMPGATE"
+    },
+    {
+      "old": "COVERAGE -->|Insufficient coverage| STATUS",
+      "new": "COVERAGE -->|Insufficient coverage| STATUS\nCOVERAGE -.->|Blocked coverage evidence| FORMREPORT"
+    },
+    {
+      "old": "ENGINESELECT[\"Qualified Engine Selection<br/>Capability / Representation<br/>Resource Cost\"]",
+      "new": "ENGINESELECT[\"Qualified Engine Selection<br/>Must match pinned compiled backend and profile<br/>Different backend requires recompilation\"]"
+    },
+    {
+      "old": "CPBUILD[\"CP-SAT Backend Compiler<br/>IntVar / BoolVar<br/>Products / Intervals<br/>NoOverlap2D\"]",
+      "new": "CPBUILD[\"CP-SAT Backend Materialization<br/>Validated encoding / IntVar / BoolVar / Products<br/>Intervals / NoOverlap2D / Native model validation\"]"
+    },
+    {
+      "old": "CPBUILD[\"CP-SAT Backend Materialization<br/>Validated encoding / IntVar / BoolVar / Products<br/>Intervals / NoOverlap2D / Native model validation\"]",
+      "new": "CPBUILD[\"CP-SAT Backend Materialization<br/>Validated encoding / IntVar / BoolVar / Products<br/>Intervals / NoOverlap2D / Native model validation\"]\nBACKENDGATE{\"Backend Validation<br/>Native model matches package and profile<br/>Integer safety / Native validation\"}"
+    },
+    {
+      "old": "CPBUILD --> SOLVEREQ",
+      "new": "CPBUILD --> BACKENDGATE\nBACKENDGATE -->|Valid| SOLVEREQ\nBACKENDGATE -->|Invalid encoding| INVALID"
+    },
+    {
+      "old": "PREPORT[\"10.1 Design Verification Request<br/>Candidate Hash / Original Problem<br/>Required Check Matrix / Scope\"]",
+      "new": "PREPORT[\"10.1 Design Verification Request<br/>Candidate Hash / Original Problem<br/>Required Check Matrix / Scope\"]\nCHECKREG[\"Independent Versioned Check Registry<br/>Method / Requirement semantics / Scope / Validity\"]\nCHECKSPECPLAN[\"Independent Verification Scope Planner<br/>Original ProblemSpec and approved check registry<br/>No compiler-derived assertions\"]\nCHECKPLAN[\"Candidate Check Plan<br/>Freeze required check IDs and applicability<br/>Candidate hash / Problem hash / Method version\"]"
+    },
+    {
+      "old": "PREFREEZE --> PRECHECKS",
+      "new": "PREFREEZE --> CHECKPLAN\nCHECKSPECPLAN -.->|Pinned original verification scope| CHECKPLAN"
+    },
+    {
+      "old": "PRECHECKS --> PREAGG",
+      "new": "CHECKPLAN -->|Frozen required matrix| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VSCHEMA\nVSCHEMA -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VGEO\nVGEO -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VAREA\nVAREA -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VTOPO\nVTOPO -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VACCESS\nVACCESS -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VHARD\nVHARD -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VRULE\nVRULE -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VNUM\nVNUM -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VSTRUCT\nVSTRUCT -->|Typed bound outcome| PREAGG\nCHECKPLAN -->|Applicable check or evidenced N-A| VEVIDENCE\nVEVIDENCE -->|Typed bound outcome| PREAGG"
+    },
+    {
+      "old": "POSTPORT --> POSTCHECKS",
+      "new": "POSTPORT -->|Frozen artifact check matrix| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| REOPEN\nREOPEN -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| GEOCOMP\nGEOCOMP -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| SEMCOMP\nSEMCOMP -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| LOSSCHK\nLOSSCHK -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| IFCCHK\nIFCCHK -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| CLASHCHK\nCLASHCHK -->|Typed bound outcome| POSTAGG\nPOSTPORT -->|Applicable check or evidenced N-A| ARTVERIFY\nARTVERIFY -->|Typed bound outcome| POSTAGG"
+    },
+    {
+      "old": "POSTCHECKS --> POSTAGG",
+      "new": "%% Every artifact check has its own bound outcome."
+    },
+    {
+      "old": "INDCHECKSPEC -.-> PREPORT",
+      "new": "INDCHECKSPEC -.-> PREPORT\nPROBLEM -.-> CHECKSPECPLAN\nCHECKREG -.-> CHECKSPECPLAN\nCHECKSPECPLAN --> INDCHECKSPEC"
+    },
+    {
+      "old": "PREAGG[\"10.3 Required Check Matrix Aggregation<br/>Same Verification Request ID<br/>Mandatory Coverage / Applicability\"]",
+      "new": "PREAGG[\"10.3 Required Check Matrix Aggregation<br/>AND all required check IDs exactly once<br/>Same request / Candidate / Problem / Methods<br/>Missing or unknown blocks / N-A requires evidence\"]"
+    },
+    {
+      "old": "POSTAGG[\"10.7 Artifact Check Matrix<br/>Exact Verification Request Binding\"]",
+      "new": "POSTAGG[\"10.7 Artifact Check Matrix<br/>AND all required check IDs exactly once<br/>Exact model / Artifact / Operation / Methods<br/>Missing or unknown blocks / N-A requires evidence\"]"
+    },
+    {
+      "old": "CAUSE[\"Competing Cause Hypotheses<br/>Expected Effects / Confidence\"]",
+      "new": "CAUSE[\"Competing Cause Hypotheses<br/>Expected Effects / Confidence\"]\nFACTORSELECT{\"Select Bounded Intervention<br/>Declared factor or explicit experimental design<br/>Fixed problem / Parent hash / Expected effect / Cost\"}\nINTERVENTIONJOIN{\"Matched Intervention Evidence<br/>Parent and child hashes / Same methods and scenarios<br/>Actual factor change / Side effects / Confounders\"}"
+    },
+    {
+      "old": "CAUSE --> INTERVENTION",
+      "new": "CAUSE --> FACTORSELECT\nFACTORSELECT -->|Admissible experiment| INTERVENTION\nFACTORSELECT -->|No justified experiment or exhausted budget| DIAGSTOP"
+    },
+    {
+      "old": "CAUSEEVIDENCE --> CAUSEREPORT",
+      "new": "CAUSEEVIDENCE --> INTERVENTIONJOIN\nINTERVENTIONJOIN -->|Matched| CAUSEREPORT\nINTERVENTIONJOIN -->|Missing or unmatched| DIAGSTOP"
+    },
+    {
+      "old": "REPAIRSPEC[\"RepairAction<br/>Target IDs / Preconditions<br/>Parameters / Expected Improvement\"]",
+      "new": "REPAIRSPEC[\"RepairAction<br/>Target IDs / Preconditions<br/>Parameters / Expected Improvement\"]\nOPSELECT{\"Select Repair Operator<br/>Supported cause or declared exploratory action<br/>Exact parent / Scope / Preconditions / Cost\"}"
+    },
+    {
+      "old": "CAUSEREPORT --> GEOMOPS",
+      "new": "OPSELECT -->|Selected operator| GEOMOPS"
+    },
+    {
+      "old": "CAUSEREPORT --> TOPOOPS",
+      "new": "OPSELECT -->|Selected operator| TOPOOPS"
+    },
+    {
+      "old": "CAUSEREPORT --> OPENOPS",
+      "new": "OPSELECT -->|Selected operator| OPENOPS"
+    },
+    {
+      "old": "CAUSEREPORT --> FUNCOPS",
+      "new": "OPSELECT -->|Selected operator| FUNCOPS"
+    },
+    {
+      "old": "CAUSEREPORT --> STRATOPS",
+      "new": "OPSELECT -->|Selected operator| STRATOPS"
+    },
+    {
+      "old": "EVALRESULT --> CRITICPORT",
+      "new": "EVALRESULT --> CRITICPORT\nCAUSEREPORT --> OPSELECT\nOPSELECT -->|No justified action| DIAGSTOP"
+    },
+    {
+      "old": "REPAIRGATE -->|Allowed| REVREQ",
+      "new": "REPAIRGATE -->|Allowed| REVREQ\nREPAIRGATE -->|Rejected or unsupported| DIAGSTOP"
+    },
+    {
+      "old": "REVRESULT[\"Revision Evaluation Record<br/>Parent Hash / Child Hash<br/>Matching Metric and Scenario Versions\"]",
+      "new": "REVRESULT[\"Revision Evaluation Record<br/>Parent and child hashes / Action ID / Problem hash<br/>Matched metric and scenario versions\"]"
+    },
+    {
+      "old": "EVALRESULT -->|Revision candidate| REVRESULT",
+      "new": "EVALRESULT -->|Revision candidate| REVRESULT\nREVRESULT -.->|If bound to declared intervention| CAUSEEVIDENCE"
+    },
+    {
+      "old": "ARCHIVE[\"Bounded Candidate Archive<br/>Screened Candidate References<br/>Pareto / Best-so-far / Diversity\"]",
+      "new": "ARCHIVE[\"Bounded Candidate Archive<br/>Separate proposed / Evaluated / Verified states<br/>Pareto / Best-so-far / Diversity<br/>No release or compliance claim\"]"
+    },
+    {
+      "old": "OBJECTIVECOMP --> ARCHIVE",
+      "new": "OBJECTIVECOMP -->|Comparable eligible record| ARCHIVE"
+    },
+    {
+      "old": "KEEP -->|Improved or useful| ARCHIVE",
+      "new": "KEEP -->|Comparable improvement or authorized trade-off| ARCHIVE"
+    },
+    {
+      "old": "KEEP -->|Regressed or incomparable| PROGRESS",
+      "new": "KEEP -->|Hard regression / Incomparable / No gain| PROGRESS"
+    },
+    {
+      "old": "VERIFIED --> SHORTLIST",
+      "new": "VERIFIED --> SHORTLIST\nVERIFIED -.->|Mark exact candidate and checked scope| ARCHIVE"
+    },
+    {
+      "old": "EXPORTPREVIEW[\"Exact Artifact Operation Preview<br/>Model / Destination / Format<br/>ChangeSet / Expected Effect\"]",
+      "new": "EXPORTPREVIEW[\"Exact Artifact Operation Preview<br/>Model / Destination / Format<br/>ChangeSet / Expected Effect\"]\nMAPPINGTASK[\"Read-only Mapping Preparation Task<br/>Exact model / Format / Destination snapshot<br/>No external mutation\"]\nMAPPINGGATE{\"Mapping Fidelity Gate<br/>Required geometry and semantics supported<br/>Optional loss disclosed / Unknown required loss blocks\"}\nMAPPLAN[\"Immutable Operation Plan<br/>Mapping and loss hashes / Target state hash<br/>Expected effects / Operation ID\"]"
+    },
+    {
+      "old": "DESIGNAUTH --> EXPORTPREVIEW",
+      "new": "DESIGNAUTH -->|Read-only preflight request| MAPPINGTASK"
+    },
+    {
+      "old": "CADPORT --> MAPMODEL",
+      "new": "CADPORT -->|Read-only mapping preparation| MAPMODEL"
+    },
+    {
+      "old": "DXFOUT --> CADREQ",
+      "new": "DXFOUT -.->|Capability mapping reference only| MAPMODEL"
+    },
+    {
+      "old": "ACAD --> CADREQ",
+      "new": "ACAD -.->|Capability mapping reference only| MAPMODEL"
+    },
+    {
+      "old": "REVIT -.-> CADREQ",
+      "new": "REVIT -.->|Conditional mapping capability reference| MAPMODEL"
+    },
+    {
+      "old": "IFC -.-> CADREQ",
+      "new": "IFC -.->|Conditional mapping capability reference| MAPMODEL"
+    },
+    {
+      "old": "TRUSTED -->|Approved export preparation| CADPORT",
+      "new": "TRUSTED -->|Admitted read-only mapping preparation| CADPORT"
+    },
+    {
+      "old": "EXPORTTASK --> TASKADMIT",
+      "new": "EXPORTTASK -->|Bound authorized operation request| CADREQ"
+    },
+    {
+      "old": "CADREQ --> TASKADMIT",
+      "new": "CADREQ --> TASKADMIT\nMAPPINGTASK --> TASKADMIT\nLOSS --> MAPPINGGATE\nMAPMODEL -.->|Mapping plan reference| MAPPINGGATE\nMAPPINGGATE -->|Required fidelity supported| MAPPLAN\nMAPPINGGATE -->|Required loss or unknown| REJECT\nMAPPLAN --> EXPORTPREVIEW\nMAPPLAN -.-> RECHECK\nMAPPLAN -.-> JOIN\nLOSS -.-> LOSSCHK\nOPAUTH -.-> CADREQ\nSTAGE -.-> CADREQ\nCADREQ -.->|Revalidate at actual dispatch under lock or target compare-and-swap| GATE"
+    },
+    {
+      "old": "JOIN[\"Release Evidence Join<br/>Exact Model / Artifact / Operation<br/>Required Reports and Approvals\"]",
+      "new": "JOIN[\"Release Evidence Join<br/>AND exact model / Artifact / Operation / Mapping plan<br/>AND required reports / Approvals / Destination state<br/>Required professional review / No partial release\"]"
+    },
+    {
+      "old": "REJECT --> RECONCILE",
+      "new": "REJECT -->|Only if external effect occurred or remains uncertain| RECONCILE"
+    },
+    {
+      "old": "POSTFAIL --> REJECT",
+      "new": "POSTFAIL --> REJECT\nACTUAL -.->|Observed mapping and destination evidence| LOSSCHK"
+    },
+    {
+      "old": "EVALREQ[\"Evaluation Request<br/>Candidate Hash / Metric Version<br/>Scenario / Fidelity / Required Coverage\"]",
+      "new": "EVALREQ[\"Evaluation Request<br/>Candidate Hash / Metric Version<br/>Scenario / Fidelity / Required Coverage\"]\nEVALPLAN[\"Metric Execution Plan<br/>Required IDs / Applicability / Fidelity<br/>Fixed methods / Optional metrics distinguished\"]"
+    },
+    {
+      "old": "EVALREQ --> SCREEN",
+      "new": "EVALREQ --> EVALPLAN\nEVALPLAN --> SCREEN\nEVALPLAN -.-> METRICVECTOR"
+    },
+    {
+      "old": "SCREEN -->|Preliminary pass| FASTMET",
+      "new": "SCREEN -->|Preliminary pass| AREAMET\nSCREEN -->|Preliminary pass| EFFMET\nSCREEN -->|Preliminary pass| ASPECTMET\nSCREEN -->|Preliminary pass| ADJMET\nSCREEN -->|Preliminary pass| CIRCMET\nSCREEN -->|Missing evidence or non-repairable failure| EVALBLOCK"
+    },
+    {
+      "old": "FASTMET --> FASTSHORT",
+      "new": "AREAMET --> FASTSHORT\nEFFMET --> FASTSHORT\nASPECTMET --> FASTSHORT\nADJMET --> FASTSHORT\nCIRCMET --> FASTSHORT"
+    },
+    {
+      "old": "FASTSHORT --> HUMANMET",
+      "new": "FASTSHORT -->|Applicable metric| PATHMET\nFASTSHORT -->|Applicable metric| ACCESSMET\nFASTSHORT -->|Applicable metric| PRIVACY\nFASTSHORT -->|Applicable metric| VISIBILITY\nFASTSHORT -->|Applicable metric| FURNMET\nFASTSHORT -->|Applicable metric| FUNCTIONMET\nFASTSHORT -->|Applicable metric| OPENMET"
+    },
+    {
+      "old": "HUMANMET -.-> ENVMET",
+      "new": "FASTSHORT -.->|If requested and qualified| PROXY"
+    },
+    {
+      "old": "HUMANMET -.-> EXPERT",
+      "new": "FASTSHORT -.->|If requested| EXPERT"
+    },
+    {
+      "old": "HUMANMET -.-> ROBUST",
+      "new": "FASTSHORT -.->|If requested| ROBUST"
+    },
+    {
+      "old": "FASTMET --> METRICVECTOR",
+      "new": "FASTSHORT -->|Bound fast metric records| METRICVECTOR"
+    },
+    {
+      "old": "HUMANMET --> METRICVECTOR",
+      "new": "PATHMET --> METRICVECTOR\nACCESSMET --> METRICVECTOR\nPRIVACY --> METRICVECTOR\nVISIBILITY --> METRICVECTOR\nFURNMET --> METRICVECTOR\nFUNCTIONMET --> METRICVECTOR\nOPENMET --> METRICVECTOR"
+    },
+    {
+      "old": "ENVMET --> METRICVECTOR",
+      "new": "PROXY --> METRICVECTOR\nDAYLIGHT --> METRICVECTOR\nSOLAR --> METRICVECTOR\nVENT --> METRICVECTOR\nENERGY --> METRICVECTOR"
+    },
+    {
+      "old": "FASTSHORT[\"Fast Screening Result<br/>Retain Diverse Candidates\"]",
+      "new": "FASTSHORT[\"Fast Screening Result<br/>Join required fast metric IDs<br/>Retain diverse candidates; missing stays unknown\"]"
+    },
+    {
+      "old": "EVALGATE{\"Required Coverage and Comparability<br/>Same Problem and Methods<br/>Unknown is not Zero\"}",
+      "new": "EVALGATE{\"Required Coverage and Comparability<br/>AND applicable required metric IDs and inputs<br/>Same problem / Methods / Scenario / Fidelity<br/>Unknown is not zero / Proxy is not simulation\"}"
+    },
+    {
+      "old": "UI --> INPUT",
+      "new": "UI --> INPUT\nINPUT -.->|Typed authorized command or read-only request through API| API"
+    },
+    {
+      "old": "UI --> CHAT",
+      "new": "UI --> CHAT\nCHAT -.->|Typed authorized command or read-only request through API| API"
+    },
+    {
+      "old": "UI --> DOCK",
+      "new": "UI --> DOCK\nDOCK -.->|Typed authorized command or read-only request through API| API"
+    },
+    {
+      "old": "UI --> EDIT",
+      "new": "UI --> EDIT\nEDIT -.->|Typed authorized command or read-only request through API| API"
+    },
+    {
+      "old": "UI --> APPROVEUI",
+      "new": "UI --> APPROVEUI\nAPPROVEUI -.->|Typed authorized command or read-only request through API| API"
+    },
+    {
+      "old": "QUESTIONS --> CONFIRMUI",
+      "new": "QUESTIONS --> CONFIRMUI\nCONFIRMUI -.->|Exact preview confirmation through API| API"
+    },
+    {
+      "old": "UI --> VIEW",
+      "new": "UI --> VIEW\nAPI -.->|Read-only view of validated data| VIEW"
+    },
+    {
+      "old": "UI --> COMPARE",
+      "new": "UI --> COMPARE\nAPI -.->|Read-only view of validated data| COMPARE"
+    },
+    {
+      "old": "UI --> MONITOR",
+      "new": "UI --> MONITOR\nAPI -.->|Read-only view of validated data| MONITOR"
+    },
+    {
+      "old": "NEWREV --> DRAFT",
+      "new": "NEWREV -->|New draft revision; no reuse of old approval| DRAFT"
+    },
+    {
+      "old": "CMD -->|Authorized draft command| INTENT",
+      "new": "CMD -->|Authorized draft command| INTENT\nCMD -->|Authorized clarification response| DRAFT"
+    },
+    {
+      "old": "PROBLEM -.-> FREEZECTX",
+      "new": "PROBLEM -.-> FREEZECTX\nPROBLEM -.->|New revision starts new mission; old results not eligible| STATE"
+    },
+    {
+      "old": "HOLDOUT[\"Locked Independent Test Set\"]",
+      "new": "HOLDOUT[\"Locked Independent Test Set<br/>Access-controlled pre-registered release evaluation<br/>No tuning on held-out cases / Retire exposed set\"]"
+    },
+    {
+      "old": "HOLDOUT --> LABTEST",
+      "new": "HOLDOUT -->|Frozen authorized release evaluation only| LABTEST"
+    },
+    {
+      "old": "BASEMEASURE --> EXP",
+      "new": "BASEMEASURE -.->|Frozen baseline input| FORMEXP\nBASEMEASURE -.->|Frozen baseline input| KNOWEXP\nBASEMEASURE -.->|Frozen baseline input| CONCEPTEXP\nBASEMEASURE -.->|Frozen baseline input| SOLVEREXP\nBASEMEASURE -.->|Frozen baseline input| CRITICEXP\nBASEMEASURE -.->|Frozen baseline input| SEARCH_EXP\nBASEMEASURE -.->|Frozen baseline input| AGENTEXP\nBASEMEASURE -.->|Frozen baseline input| NEUREXP\nBASEMEASURE -.->|Frozen baseline input| RESOURCEEXP"
+    },
+    {
+      "old": "VALSET --> EXP",
+      "new": "VALSET -.->|Development or validation cases only| FORMEXP\nVALSET -.->|Development or validation cases only| KNOWEXP\nVALSET -.->|Development or validation cases only| CONCEPTEXP\nVALSET -.->|Development or validation cases only| SOLVEREXP\nVALSET -.->|Development or validation cases only| CRITICEXP\nVALSET -.->|Development or validation cases only| SEARCH_EXP\nVALSET -.->|Development or validation cases only| AGENTEXP\nVALSET -.->|Development or validation cases only| NEUREXP\nVALSET -.->|Development or validation cases only| RESOURCEEXP"
+    },
+    {
+      "old": "EXP --> STATS",
+      "new": "FORMEXP -->|Versioned experiment outcome| STATS\nKNOWEXP -->|Versioned experiment outcome| STATS\nCONCEPTEXP -->|Versioned experiment outcome| STATS\nSOLVEREXP -->|Versioned experiment outcome| STATS\nCRITICEXP -->|Versioned experiment outcome| STATS\nSEARCH_EXP -->|Versioned experiment outcome| STATS\nAGENTEXP -->|Versioned experiment outcome| STATS\nNEUREXP -->|Versioned experiment outcome| STATS\nRESOURCEEXP -->|Versioned experiment outcome| STATS"
+    },
+    {
+      "old": "PUBLISH -.-> FREEZECTX",
+      "new": "PUBLISH -.->|New missions only; active manifests immutable| FREEZECTX"
+    },
+    {
+      "old": "STATUS[\"Separate Status Domains<br/>Requirement / Representation<br/>Compilation / Solver / Verification\"]",
+      "new": "STATUS[\"Typed Outcome Classifier<br/>Requirement / Representation / Compilation / Solver / Runtime / Verification<br/>Preserve origin, evidence and proof scope\"]"
+    },
+    {
+      "old": "RESULTACCEPT{\"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease / Schema<br/>Accept only first matching terminal outcome\"}",
+      "new": "RESULTACCEPT{\"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease / Schema<br/>First matching terminal outcome only\"}"
+    },
+    {
+      "old": "DENIED[\"Denied or Blocked<br/>Structured Failure\"]",
+      "new": "DENIED[\"Denied or Blocked<br/>Structured Failure\"]\nDENIALROUTE{\"Broker-owned Denial Classification<br/>Registered matching task attempt or request rejection?<br/>Untrusted raw failure never accepted directly\"}"
+    },
+    {
+      "old": "DENIED -->|Settle matching lease only if acquired| LEASESETTLE",
+      "new": "DENIED --> DENIALROUTE\nDENIALROUTE -->|Registered matching attempt; broker-owned failure| RESULTACCEPT\nDENIALROUTE -->|Request rejected before attempt| API\nDENIALROUTE -->|Stale or unmatched attempt| AUDIT"
+    },
+    {
+      "old": "DENIED --> AGG",
+      "new": "%% Denied requests do not bypass terminal attempt acceptance."
+    },
+    {
+      "old": "RESULTACCEPT -->|First matching terminal outcome| ROUTER",
+      "new": "RESULTACCEPT -->|First matching terminal outcome; commit atomically| LEASESETTLE"
+    },
+    {
+      "old": "RESULTACCEPT -->|Matching terminal outcome| LEASESETTLE",
+      "new": "LEASESETTLE -->|Accepted outcome and settlement committed| ROUTER"
+    },
+    {
+      "old": "LEASESETTLE[\"Idempotent Lease Settlement<br/>Actual usage / Release on terminal outcome\"]",
+      "new": "LEASESETTLE[\"Idempotent Lease Settlement<br/>Commit outcome and ledger settlement atomically<br/>Release actual resources; retry reconciliation if needed\"]"
+    },
+    {
+      "old": "RESULTACCEPT{\"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease / Schema<br/>First matching terminal outcome only\"}",
+      "new": "RESULTACCEPT{\"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease state / Schema<br/>First matching terminal outcome; pre-lease denial allowed\"}"
+    },
+    {
+      "old": "AGG[\"Typed Result Aggregation<br/>Mission / Task / Attempt<br/>Subject / Evidence\"]",
+      "new": "AGG[\"Typed Result Aggregation<br/>Only broker-accepted completion event advances state<br/>Mission / Task / Attempt / Subject / Evidence\"]"
+    },
+    {
+      "old": "TASKWAIT -.-> DAG",
+      "new": "TASKWAIT -.-> DAG\nDAG -.->|Yield parent before scheduling dependent child| TASKWAIT"
+    },
+    {
+      "old": "PROBLEM --> DESIGNDOMAIN",
+      "new": "PROBLEM -.->|Pinned input to admitted abstract formulation| DESIGNDOMAIN"
+    },
+    {
+      "old": "PROBLEM --> PREDICATES",
+      "new": "PROBLEM -.->|Pinned input to admitted abstract formulation| PREDICATES"
+    },
+    {
+      "old": "PROBLEM --> OBJSEM",
+      "new": "PROBLEM -.->|Pinned input to admitted abstract formulation| OBJSEM"
+    },
+    {
+      "old": "PROBLEM --> UNKNOWNMODEL",
+      "new": "PROBLEM -.->|Pinned input to admitted abstract formulation| UNKNOWNMODEL"
+    },
+    {
+      "old": "COMPUTABLEKNOW --> PREDICATES",
+      "new": "COMPUTABLEKNOW -.->|Only pinned applicable knowledge; no change to frozen problem| PREDICATES"
+    },
+    {
+      "old": "APPLICABLE -.-> REQ",
+      "new": "APPLICABLE -.->|Draft only; newly discovered facts require explicit revision| REQ"
+    },
+    {
+      "old": "SIGNATURE -.->|Exact checked strategy and topology reference| FORMJOIN",
+      "new": "SIGNATURE -.->|Exact checked strategy and topology reference| FORMJOIN\nSTRATEGY -.->|Pinned strategy input| FORMJOIN\nTOPOLOGY -.->|Pinned topology hypothesis| FORMJOIN"
+    },
+    {
+      "old": "COVERAGE{\"Mandatory Requirement Coverage<br/>Encoding or Required Post-check<br/>No Untracked Obligations\"}",
+      "new": "COVERAGE{\"Mandatory Requirement Coverage<br/>Encoded or independent post-check path required<br/>Unknown mandatory evidence blocks release<br/>Exploration scope explicitly restricted\"}"
+    },
+    {
+      "old": "MAPMODEL --> DXFOUT",
+      "new": "MAPMODEL -.->|Read-only adapter capability and mapping analysis| DXFOUT"
+    },
+    {
+      "old": "MAPMODEL --> ACAD",
+      "new": "MAPMODEL -.->|Read-only adapter capability and mapping analysis| ACAD"
+    },
+    {
+      "old": "MAPPLAN[\"Immutable Operation Plan<br/>Mapping and loss hashes / Target state hash<br/>Expected effects / Operation ID\"]",
+      "new": "MAPPLAN[\"Immutable Operation Plan Proposal<br/>Mapping and loss hashes / Target state hash<br/>Expected effects / Operation ID / No external mutation\"]"
+    },
+    {
+      "old": "MAPPLAN --> EXPORTPREVIEW",
+      "new": "MAPPLAN -.->|Read-only handler result payload| DOMAINRETURN\nROUTER -->|Accepted matching mapping-plan result only| EXPORTPREVIEW"
+    },
+    {
+      "old": "PREREPORT --> VERIFIED",
+      "new": "PREREPORT -.->|Bound report evidence| VERIFIED\nROUTER -->|Accepted matching independent design PASS only| VERIFIED"
+    },
+    {
+      "old": "JOIN[\"Release Evidence Join<br/>AND exact model / Artifact / Operation / Mapping plan<br/>AND required reports / Approvals / Destination state<br/>Required professional review / No partial release\"]",
+      "new": "JOIN[\"Release Evidence Join<br/>AND exact accepted model / Artifact / Operation / Mapping plan<br/>AND accepted required reports / Approvals / Destination state<br/>Required professional review / No partial release\"]"
+    },
+    {
+      "old": "SNAPREQ --> PROPOSAL",
+      "new": "SNAPREQ -.->|Candidate proposal handler payload| DOMAINRETURN\nROUTER -->|Accepted matching candidate proposal only| PROPOSAL"
+    }
+  ]
+}
