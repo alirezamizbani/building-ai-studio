@@ -45,6 +45,12 @@ The five predecessor PRs (#12/#25–#28) and new #31 above are OPEN at delivery;
 
 ## Active mission and next permitted action
 
+**ARCHITECTURE-REGISTRY-V8.4** — `IN_REVIEW`. The pinned V8.4 source, JSON
+registry and reproducible structural and byte-level checks are recorded in
+the [registry documentation](architecture-registry/v8.4/README.md).
+L3-02 remains outside this mission's scope. The STUDIO-MERGE-01 entry
+below records the prior mission.
+
 **STUDIO-MERGE-01**: user authorized only sequential #31/#32 squash merges. #31 merged and its exact main accepted. Rebuild #32 on accepted main, repeat Windows/Linux/browser acceptance, merge only if all pass, then repeat current-main acceptance and stop. Any CI failure or unexpected conflict stops work. [Checkpoint/proofs](studio-merge.md). NEEDS_DESIGN_REVIEW, UNVERIFIED inputs and interactive Undo DEFERRED remain. Personal laptop NOT_TESTED.
 
 After this authorized merge mission, stop. Personal laptop validation is separate; no additional PR merge, new feature or next mission is authorized.
