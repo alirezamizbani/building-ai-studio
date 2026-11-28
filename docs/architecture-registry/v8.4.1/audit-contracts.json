@@ -1,0 +1,523 @@
+{
+  "architecture_version": "8.4.1",
+  "parent_version": "8.4",
+  "parent_commit": "13d75dd8378613572d794493b07ea75943c0cf94",
+  "baseline_sha256": "1cc7704152f6f1e3c91f9b36e19fe22202185aa56cac7232d364bccd0ee050bd",
+  "source_sha256": "f76887e1e70de9dfe0bb55bb370ef2c0c9a588763709d200d3d69ebdbe86b969",
+  "status": "DESIGN_REVISION_PROPOSED",
+  "required_edges": [
+    [
+      "DOMAINRETURN",
+      "QUAR"
+    ],
+    [
+      "QUAR",
+      "RESULTACCEPT"
+    ],
+    [
+      "RESULTACCEPT",
+      "LEASESETTLE"
+    ],
+    [
+      "LEASESETTLE",
+      "ROUTER"
+    ],
+    [
+      "DENIALROUTE",
+      "RESULTACCEPT"
+    ],
+    [
+      "LEASESETTLE",
+      "LEDGER"
+    ],
+    [
+      "FORMREQ",
+      "FORMJOIN"
+    ],
+    [
+      "FORMJOIN",
+      "PROFILE"
+    ],
+    [
+      "SOLVEGATE",
+      "INFEASIBLE"
+    ],
+    [
+      "SOLVEGATE",
+      "UNKNOWN"
+    ],
+    [
+      "SOLVEGATE",
+      "INVALID"
+    ],
+    [
+      "CHECKSPECPLAN",
+      "INDCHECKSPEC"
+    ],
+    [
+      "LOSS",
+      "MAPPINGGATE"
+    ],
+    [
+      "MAPPINGGATE",
+      "MAPPLAN"
+    ],
+    [
+      "MAPPLAN",
+      "DOMAINRETURN"
+    ],
+    [
+      "ROUTER",
+      "EXPORTPREVIEW"
+    ],
+    [
+      "ROUTER",
+      "VERIFIED"
+    ],
+    [
+      "ROUTER",
+      "PROPOSAL"
+    ],
+    [
+      "EXPORTTASK",
+      "CADREQ"
+    ],
+    [
+      "REVRESULT",
+      "CAUSEEVIDENCE"
+    ],
+    [
+      "INTERVENTIONJOIN",
+      "CAUSEREPORT"
+    ],
+    [
+      "EVALPLAN",
+      "SCREEN"
+    ],
+    [
+      "CHECKPLAN",
+      "VSCHEMA"
+    ],
+    [
+      "VSCHEMA",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VGEO"
+    ],
+    [
+      "VGEO",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VAREA"
+    ],
+    [
+      "VAREA",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VTOPO"
+    ],
+    [
+      "VTOPO",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VACCESS"
+    ],
+    [
+      "VACCESS",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VHARD"
+    ],
+    [
+      "VHARD",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VRULE"
+    ],
+    [
+      "VRULE",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VNUM"
+    ],
+    [
+      "VNUM",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VSTRUCT"
+    ],
+    [
+      "VSTRUCT",
+      "PREAGG"
+    ],
+    [
+      "CHECKPLAN",
+      "VEVIDENCE"
+    ],
+    [
+      "VEVIDENCE",
+      "PREAGG"
+    ],
+    [
+      "POSTPORT",
+      "REOPEN"
+    ],
+    [
+      "REOPEN",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "GEOCOMP"
+    ],
+    [
+      "GEOCOMP",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "SEMCOMP"
+    ],
+    [
+      "SEMCOMP",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "LOSSCHK"
+    ],
+    [
+      "LOSSCHK",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "IFCCHK"
+    ],
+    [
+      "IFCCHK",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "CLASHCHK"
+    ],
+    [
+      "CLASHCHK",
+      "POSTAGG"
+    ],
+    [
+      "POSTPORT",
+      "ARTVERIFY"
+    ],
+    [
+      "ARTVERIFY",
+      "POSTAGG"
+    ],
+    [
+      "FORMEXP",
+      "STATS"
+    ],
+    [
+      "KNOWEXP",
+      "STATS"
+    ],
+    [
+      "CONCEPTEXP",
+      "STATS"
+    ],
+    [
+      "SOLVEREXP",
+      "STATS"
+    ],
+    [
+      "CRITICEXP",
+      "STATS"
+    ],
+    [
+      "SEARCH_EXP",
+      "STATS"
+    ],
+    [
+      "AGENTEXP",
+      "STATS"
+    ],
+    [
+      "NEUREXP",
+      "STATS"
+    ],
+    [
+      "RESOURCEEXP",
+      "STATS"
+    ],
+    [
+      "PATHMET",
+      "METRICVECTOR"
+    ],
+    [
+      "ACCESSMET",
+      "METRICVECTOR"
+    ],
+    [
+      "PRIVACY",
+      "METRICVECTOR"
+    ],
+    [
+      "VISIBILITY",
+      "METRICVECTOR"
+    ],
+    [
+      "FURNMET",
+      "METRICVECTOR"
+    ],
+    [
+      "FUNCTIONMET",
+      "METRICVECTOR"
+    ],
+    [
+      "OPENMET",
+      "METRICVECTOR"
+    ],
+    [
+      "PROXY",
+      "METRICVECTOR"
+    ],
+    [
+      "DAYLIGHT",
+      "METRICVECTOR"
+    ],
+    [
+      "SOLAR",
+      "METRICVECTOR"
+    ],
+    [
+      "VENT",
+      "METRICVECTOR"
+    ],
+    [
+      "ENERGY",
+      "METRICVECTOR"
+    ],
+    [
+      "AREAMET",
+      "FASTSHORT"
+    ],
+    [
+      "EFFMET",
+      "FASTSHORT"
+    ],
+    [
+      "ASPECTMET",
+      "FASTSHORT"
+    ],
+    [
+      "ADJMET",
+      "FASTSHORT"
+    ],
+    [
+      "CIRCMET",
+      "FASTSHORT"
+    ]
+  ],
+  "forbidden_edges": [
+    [
+      "BRIDGE",
+      "QUAR"
+    ],
+    [
+      "TRUSTED",
+      "QUAR"
+    ],
+    [
+      "WORKER",
+      "QUAR"
+    ],
+    [
+      "SOLVEGATE",
+      "GEOCONFLICT"
+    ],
+    [
+      "HARDINV",
+      "ENCODING"
+    ],
+    [
+      "PRECHECKS",
+      "PREAGG"
+    ],
+    [
+      "POSTCHECKS",
+      "POSTAGG"
+    ],
+    [
+      "DESIGNAUTH",
+      "EXPORTPREVIEW"
+    ],
+    [
+      "DXFOUT",
+      "CADREQ"
+    ],
+    [
+      "ACAD",
+      "CADREQ"
+    ],
+    [
+      "RESULTACCEPT",
+      "ROUTER"
+    ],
+    [
+      "DENIED",
+      "AGG"
+    ],
+    [
+      "MAPPLAN",
+      "EXPORTPREVIEW"
+    ],
+    [
+      "SNAPREQ",
+      "PROPOSAL"
+    ]
+  ],
+  "gates": [
+    {
+      "id": "RESULTACCEPT",
+      "kind": "exactly_once_terminal",
+      "requires": [
+        "task_id",
+        "attempt_id",
+        "subject_hash",
+        "matching_lease",
+        "validated_outcome"
+      ],
+      "on_failure": "Reject stale/duplicate; settle matching lease once"
+    },
+    {
+      "id": "FORMJOIN",
+      "kind": "AND",
+      "requires": [
+        "problem_hash",
+        "abstract_ir_hash",
+        "strategy_hash",
+        "checked_topology_hash",
+        "profile",
+        "qualified_backend",
+        "manifest",
+        "budget"
+      ],
+      "on_failure": "Typed diagnostic; do not compile"
+    },
+    {
+      "id": "COMPGATE",
+      "kind": "AND",
+      "requires": [
+        "encoding",
+        "coverage",
+        "objectives",
+        "independent_check_reference",
+        "numerical_safety",
+        "backend_capability",
+        "hash_binding"
+      ],
+      "on_failure": "Report all outcomes; no solve dispatch"
+    },
+    {
+      "id": "PREAGG",
+      "kind": "AND",
+      "requires": [
+        "required_check_matrix",
+        "all_required_ids",
+        "subject_hash",
+        "problem_hash",
+        "method_versions",
+        "applicability_evidence"
+      ],
+      "on_failure": "FAIL on violation; BLOCKED on missing evidence"
+    },
+    {
+      "id": "POSTAGG",
+      "kind": "AND",
+      "requires": [
+        "required_check_matrix",
+        "artifact_hash",
+        "model_hash",
+        "operation_id",
+        "method_versions"
+      ],
+      "on_failure": "FAIL or BLOCKED"
+    },
+    {
+      "id": "JOIN",
+      "kind": "AND",
+      "requires": [
+        "pre_report",
+        "post_report",
+        "design_approval",
+        "operation_approval",
+        "required_professional_review",
+        "actual_artifact",
+        "mapping_plan",
+        "destination_state"
+      ],
+      "on_failure": "No release"
+    },
+    {
+      "id": "EVALGATE",
+      "kind": "AND",
+      "requires": [
+        "required_metric_ids",
+        "applicable_inputs",
+        "method_versions",
+        "scenario",
+        "fidelity",
+        "uncertainty_status"
+      ],
+      "on_failure": "Incomplete or incomparable"
+    },
+    {
+      "id": "INTERVENTIONJOIN",
+      "kind": "AND",
+      "requires": [
+        "parent_hash",
+        "child_hash",
+        "declared_intervention",
+        "actual_changes",
+        "same_metrics",
+        "same_scenario",
+        "confounders"
+      ],
+      "on_failure": "Unknown or blocked; no unsupported causal claim"
+    },
+    {
+      "id": "MAPPINGGATE",
+      "kind": "AND",
+      "requires": [
+        "exact_model_hash",
+        "mapping_plan",
+        "required_fidelity",
+        "declared_loss",
+        "destination_snapshot"
+      ],
+      "on_failure": "Block before approval if required loss unknown or unsupported"
+    }
+  ],
+  "limitations": [
+    "Design contracts, not verified runtime behavior",
+    "Full edge typing and generalized branch editing not completed",
+    "No scientific or product acceptance"
+  ]
+}
