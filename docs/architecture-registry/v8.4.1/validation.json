@@ -1,0 +1,75 @@
+{
+  "status": "STRUCTURAL_CHECKS_PASS_DESIGN_REVISION_PENDING_REVIEW",
+  "baseline": {
+    "nodes": 491,
+    "edges": 667,
+    "subgraphs": 57,
+    "class_definitions": 5,
+    "class_assignments": 12
+  },
+  "revision": {
+    "nodes": 509,
+    "edges": 819,
+    "subgraphs": 57,
+    "class_definitions": 5,
+    "class_assignments": 12
+  },
+  "baseline_sha256": "1cc7704152f6f1e3c91f9b36e19fe22202185aa56cac7232d364bccd0ee050bd",
+  "source_sha256": "f76887e1e70de9dfe0bb55bb370ef2c0c9a588763709d200d3d69ebdbe86b969",
+  "baseline_node_and_subgraph_ids_preserved": 548,
+  "added_node_ids": [
+    "BACKENDGATE",
+    "CHECKPLAN",
+    "CHECKREG",
+    "CHECKSPECPLAN",
+    "DENIALROUTE",
+    "DIAGSTOP",
+    "DOMAINRETURN",
+    "EVALPLAN",
+    "FACTORSELECT",
+    "FORMJOIN",
+    "INTERVENTIONJOIN",
+    "LEASESETTLE",
+    "MAPPINGGATE",
+    "MAPPINGTASK",
+    "MAPPLAN",
+    "OPSELECT",
+    "RESULTACCEPT",
+    "TASKWAIT"
+  ],
+  "removed_node_ids": [],
+  "removed_edges": 88,
+  "added_edges": 240,
+  "changed_statements": 159,
+  "required_edge_checks": 82,
+  "forbidden_edge_checks": 14,
+  "line_count": 2326,
+  "checks": [
+    "baseline SHA-256",
+    "all old node and subgraph IDs preserved",
+    "all old scope paths preserved",
+    "unique IDs and edges",
+    "all references defined",
+    "all 10 modules and L0-L6 retained",
+    "byte-exact registry round trip",
+    "required and forbidden edge assertions",
+    "gate IDs defined"
+  ],
+  "not_run": [
+    "Mermaid renderer",
+    "product code tests",
+    "runtime or scientific verification"
+  ],
+  "unit_tests": {
+    "passed": 7,
+    "failed": 0,
+    "negative_controls": [
+      "tampered typed record",
+      "tampered raw text",
+      "missing required edge",
+      "forbidden edge",
+      "undefined endpoint"
+    ]
+  },
+  "deterministic_generator_byte_exact": true
+}
