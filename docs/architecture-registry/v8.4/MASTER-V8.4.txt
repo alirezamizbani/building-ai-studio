@@ -1,0 +1,2150 @@
+flowchart TB
+
+%% =====================================================
+%% L0-L6 — ENGINEERING MATURITY FRAMEWORK
+%% =====================================================
+
+subgraph MATURITY["ENGINEERING MATURITY FRAMEWORK | L0-L6"]
+
+    L0["L0 — System Architecture<br/>Ten Fixed Product Modules"]
+    L1["L1 — Subsystem Architecture<br/>Ownership / Boundaries / Ports"]
+    L2["L2 — Functional Architecture<br/>Dataflow / Control / Lifecycle"]
+    L3["L3 — Scientific Architecture<br/>Theory / Mathematics / Algorithms"]
+    L4["L4 — Software Architecture<br/>Types / Interfaces / Functions / API"]
+    L5["L5 — Implementation<br/>Source Code / Engines / Adapters"]
+    L6["L6 — Validation and Acceptance<br/>Evidence / Benchmark / Professional Review"]
+
+    L0 --> L1 --> L2 --> L3 --> L4 --> L5 --> L6
+    L6 -.->|Measured weaknesses| L3
+end
+
+USER["HUMAN<br/>Architect / Engineer / Client"]
+
+%% =====================================================
+%% 01 — FOUNDATION AND CONTRACTS
+%% =====================================================
+
+subgraph M01["01 — FOUNDATION & CONTRACTS"]
+
+    subgraph F01["01.1 — Mathematical Foundations"]
+        ID["Canonical Identity<br/>UUID / Stable IDs / Namespace"]
+        SI["Engineering Quantities<br/>SI / Decimal / Fraction"]
+        PRECISION["Precision Policy<br/>Tolerance / Quantization<br/>Numerical Safety"]
+        FRAME["Coordinate Frames<br/>Origin / North / Datum<br/>Affine Transform"]
+        VERSION["Version Management<br/>UTC / Schema / Migration"]
+    end
+
+    subgraph F02["01.2 — Geometry Contracts"]
+        POINT["Point / Vector"]
+        CURVE["Line / Polyline / Arc"]
+        POLY["Polygon / Boundary / Holes"]
+        TRANSFORM["BBox / Transform / Extent"]
+    end
+
+    subgraph F03["01.3 — Architectural Contracts"]
+        PROJECTCON["ProjectSpec / SiteSpec"]
+        HUMANCON["OccupancyProfile / ActivityScenario"]
+        REQUIRECON["RequirementSpec<br/>Authority / Applicability / Evidence"]
+        PROBLEMCON["ProblemSpec / SpaceProgram"]
+        ABSTRACTCON["AbstractDesignProblem"]
+        STRATEGYCON["ConceptSpec / DesignStrategy<br/>TopologySpec"]
+        COMPILEDCON["CompiledDesignProblem<br/>RepresentationProfile"]
+        MODELCON["BuildingPlan / Element / Relation"]
+        CHANGECON["ChangeProposal / ChangeSet"]
+    end
+
+    subgraph F04["01.4 — Execution Contracts"]
+        MISSIONCON["MissionSpec / MissionState"]
+        TASKCON["TaskSpec / TaskDependency"]
+        BUDGETCON["Budget / Reservation / Deadline"]
+        CAPCON["CapabilitySpec / EngineProfile"]
+        TOOLCON["ExecutionRequest / ToolResult"]
+        ERRORCON["Typed Failure / Diagnostic"]
+    end
+
+    subgraph F05["01.5 — Scientific Evaluation Contracts"]
+        RULECON["RuleSpec / ApplicabilityResult"]
+        METRICSPEC["MetricSpec<br/>Construct / Formula / Validity"]
+        METRICRESULT["MetricResult / MetricVector"]
+        DEFECTCON["Defect / CauseHypothesis"]
+        REPAIRCON["RepairAction / RevisionResult"]
+        SEARCHCON["SearchState / ArchiveEntry"]
+    end
+
+    subgraph F06["01.6 — Evidence and Acceptance"]
+        VERIFYCON["VerificationResult<br/>PASS / FAIL / BLOCKED / N-A"]
+        EVIDENCECON["EvidenceRef / ArtifactRef<br/>Hash / Provenance"]
+        REPORTCON["PreExportReport / PostExportReport"]
+        REVIEWCON["ProfessionalReviewRecord"]
+        APPROVALCON["ApprovalRecord / ReleaseDecision"]
+        MANIFESTCON["Mission Manifest<br/>Version / Seed / Rules / Methods"]
+    end
+
+    SCHEMA["Schema Registry<br/>Pydantic v2 / JSON Schema<br/>Compatibility / Contract Tests"]
+
+    F01 -.-> SCHEMA
+    F02 -.-> SCHEMA
+    F03 -.-> SCHEMA
+    F04 -.-> SCHEMA
+    F05 -.-> SCHEMA
+    F06 -.-> SCHEMA
+end
+
+%% =====================================================
+%% 03 — HUMAN INTERACTION
+%% =====================================================
+
+subgraph M03["03 — STUDIO WORKSPACE"]
+
+    UI["03.1 Project Workspace<br/>Project / Session / History"]
+
+    INPUT["03.2 Input Management<br/>DXF / Numeric Site / Brief<br/>Existing Project"]
+
+    CHAT["03.3 Shared Conversation<br/>One Brain / Shared Context<br/>No Separate Application Brains"]
+
+    QUESTIONS["03.4 Human Interaction<br/>Intent / Missing Data<br/>Ambiguity / Conflicts"]
+
+    CONFIRMUI["03.5 Requirement Confirmation<br/>Exact Draft / Assumptions<br/>Delegated Decisions"]
+
+    DOCK["03.6 Software Dock<br/>AutoCAD / Revit 2024<br/>ETABS / SAFE"]
+
+    VIEW["03.7 Engineering Viewer<br/>2D Geometry / Dimensions<br/>Layers / Properties / Evidence"]
+
+    COMPARE["03.8 Design Comparison<br/>Plans / Metrics / Trade-offs<br/>Defects / Uncertainty"]
+
+    EDIT["03.9 Human Editing<br/>Change Proposal / Diff / Undo"]
+
+    APPROVEUI["03.10 Operation Approval<br/>Exact Preview / Destination<br/>Approve / Reject / Revise"]
+
+    MONITOR["03.11 Mission Monitor<br/>Progress / Budget / Cancel<br/>Resume / Errors / Downloads"]
+
+    UI --> INPUT
+    UI --> CHAT
+    UI --> QUESTIONS
+    QUESTIONS --> CONFIRMUI
+    UI --> DOCK
+    UI --> VIEW
+    UI --> COMPARE
+    UI --> EDIT
+    UI --> APPROVEUI
+    UI --> MONITOR
+end
+
+USER <--> UI
+
+%% =====================================================
+%% 02 — INFRASTRUCTURE AND EXECUTION
+%% =====================================================
+
+subgraph M02["02 — GATEWAY & INFRASTRUCTURE"]
+
+    API["02.1 Published API<br/>Local HTTP / Typed Operations"]
+
+    AUTH["02.2 Authorization<br/>Session / CSRF / Origin / Host<br/>Operation-specific Permission"]
+
+    CMD["02.3 Authorized Command Router<br/>Input / Confirm / Edit<br/>Mission / Approval / Export"]
+
+    INGEST["02.4 Secure Ingestion<br/>File Type / Size / Hash<br/>Path / Symlink / Race Protection"]
+
+    JOB["02.5 Job Lifecycle<br/>Pending / Running / Terminal<br/>Attempt / Idempotency"]
+
+    BROKER["02.6 SINGLE EXECUTION BROKER<br/>Typed Capability Request<br/>Task and Attempt Correlation"]
+
+    POLICY["02.7 Security Policy<br/>Allowlist / Least Privilege<br/>Data Scope / Network Consent<br/>Untrusted Input Handling"]
+
+    RESERVE["02.8 Resource Reservation<br/>CPU / GPU / RAM / Disk<br/>Wall-time / Model Calls"]
+
+    GATE{"02.9 Admission Gate<br/>Authorization AND Capability<br/>AND Budget AND Scope"}
+
+    DISPATCHER["02.10 Typed Handler Dispatch<br/>Exactly Selected Capability<br/>No Implicit Fallback"]
+
+    TRUSTED["Trusted Domain Handler<br/>Bounded Internal Computation"]
+
+    PROCESS["02.11 Process Manager<br/>Windows Job Objects<br/>Process Tree / Timeout / Cancel"]
+
+    ISOLATE["02.12 Qualified Isolation<br/>Restricted Identity / ACL<br/>Filesystem and Network Controls"]
+
+    WORKER["02.13 Restricted Worker<br/>Executable Allowlist<br/>Bounded JSON Protocol"]
+
+    BRIDGE["02.14 Windows Bridge<br/>COM / IPC / Native APIs<br/>Document Identity / Permission"]
+
+    QUAR["02.15 Result Quarantine<br/>Schema / Hash / Path / Size<br/>Task-Result Binding"]
+
+    ROUTER["02.16 Typed Result Router<br/>Capability / Mission / Attempt<br/>Subject Hash / Result Type"]
+
+    DENIED["Denied or Blocked<br/>Structured Failure"]
+
+    DB["02.17 Persistence Port<br/>SQLite Candidate<br/>Atomic Local Transactions"]
+
+    STORE["02.18 Artifact Store<br/>Immutable Files / Manifest<br/>Content Hash / Provenance"]
+
+    AUDIT["02.19 Audit and Observability<br/>Events / Metrics / Resource Usage<br/>Redacted Sensitive Data"]
+
+    RECOVER["02.20 Recovery and Reconciliation<br/>Checkpoint / Safe Resume<br/>Read-back Before Retry"]
+
+    INFO["02.21 Information Management<br/>Revision / Suitability<br/>Information Exchange"]
+
+    API --> AUTH
+    AUTH -->|Authorized| CMD
+    AUTH -->|Denied| DENIED
+
+    CMD --> INGEST
+    CMD --> JOB
+
+    JOB --> BROKER
+    BROKER --> POLICY
+    POLICY --> RESERVE
+    RESERVE --> GATE
+
+    GATE -->|Denied| DENIED
+    GATE -->|All conditions met| DISPATCHER
+
+    DISPATCHER -->|Internal task| TRUSTED
+    DISPATCHER -->|External process| PROCESS
+    DISPATCHER -->|Approved application operation| BRIDGE
+
+    PROCESS -->|Reviewed dependency| WORKER
+    PROCESS -->|Untrusted dependency| ISOLATE
+    ISOLATE -->|Qualification passed| WORKER
+    ISOLATE -->|Not qualified| DENIED
+
+    WORKER --> QUAR
+    BRIDGE --> QUAR
+    TRUSTED --> QUAR
+
+    QUAR -->|Validated result| ROUTER
+    QUAR -->|Validated artifact| STORE
+    QUAR -->|Invalid result| DENIED
+
+    JOB <--> DB
+    JOB --> AUDIT
+    BROKER --> AUDIT
+    RESERVE --> AUDIT
+
+    DB --> RECOVER
+    STORE --> RECOVER
+    AUDIT --> RECOVER
+
+    STORE --> INFO
+end
+
+UI <--> API
+
+SCHEMA -.-> API
+SCHEMA -.-> BROKER
+SCHEMA -.-> QUAR
+
+%% =====================================================
+%% 04 — DRAWING AND SITE INTELLIGENCE
+%% =====================================================
+
+subgraph M04["04 — DRAWING INTELLIGENCE"]
+
+    DRAWPORT["04.1 DrawingAnalysisPort<br/>SourceRef / Scope / Units"]
+
+    subgraph EXTRACT["04.2 — File Extraction"]
+        DXFPARSE["Bounded DXF Parser<br/>ezdxf"]
+        IFCIMPORT["Future IFC Import"]
+        ENTITIES["LINE / LWPOLYLINE / ARC<br/>TEXT / MTEXT / INSERT<br/>Dimensions / Blocks"]
+        RAWOBS["Raw Observation<br/>Entity Handle / Layer<br/>Source Hash / Transform"]
+    end
+
+    subgraph GEOREC["04.3 — Geometry Reconstruction"]
+        NORM["Unit and Coordinate Normalization"]
+        SNAPGEO["Tolerance-aware Snapping"]
+        POLYGONIZE["Polygonization<br/>Closed Boundaries / Holes"]
+        CROSS["Dimension-Line Crosscheck<br/>Column Crosscheck"]
+    end
+
+    subgraph SEMANTIC["04.4 — Semantic Reconstruction"]
+        CLASSIFY["Layer / Block / Geometry Classification"]
+        WALLREC["Wall Candidates<br/>Parallel Edges / Thickness"]
+        OPENREC["Opening Candidates<br/>Gaps / Blocks / Host"]
+        ROOMREC["Space Candidates<br/>Closed Region / Label"]
+        STRUCTREC["Structural Element Candidates"]
+        TOPOREC["Observed Relations<br/>Adjacency / Access"]
+    end
+
+    subgraph SITEOBS["04.5 — Site Observations"]
+        SITEBOUND["Observed Site Boundary"]
+        STREET["Street / Entrance / Access"]
+        NORTH["North / Coordinate Reference"]
+        OBSTACLE["Neighbours / Obstructions"]
+        SITEFACTS["Site Fact Package<br/>Geometry / Context / Evidence"]
+    end
+
+    UNCERTAIN["04.6 Uncertainty and Ambiguity<br/>Missing Data / Unsupported Entities"]
+
+    IMPORT["04.7 Import Proposal<br/>Observed Geometry and Semantics<br/>Confidence / Evidence / Gaps"]
+
+    DRAWPORT --> DXFPARSE
+    DRAWPORT -.-> IFCIMPORT
+
+    DXFPARSE --> ENTITIES
+    ENTITIES --> RAWOBS
+    RAWOBS --> NORM
+
+    NORM --> SNAPGEO
+    SNAPGEO --> POLYGONIZE
+    NORM --> CROSS
+
+    POLYGONIZE --> CLASSIFY
+
+    CLASSIFY --> WALLREC
+    CLASSIFY --> OPENREC
+    CLASSIFY --> ROOMREC
+    CLASSIFY --> STRUCTREC
+
+    WALLREC --> TOPOREC
+    OPENREC --> TOPOREC
+    ROOMREC --> TOPOREC
+
+    POLYGONIZE --> SITEBOUND
+
+    SITEBOUND --> SITEFACTS
+    STREET --> SITEFACTS
+    NORTH --> SITEFACTS
+    OBSTACLE --> SITEFACTS
+
+    TOPOREC --> UNCERTAIN
+    CROSS --> UNCERTAIN
+    STRUCTREC --> UNCERTAIN
+    SITEFACTS --> UNCERTAIN
+
+    UNCERTAIN --> IMPORT
+end
+
+INGEST -->|Admitted analysis request| JOB
+TRUSTED -->|Drawing analysis handler| DRAWPORT
+IMPORT --> QUAR
+
+%% =====================================================
+%% 05 — CANONICAL BUILDING MODEL
+%% L3-01 V2.0 PHASE A
+%% =====================================================
+
+subgraph M05["05 — CANONICAL BUILDING MODEL"]
+
+    subgraph PDEF["05.1 — L3-01 V2.0 | Semantic Problem Definition"]
+
+        INTENT["Design Intent<br/>Purpose / Intended Use<br/>Expectations"]
+
+        OCC["Occupancy Profile<br/>Residents / Capacity<br/>Human Scale / Accessibility"]
+
+        ACT["Activity Scenarios<br/>Actors / Activities<br/>Frequency / Simultaneity<br/>Guest and Resident Routes"]
+
+        EQUIPMENT["Activity-Space-Equipment Model<br/>Furniture / Fixtures<br/>Required Clearance"]
+
+        FUNCTIONREQ["Functional Requirements<br/>Activity Conflicts / Privacy<br/>Comfort / Adaptability"]
+
+        SPACES["Space Programming<br/>Required / Optional / Shared<br/>Alternative / Derived Spaces"]
+
+        ZONEREQ["Spatial Zoning Requirements<br/>Public / Private / Service"]
+
+        RELREQ["Typed Spatial Requirements<br/>Adjacency / Access / Proximity<br/>Visibility / Separation"]
+
+        SITEINPUT["Site Input Model<br/>Numeric Input or Observations"]
+
+        SITEFRAME["Site Geometry<br/>Boundary / Holes / Units<br/>North / Datum / Transform"]
+
+        SITECONTEXT["Site Context<br/>Street / Entrance / Neighbours<br/>Obstacles / Existing Elements"]
+
+        CLIMATE["Environmental Inputs<br/>Climate / Orientation<br/>Available Information Level"]
+
+        SITERULE["Site Restriction Records<br/>Setbacks / Easements<br/>Applicability / Source"]
+
+        ENVELOPE["Buildable Envelope<br/>Rule-derived Region<br/>Excluded Areas / Restrictions"]
+
+        REQ["Multidimensional RequirementSpec<br/>ID / Source / Value / Unit"]
+
+        FORCE["Obligation Dimension<br/>Mandatory / Preferred"]
+
+        APPLICABILITY["Applicability Dimension<br/>Applicable / Not Applicable / Unknown<br/>Candidate-dependent Predicate"]
+
+        KNOWSTATE["Knowledge State<br/>Known / Missing / Uncertain"]
+
+        AUTHORITY["Decision Authority<br/>User / Professional / Binding Rule<br/>Delegated / Fixed"]
+
+        COMPUTABLE["Computability Dimension<br/>Encodable / Post-check<br/>Professional Review / Unsupported"]
+
+        DRAFT["ProblemDraft<br/>Requirements / Site / Activities<br/>Assumptions / Evidence"]
+
+        SEMCHECK["Semantic Consistency Check<br/>Units / Ranges / References<br/>Contradictions / Provenance"]
+
+        AUTHSCOPE["Authority and Scope Check<br/>No Unauthorized Rule Removal"]
+
+        COMPLETEGATE{"Required Information Sufficient?<br/>Conflicts Resolved?<br/>Authority Valid?"}
+
+        CLARIFY["Targeted Clarification<br/>Missing Facts / Conflicts<br/>Allowed Alternatives"]
+
+        EXACTPREVIEW["Exact Problem Preview<br/>Draft Hash / Scope<br/>Assumptions and Delegation"]
+
+        HCONFIRM{"Explicit Human Confirmation<br/>Exact Draft Hash"}
+
+        PROBLEM["IMMUTABLE PROBLEM SPEC<br/>Problem ID / Revision / Content Hash<br/>Confirmed Requirements<br/>Pinned Knowledge and Scope"]
+
+        NEWREV["Problem Revision Proposal<br/>Discovered Requirement<br/>Impact / Reason / Alternatives"]
+
+        INTENT --> OCC
+        INTENT --> ACT
+
+        OCC --> EQUIPMENT
+        ACT --> EQUIPMENT
+
+        EQUIPMENT --> FUNCTIONREQ
+        EQUIPMENT --> SPACES
+
+        FUNCTIONREQ --> ZONEREQ
+        FUNCTIONREQ --> RELREQ
+
+        SITEINPUT --> SITEFRAME
+        SITEINPUT --> SITECONTEXT
+
+        SITEFRAME --> CLIMATE
+        SITECONTEXT --> CLIMATE
+
+        SITEFRAME --> ENVELOPE
+        SITERULE --> ENVELOPE
+
+        SPACES --> REQ
+        FUNCTIONREQ --> REQ
+        ZONEREQ --> REQ
+        RELREQ --> REQ
+        ENVELOPE --> REQ
+        CLIMATE --> REQ
+
+        REQ --> FORCE
+        REQ --> APPLICABILITY
+        REQ --> KNOWSTATE
+        REQ --> AUTHORITY
+        REQ --> COMPUTABLE
+
+        FORCE --> DRAFT
+        APPLICABILITY --> DRAFT
+        KNOWSTATE --> DRAFT
+        AUTHORITY --> DRAFT
+        COMPUTABLE --> DRAFT
+
+        DRAFT --> SEMCHECK
+        SEMCHECK --> AUTHSCOPE
+        AUTHSCOPE --> COMPLETEGATE
+
+        COMPLETEGATE -->|Missing or conflicting| CLARIFY
+        COMPLETEGATE -->|Sufficient| EXACTPREVIEW
+
+        EXACTPREVIEW --> HCONFIRM
+        HCONFIRM -->|Explicitly confirmed| PROBLEM
+        HCONFIRM -->|Rejected or edited| DRAFT
+
+        NEWREV --> DRAFT
+    end
+
+    subgraph BMODEL["05.2 — Canonical Semantic Building Model"]
+
+        INTENTMODEL["DesignIntent / StrategyRef"]
+        FLOOR["Floor / Level / Elevation"]
+        SPACE["Space / Function / Boundary"]
+        WALL["Wall / Thickness / Host"]
+        OPENING["Door / Window / Opening<br/>Swing / Sill / Height"]
+        FIXTURE["Furniture / Fixture<br/>Footprint / Clearance"]
+        VOID["Void / Courtyard / Exterior"]
+        RELATION["Typed Relations<br/>Contains / Adjacent / Access<br/>Visibility / Functional Dependency"]
+        EXTEND["Future Multi-level / 2.5D / 3D"]
+
+        FLOOR --> SPACE
+        FLOOR --> WALL
+        WALL --> OPENING
+        SPACE --> FIXTURE
+        FLOOR --> VOID
+        SPACE --> RELATION
+        FLOOR -.-> EXTEND
+    end
+
+    subgraph VIEWS["05.3 — Derived Computational Views"]
+
+        GEOMETRY["Canonical Geometry<br/>Polygons / Boundaries"]
+
+        AREAVIEW["Area Accounting<br/>Net / Gross / Walls<br/>Circulation / Service / Voids<br/>No Double Counting"]
+
+        ADJGRAPH["Adjacency Graph<br/>Typed Interface / Contact Length"]
+
+        ACCESSGRAPH["Access Graph<br/>Opening-host Connectivity"]
+
+        NAVGRAPH["Navigable Free Space<br/>Geometric Accessibility"]
+
+        VISGRAPH["Visibility / Isovist View"]
+
+        ENVDATA["Envelope and Environmental Data"]
+
+        GEOMETRY --> AREAVIEW
+        GEOMETRY --> ADJGRAPH
+        GEOMETRY --> ACCESSGRAPH
+        GEOMETRY --> NAVGRAPH
+        GEOMETRY --> VISGRAPH
+        GEOMETRY --> ENVDATA
+    end
+
+    subgraph VERSIONING["05.4 — Model and Candidate Lifecycle"]
+
+        PROPOSAL["Unaccepted Model Proposal<br/>Source / Geometry / Mapping Gaps"]
+
+        CHANGE["ChangeProposal / ChangeSet<br/>Expected Parent Hash / Operations"]
+
+        INVARIANTCHECK["Schema / Referential Integrity<br/>Identity / Model Invariants"]
+
+        CANDIDATE["Immutable Candidate Snapshot<br/>Candidate ID / Parent Hash<br/>Original Problem Hash / Model Hash"]
+
+        INVALIDMODEL["Rejected Proposal<br/>Preserve Evidence Only"]
+
+        HISTORY["Version Lineage<br/>Diff / Validated Undo<br/>Immutable History"]
+
+        VERIFIED["Verified Candidate Record<br/>Candidate Hash / Checked Scope"]
+
+        APPROVEDMODEL["Approved Design Pointer<br/>Human-selected Model Version"]
+
+        ISSUES["Issue Registry<br/>Element / Severity / Evidence"]
+
+        RELEASEMANIFEST["Released Artifact Manifest<br/>Model Hash / Artifact Hash<br/>Approval / Report References"]
+
+        PROPOSAL --> CHANGE
+        CHANGE --> INVARIANTCHECK
+
+        INVARIANTCHECK -->|Model invariants pass| CANDIDATE
+        INVARIANTCHECK -->|Invalid| INVALIDMODEL
+
+        CANDIDATE --> HISTORY
+        VERIFIED --> HISTORY
+
+        INVALIDMODEL --> ISSUES
+    end
+
+    BMODEL -.-> GEOMETRY
+    CANDIDATE -.-> GEOMETRY
+end
+
+CMD -->|Authorized draft command| INTENT
+CMD -->|Authorized numeric site input| SITEINPUT
+CMD -->|Exact confirmation command| HCONFIRM
+
+ROUTER -->|Drawing observations| SITEINPUT
+ROUTER -->|Import proposal| PROPOSAL
+
+CMD -->|Authorized edit proposal| CHANGE
+
+CLARIFY --> API
+EXACTPREVIEW --> API
+
+CANDIDATE -.-> DB
+HISTORY -.-> STORE
+
+%% =====================================================
+%% 06 — CENTRAL COORDINATOR
+%% =====================================================
+
+subgraph M06["06 — GENERIC AGENT RUNTIME"]
+
+    MISSION["06.1 MissionPort<br/>Submit / Resume / Cancel"]
+
+    FREEZECTX["06.2 Mission Context Manifest<br/>Problem Hash / Versions<br/>Rules / Metrics / Capabilities<br/>Permissions / Deadline"]
+
+    COORD["06.3 SINGLE GENERIC COORDINATOR<br/>No Building-specific Logic"]
+
+    subgraph PLAN["06.4 — Mission Planning"]
+        GOAL["Goal / Acceptance Criteria"]
+        DECOMPOSE["Task Decomposition"]
+        DAG["DAG per Iteration<br/>Explicit Dependencies"]
+        CAPROUTE["Capability Routing<br/>Health / Scope / Qualification"]
+    end
+
+    subgraph AIROLES["06.5 — Optional AI Assistance"]
+        REASONROLE["Reasoning Role"]
+        CRITICROLE["Critic Role"]
+        SPECIALROLE["Specialist Role"]
+        AIPORT["Provider Port<br/>Qualified Local Model<br/>Remote only with Consent"]
+        STRUCTOUTPUT["Structured Untrusted Output<br/>No Direct Model Mutation"]
+    end
+
+    subgraph RUNCONTROL["06.6 — Mission Control"]
+
+        LEDGER["Global Budget Ledger<br/>Atomic Reservations / Actual Usage<br/>Nested Tasks / Iterations / Deadline"]
+
+        TASKADMIT{"Task Admission<br/>Dependency AND Scope<br/>AND Budget AND Permission"}
+
+        TASKDISPATCH["Typed ExecutionRequest"]
+
+        AGG["Typed Result Aggregation<br/>Mission / Task / Attempt<br/>Subject / Evidence"]
+
+        STATE["Persistent Mission State<br/>Explicit State Transitions"]
+
+        SEARCHCHECKPOINT["Search Checkpoint<br/>Frontier / Visited / Archive<br/>Remaining Budget"]
+
+        CONTINUE{"Continuation Decision<br/>Progress / Stagnation<br/>Quality / Budget / Cancel"}
+
+        PAUSE["Waiting for Human Input<br/>Same Mission and Budget"]
+
+        TERMINAL["Terminal Mission Result<br/>Completed / Partial<br/>Failed / Blocked / Cancelled"]
+    end
+
+    MISSION --> FREEZECTX
+    FREEZECTX --> COORD
+
+    COORD --> GOAL
+    GOAL --> DECOMPOSE
+    DECOMPOSE --> DAG
+    DAG --> CAPROUTE
+
+    CAPROUTE --> TASKADMIT
+
+    CAPROUTE -.-> REASONROLE
+    CAPROUTE -.-> CRITICROLE
+    CAPROUTE -.-> SPECIALROLE
+
+    REASONROLE -.-> AIPORT
+    CRITICROLE -.-> AIPORT
+    SPECIALROLE -.-> AIPORT
+
+    AIPORT --> TASKADMIT
+
+    LEDGER -.-> TASKADMIT
+    TASKADMIT -->|Admitted| TASKDISPATCH
+    TASKADMIT -->|Denied| STATE
+
+    STRUCTOUTPUT --> AGG
+    AGG --> STATE
+
+    STATE --> SEARCHCHECKPOINT
+    SEARCHCHECKPOINT --> CONTINUE
+
+    LEDGER -.-> CONTINUE
+
+    CONTINUE -->|Next bounded task| DAG
+    CONTINUE -->|Human input required| PAUSE
+    CONTINUE -->|Stop| TERMINAL
+
+    PAUSE -->|Authorized resume| STATE
+end
+
+CMD -->|Mission submission| MISSION
+
+PROBLEM -.-> FREEZECTX
+APPROVEDMODEL -.-> FREEZECTX
+
+TASKDISPATCH --> JOB
+
+ROUTER --> AGG
+ROUTER -->|AI result| STRUCTOUTPUT
+DENIED --> AGG
+
+AUDIT -.-> LEDGER
+LEDGER -.-> RESERVE
+
+STATE -.-> DB
+SEARCHCHECKPOINT -.-> DB
+RECOVER --> STATE
+
+PAUSE --> API
+TERMINAL --> API
+
+%% =====================================================
+%% 08 — SCIENTIFIC ARCHITECTURAL BRAIN
+%% =====================================================
+
+subgraph M08["08 — DESIGN FACTORY | ARCHITECTURAL BRAIN"]
+
+    DESIGNPORT["08.1 DesignTaskPort<br/>Problem / Strategy / Candidate<br/>Manifest / Budget / Task Type"]
+
+    %% -------------------------------------------------
+    %% L3-02 — ARCHITECTURAL KNOWLEDGE
+    %% -------------------------------------------------
+
+    subgraph KNOWLEDGE["08.2 — L3-02 | COMPUTABLE KNOWLEDGE"]
+
+        SOURCE["Knowledge Sources<br/>Reviewed References<br/>Official Regulations / Expert Cases"]
+
+        RULE_REVIEW["Rule Review and Qualification<br/>Source / Rights / Edition<br/>Jurisdiction / Expert Interpretation"]
+
+        RULES["Approved Rule Registry<br/>Rule ID / Version / Clause<br/>Predicate / Exceptions"]
+
+        PATTERNS["Design Pattern Library<br/>Zoning / Circulation<br/>Service / Furniture / Spatial Hierarchy"]
+
+        EXPERIENCE["Experience Memory<br/>Project Context / Strategy<br/>Success / Failure / Evidence"]
+
+        FEATUREINDEX["Feature Index<br/>Area / Shape / Graph<br/>Activity / Site / Function"]
+
+        RETRIEVE["Knowledge Retrieval<br/>Relevant Rules / Similar Cases"]
+
+        APPLICABLE["Applicability Resolver<br/>Binding Rule vs Heuristic<br/>Conflict / Exception / Unknown"]
+
+        COMPUTABLEKNOW["Computable Knowledge<br/>Predicate / Constraint<br/>Metric / Design Operator"]
+
+        SOURCE --> RULE_REVIEW
+        RULE_REVIEW --> RULES
+        RULE_REVIEW --> PATTERNS
+
+        EXPERIENCE --> FEATUREINDEX
+        FEATUREINDEX --> RETRIEVE
+
+        RULES --> RETRIEVE
+        PATTERNS --> RETRIEVE
+        RETRIEVE --> APPLICABLE
+
+        APPLICABLE --> COMPUTABLEKNOW
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE B
+    %% SOLVER-INDEPENDENT FORMULATION
+    %% -------------------------------------------------
+
+    subgraph ABSTRACT["08.4A — L3-01 V2.0 | ABSTRACT FORMULATION"]
+
+        DESIGNDOMAIN["Abstract Design Domain<br/>Admissible Space Types<br/>Function / Site / Relations"]
+
+        PREDICATES["Formal Requirement Predicates<br/>Original Meaning / Requirement IDs"]
+
+        HARDINV["Mandatory Invariants<br/>No Silent Relaxation"]
+
+        CONDPRED["Conditional Predicates<br/>Known or Candidate-dependent<br/>Unknown is not false"]
+
+        OBJSEM["Architectural Objective Semantics<br/>Quality / Targets / Direction<br/>Preference Authority"]
+
+        UNKNOWNMODEL["Uncertainty Model<br/>Parameters / Bounds<br/>Permitted Assumptions"]
+
+        TRACEMAP["Requirement Traceability<br/>Source to Predicate<br/>Predicate to Independent Check"]
+
+        INDCHECKSPEC["Independent Verification Specification<br/>Original Requirement IDs<br/>Scope / Applicability / Required Evidence"]
+
+        ABSCHECK["Abstract Necessary Tests<br/>Direct Contradictions<br/>Functional and Area Bounds"]
+
+        ABSGATE{"Abstract Formulation Outcome"}
+
+        ABSIR["AbstractDesignProblem<br/>Solver-independent Predicates<br/>Objectives / Domain / Hash"]
+
+        DESIGNDOMAIN --> ABSCHECK
+        PREDICATES --> HARDINV
+        PREDICATES --> CONDPRED
+
+        PREDICATES --> TRACEMAP
+        TRACEMAP --> INDCHECKSPEC
+
+        HARDINV --> ABSCHECK
+        CONDPRED --> ABSCHECK
+        UNKNOWNMODEL --> ABSCHECK
+
+        ABSCHECK --> ABSGATE
+
+        ABSGATE -->|Ready for reasoning| ABSIR
+
+        OBJSEM -.-> ABSIR
+        TRACEMAP -.-> ABSIR
+        DESIGNDOMAIN -.-> ABSIR
+    end
+
+    %% -------------------------------------------------
+    %% L3-02 — ARCHITECTURAL REASONING
+    %% -------------------------------------------------
+
+    subgraph REASON["08.3 — L3-02 | ARCHITECTURAL REASONING"]
+
+        FACTS["Architectural Fact Builder<br/>Needs / Site / Activities<br/>Applicable Knowledge"]
+
+        INFER["Inference Engine<br/>Rule-based / Case-based<br/>Constraint Inference"]
+
+        HYP["Competing Design Hypotheses<br/>Alternative Spatial Strategies"]
+
+        DESIGNRISK["Architectural Risk Analysis<br/>Functional / Spatial<br/>Context / Missing Information"]
+
+        RATIONALE["Decision Rationale<br/>Alternatives / Evidence<br/>Assumptions / Confidence"]
+
+        FACTS --> INFER
+        INFER --> HYP
+        HYP --> DESIGNRISK
+        DESIGNRISK --> RATIONALE
+    end
+
+    %% -------------------------------------------------
+    %% L3-03 — CONCEPT AND TOPOLOGY
+    %% -------------------------------------------------
+
+    subgraph CONCEPTUAL["08.5A — L3-03 | CONCEPT AND CREATIVITY"]
+
+        CONCEPT["Architectural Concept<br/>Spatial Hierarchy / Human Experience<br/>Identity / Inside-Outside Relationship"]
+
+        GRAMMAR["Architectural Design Grammar<br/>Rule / Preconditions<br/>Transformation / Result"]
+
+        STRATEGY["Design Strategy<br/>Central / Linear / Clustered<br/>Service Core / Zoning / Orientation"]
+
+        ZONE["Functional Zone Assignment"]
+
+        TOPOGRAPH["Typed Spatial Graph<br/>Nodes / Access / Adjacency<br/>Visibility / Functional Relations"]
+
+        OPERATORS["Concept and Topology Operators<br/>Swap / Reconnect / Reorder<br/>Permitted Merge / Split"]
+
+        TOPOLOGY["Topology Hypothesis<br/>Required / Forbidden Relations<br/>Alternative Family"]
+
+        TOPOCHECK["Necessary Topology Checks<br/>Connectivity / Contradictions<br/>Representation-specific Conditions"]
+
+        SIGNATURE["Context-sensitive Signature<br/>Graph / Site / Valid Symmetries"]
+
+        CONCEPT --> GRAMMAR
+        GRAMMAR --> STRATEGY
+        STRATEGY --> ZONE
+
+        ZONE --> TOPOGRAPH
+        TOPOGRAPH --> OPERATORS
+        OPERATORS --> TOPOLOGY
+
+        TOPOLOGY --> TOPOCHECK
+        TOPOCHECK --> SIGNATURE
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE C
+    %% STRATEGY-SPECIFIC COMPILATION
+    %% -------------------------------------------------
+
+    subgraph COMPILATION["08.4B — L3-01 V2.0 | MATHEMATICAL COMPILATION"]
+
+        FORMREQ["FormulationRequest<br/>Problem + Strategy + Profile<br/>Exact Versions and Hashes"]
+
+        PROFILE["RepresentationProfile<br/>Orthogonal Rectangles / Grid<br/>Future Rectilinear / Polygon"]
+
+        SETS["Mathematical Sets<br/>Spaces / Zones / Relations<br/>Elements / Activities"]
+
+        PARAM["Fixed Parameters<br/>Site / Bounds / Dimensions<br/>Thickness / Clearances"]
+
+        TOPOVAR["Topological Variables<br/>Assignment / Relation<br/>Adjacency / Access"]
+
+        GEOVAR["Geometric Variables<br/>x / y / Width / Height<br/>Opening / Equipment Position"]
+
+        DOMAINS["Variable Domains<br/>Integer / Boolean<br/>Supported Continuous Parameters"]
+
+        DEPEND["Variable Dependencies<br/>Space-Wall-Opening<br/>Equipment-Clearance-Access"]
+
+        NUMERIC["Numerical Representation<br/>Grid / Integer Scaling<br/>Quantization / Overflow Bounds"]
+
+        subgraph HARDENC["Mandatory Constraint Encoding"]
+
+            DOMAINENC["Positive Dimensions<br/>Valid Domains"]
+
+            CONTAIN["Containment<br/>Buildable Envelope<br/>Wall and Space Footprints"]
+
+            NONOVERLAP["Non-overlap<br/>Valid Interior Disjointness"]
+
+            AREAENC["Area Constraints<br/>Net and Gross Accounting<br/>Integer Product Encoding"]
+
+            DIMENC["Width / Length / Aspect<br/>Conservative Rounding"]
+
+            ADJENC["Adjacency Constraints<br/>Interface / Contact Length"]
+
+            ACCESSENC["Access and Connectivity<br/>Hosted Openings<br/>Physical Passage"]
+
+            ELEMENTENC["Wall / Opening / Host<br/>Swing / Thickness / Clearance"]
+
+            ACTENC["Activity and Furniture Constraints<br/>Fit / Collision / Free Space"]
+
+            RULEENC["Applicable Rule Encoding<br/>Conditional Binding"]
+        end
+
+        ENCODING["Constraint Encoding Records<br/>Constraint ID / Requirement ID<br/>Formal Predicate / Solver Expression"]
+
+        APPROX["Encoding Classification<br/>Exact / Inner Approximation<br/>Outer Approximation / Post-check<br/>Unsupported"]
+
+        PRESERVE["Semantic Preservation Analysis<br/>Implication Direction<br/>Scope / Approximation Error"]
+
+        subgraph OBJECTIVES["Objective Formulation"]
+
+            VALIDMETRIC["Approved Metric Applicability<br/>Inputs / Scientific Validity"]
+
+            SOLVEROBJ["Solver Objectives<br/>Encodable Objective Terms"]
+
+            SEARCHOBJ["Search Objectives<br/>Diversity / Expected Gain"]
+
+            EVALOBJ["Evaluation Objectives<br/>External and Professional Metrics"]
+
+            OBJSCALE["Objective Scaling<br/>Fixed Reference / Units<br/>Meaningful Difference"]
+
+            PREFSPEC["Preference Specification<br/>Weights / Targets / Priorities<br/>Authorized Trade-offs"]
+        end
+
+        COVERAGE{"Mandatory Requirement Coverage<br/>Encoding or Required Post-check<br/>No Untracked Obligations"}
+
+        NUMCHECK["Numerical Safety Analysis<br/>Rounding / Overflow<br/>Topology Preservation"]
+
+        NECESSARY["Representation-specific Tests<br/>Area / Dimension / Packing Bounds<br/>Graph and Domain Consistency"]
+
+        COMPGATE{"Compilation Outcome"}
+
+        PACKAGE["CompiledDesignProblem Package<br/>Problem / Strategy / Profile Hash<br/>Encoding / Coverage / Objectives<br/>CheckSpec Reference / Manifest"]
+
+        FORMREPORT["FormulationReport<br/>Limitations / Unsupported Features<br/>Approximation / Proof Scope"]
+
+        FORMREQ --> PROFILE
+        PROFILE --> SETS
+        PROFILE --> PARAM
+
+        SETS --> TOPOVAR
+        SETS --> GEOVAR
+
+        PARAM --> DOMAINS
+        TOPOVAR --> DOMAINS
+        GEOVAR --> DOMAINS
+
+        TOPOVAR --> DEPEND
+        GEOVAR --> DEPEND
+
+        DOMAINS --> NUMERIC
+
+        NUMERIC --> DOMAINENC
+        NUMERIC --> AREAENC
+        NUMERIC --> DIMENC
+
+        PROFILE --> CONTAIN
+        PROFILE --> NONOVERLAP
+
+        DEPEND --> ADJENC
+        DEPEND --> ACCESSENC
+        DEPEND --> ELEMENTENC
+        DEPEND --> ACTENC
+
+        DOMAINENC --> ENCODING
+        CONTAIN --> ENCODING
+        NONOVERLAP --> ENCODING
+        AREAENC --> ENCODING
+        DIMENC --> ENCODING
+        ADJENC --> ENCODING
+        ACCESSENC --> ENCODING
+        ELEMENTENC --> ENCODING
+        ACTENC --> ENCODING
+        RULEENC --> ENCODING
+
+        ENCODING --> APPROX
+        APPROX --> PRESERVE
+
+        VALIDMETRIC --> SOLVEROBJ
+        VALIDMETRIC --> SEARCHOBJ
+        VALIDMETRIC --> EVALOBJ
+
+        SOLVEROBJ --> OBJSCALE
+        SEARCHOBJ --> OBJSCALE
+        EVALOBJ --> OBJSCALE
+
+        OBJSCALE --> PREFSPEC
+
+        PRESERVE --> COVERAGE
+
+        COVERAGE -->|Coverage established| NUMCHECK
+        NUMCHECK --> NECESSARY
+        NECESSARY --> COMPGATE
+
+        COMPGATE -->|Ready for search| PACKAGE
+        PACKAGE --> FORMREPORT
+
+        PREFSPEC -.-> PACKAGE
+        ENCODING -.-> PACKAGE
+        COVERAGE -.-> PACKAGE
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE D
+    %% DIAGNOSTICS AND REFORMULATION
+    %% -------------------------------------------------
+
+    subgraph FORMFAIL["08.4C — L3-01 V2.0 | DIAGNOSTICS"]
+
+        STATUS["Separate Status Domains<br/>Requirement / Representation<br/>Compilation / Solver / Verification"]
+
+        MISSING["NEEDS_INPUT<br/>Missing Required Facts"]
+
+        UNSUPPORTED["UNSUPPORTED<br/>Representation or Capability Limit"]
+
+        INVALID["INVALID_ENCODING<br/>Compiler or Model Error"]
+
+        INFEASIBLE["INFEASIBLE_IN_SCOPE<br/>Proof / Exact Domain"]
+
+        UNKNOWN["UNKNOWN<br/>No Conclusive Solve Result"]
+
+        CORE["Conflict Extraction<br/>Direct Contradiction<br/>Assumption-based Sufficient Core"]
+
+        EXPLAIN["Evidence-based Diagnosis<br/>Constraint IDs / Requirement IDs<br/>Proof Scope / Uncertainty"]
+
+        REFORM["Equivalent Reformulation<br/>Finer Grid / Alternative Encoding<br/>Different Supported Profile"]
+
+        SEMGATE{"Original Problem Preserved?<br/>Evidence of Semantic Preservation"}
+
+        RECOMP["Bounded Recompilation Request"]
+
+        REQUIRECHANGE["Explicit Requirement Revision Proposal"]
+
+        STATUS --> MISSING
+        STATUS --> UNSUPPORTED
+        STATUS --> INVALID
+        STATUS --> INFEASIBLE
+        STATUS --> UNKNOWN
+
+        INFEASIBLE --> CORE
+        CORE --> EXPLAIN
+
+        UNSUPPORTED --> EXPLAIN
+        INVALID --> EXPLAIN
+        UNKNOWN --> EXPLAIN
+
+        EXPLAIN --> REFORM
+        REFORM --> SEMGATE
+
+        SEMGATE -->|Yes| RECOMP
+        SEMGATE -->|Problem change necessary| REQUIRECHANGE
+    end
+
+    %% -------------------------------------------------
+    %% L3-07 — SEARCH POLICY
+    %% -------------------------------------------------
+
+    subgraph SEARCH["08.5B — L3-07 | DESIGN SEARCH"]
+
+        FAMILY["Design Family Manager<br/>Alternative Topologies<br/>Representation Scope"]
+
+        BASESEARCH["Existing Baseline<br/>Three Fixed Families / CP-SAT"]
+
+        GREEDY["Greedy Construction"]
+
+        LOCAL["Local Search<br/>Bounded Neighbourhood"]
+
+        LNS["Conditional LNS / Simulated Annealing"]
+
+        ADVANCED["Experimental NSGA-II / MAP-Elites"]
+
+        DEDUP["Duplicate Detection<br/>Context-sensitive Equivalence"]
+
+        SEARCHPOL["Adaptive Search Policy<br/>Expected Gain / Cost<br/>Exploration / Exploitation"]
+
+        DESIGNTASK["Next Formulation or Solve Request<br/>Strategy / Seed / Budget"]
+
+        FAMILY --> BASESEARCH
+        FAMILY --> GREEDY
+        FAMILY --> LOCAL
+        FAMILY -.-> LNS
+        FAMILY -.-> ADVANCED
+
+        BASESEARCH --> DEDUP
+        GREEDY --> DEDUP
+        LOCAL --> DEDUP
+        LNS -.-> DEDUP
+        ADVANCED -.-> DEDUP
+
+        DEDUP --> SEARCHPOL
+        SEARCHPOL --> DESIGNTASK
+    end
+
+    %% -------------------------------------------------
+    %% L3-04 — GEOMETRIC GENERATION
+    %% -------------------------------------------------
+
+    subgraph GENERATION["08.6 — L3-04 | HYBRID GEOMETRIC GENERATION"]
+
+        CATALOG["Engine Capability Catalog<br/>Version / License / Runtime<br/>Qualification / Blockers"]
+
+        ENGINESELECT["Qualified Engine Selection<br/>Capability / Representation<br/>Resource Cost"]
+
+        CPBUILD["CP-SAT Backend Compiler<br/>IntVar / BoolVar<br/>Products / Intervals<br/>NoOverlap2D"]
+
+        SOLVEREQ["Typed Solve Request<br/>Compiled Problem Hash<br/>Seed / Deadline / Limits"]
+
+        NEURALREQ["Optional Neural Proposal Request"]
+
+        NEURAL["Research Neural Proposal<br/>Not a Validated Building Model"]
+
+        NEURADAPTER["Proposal Adapter<br/>Units / Semantics / Geometry<br/>Missing Data / Mapping Loss"]
+
+        HYBRID["Hybrid Integration<br/>Topology Hints / Partial Layout<br/>Constraint-based Repair"]
+
+        SOLVEOUT["Solver Result<br/>OPTIMAL / FEASIBLE<br/>INFEASIBLE / UNKNOWN / MODEL_INVALID"]
+
+        SOLVEGATE{"Solver Outcome and Scope"}
+
+        RECONSTRUCT["Geometry Reconstruction<br/>Shapely / Polygon Operations<br/>Wall and Boundary Geometry"]
+
+        CODESIGN["Architectural Co-design<br/>Spaces / Walls / Openings<br/>Furniture / Equipment / Clearance"]
+
+        FITGATE{"Required Elements and Physical Fit"}
+
+        GEOCONFLICT["Geometry-Topology Conflict<br/>Evidence / Affected Constraints"]
+
+        SNAPREQ["Candidate Snapshot Proposal<br/>Original Problem Hash<br/>Parent / Strategy / Geometry<br/>Execution Evidence"]
+
+        CATALOG --> ENGINESELECT
+
+        ENGINESELECT -->|Deterministic backend| CPBUILD
+        ENGINESELECT -->|Qualified neural experiment| NEURALREQ
+
+        CPBUILD --> SOLVEREQ
+
+        NEURAL --> NEURADAPTER
+        NEURADAPTER --> HYBRID
+
+        SOLVEOUT --> SOLVEGATE
+
+        SOLVEGATE -->|Feasible or optimal in model| RECONSTRUCT
+        SOLVEGATE -->|Other status| GEOCONFLICT
+
+        RECONSTRUCT --> CODESIGN
+        CODESIGN --> FITGATE
+
+        FITGATE -->|Ready| SNAPREQ
+        FITGATE -->|Conflict| GEOCONFLICT
+    end
+
+    %% -------------------------------------------------
+    %% L3-05 — ARCHITECTURAL QUALITY SCIENCE
+    %% -------------------------------------------------
+
+    subgraph EVALUATION["08.7 — L3-05 | ARCHITECTURAL QUALITY EVALUATOR"]
+
+        METRICREG["Versioned Metric Registry<br/>Construct / Formula / Unit<br/>Applicability / Required Inputs<br/>Uncertainty / Validity Evidence"]
+
+        EVALREQ["Evaluation Request<br/>Candidate Hash / Metric Version<br/>Scenario / Fidelity / Required Coverage"]
+
+        SCREEN{"Preliminary Hard Screening"}
+
+        subgraph FASTMET["Level 1 — Geometric and Spatial Metrics"]
+            AREAMET["Area Target Deviation"]
+            EFFMET["Usable Area Efficiency"]
+            ASPECTMET["Spatial Proportion"]
+            ADJMET["Required and Preferred Relations"]
+            CIRCMET["Circulation Ratio<br/>Target Band not Blind Minimization"]
+        end
+
+        FASTSHORT["Fast Screening Result<br/>Retain Diverse Candidates"]
+
+        subgraph HUMANMET["Level 2 — Functional and Human Evaluation"]
+            PATHMET["Navigation Analysis<br/>Graph Path / Free-space Erosion"]
+            ACCESSMET["Functional Accessibility<br/>Defined Human Scenarios"]
+            PRIVACY["Privacy Analysis<br/>Guest Routes / Private Zones"]
+            VISIBILITY["Visibility / Isovist / Spatial Depth"]
+            FURNMET["Furniture Fit<br/>Packing / Clearance / Collision"]
+            FUNCTIONMET["Activity and Functional Quality<br/>Kitchen / Bath / Bedroom"]
+            OPENMET["Door and Window Function<br/>Swing / Host / Clear Passage"]
+        end
+
+        subgraph ENVMET["Level 3 — Environmental Performance"]
+            PROXY["2D Environmental Proxy<br/>Facade Contact / Orientation"]
+            MODEL25["2.5D Input Qualification<br/>Height / Glazing / Obstructions"]
+            DAYLIGHT["Qualified Daylight Simulation"]
+            SOLAR["Solar and Shadow Analysis"]
+            VENT["Ventilation Assessment"]
+            ENERGY["Future Energy Simulation"]
+        end
+
+        BUILDABILITY["Constructability Proxy<br/>Wall Length / Shape Complexity<br/>Service Concentration"]
+
+        ROBUST["Sensitivity and Robustness<br/>Scenario Variation<br/>Perturbation / Stability"]
+
+        EXPERT["Level 4 — Expert Architectural Assessment<br/>Experience / Context / Aesthetics<br/>Professional Judgment"]
+
+        METRICVECTOR["MetricVector<br/>Value / Direction / Unit<br/>Method / Fidelity / Evidence<br/>Uncertainty / Status"]
+
+        EVALGATE{"Required Coverage and Comparability<br/>Same Problem and Methods<br/>Unknown is not Zero"}
+
+        EVALRESULT["Comparable Evaluation Record<br/>Candidate Hash / Scenario / Scope"]
+
+        EVALBLOCK["Incomplete or Incomparable<br/>Missing Data / Fidelity Mismatch"]
+
+        EVALREQ --> SCREEN
+
+        SCREEN -->|Preliminary pass| FASTMET
+        FASTMET --> FASTSHORT
+
+        FASTSHORT --> HUMANMET
+        FASTSHORT --> BUILDABILITY
+
+        HUMANMET -.-> ENVMET
+        HUMANMET -.-> EXPERT
+        HUMANMET -.-> ROBUST
+
+        PROXY -.-> MODEL25
+        MODEL25 -.-> DAYLIGHT
+        MODEL25 -.-> SOLAR
+        MODEL25 -.-> VENT
+        MODEL25 -.-> ENERGY
+
+        FASTMET --> METRICVECTOR
+        HUMANMET --> METRICVECTOR
+        ENVMET --> METRICVECTOR
+
+        BUILDABILITY --> METRICVECTOR
+        ROBUST --> METRICVECTOR
+        EXPERT --> METRICVECTOR
+
+        METRICVECTOR --> EVALGATE
+
+        EVALGATE -->|Required checks complete| EVALRESULT
+        EVALGATE -->|Incomplete or incomparable| EVALBLOCK
+
+        METRICREG -.-> EVALREQ
+        METRICREG -.-> FASTMET
+        METRICREG -.-> HUMANMET
+        METRICREG -.-> ENVMET
+    end
+
+    %% -------------------------------------------------
+    %% L3-06 — CRITICAL REASONING
+    %% -------------------------------------------------
+
+    subgraph CRITIC["08.8 — L3-06 | CRITIC AND CAUSAL DIAGNOSIS"]
+
+        CRITICPORT["Critic Request<br/>Candidate / Metrics / Rationale"]
+
+        DEFECT["Structured Defect<br/>Type / Severity / Location<br/>Element IDs / Evidence"]
+
+        DEPGRAPH["Dependency Analysis<br/>Element-to-Metric Mapping<br/>Geometry / Topology / Function"]
+
+        CAUSE["Competing Cause Hypotheses<br/>Expected Effects / Confidence"]
+
+        INTERVENTION["Controlled Intervention Request<br/>Selected Factor / Fixed Brief<br/>Parent Hash / Budget"]
+
+        CAUSEEVIDENCE["Measured Intervention Evidence<br/>Actual Parent and Child Metrics<br/>Side Effects / Confounders"]
+
+        CAUSEREPORT["Cause Assessment<br/>Supported / Refuted / Unknown"]
+
+        CRITICPORT --> DEFECT
+        DEFECT --> DEPGRAPH
+        DEPGRAPH --> CAUSE
+        CAUSE --> INTERVENTION
+
+        CAUSEEVIDENCE --> CAUSEREPORT
+    end
+
+    %% -------------------------------------------------
+    %% L3-06 — REPAIR
+    %% -------------------------------------------------
+
+    subgraph REPAIR["08.9 — L3-06 | EXECUTABLE REPAIR"]
+
+        GEOMOPS["Geometry Operators<br/>Move / Resize / Reshape / Offset"]
+
+        TOPOOPS["Topology Operators<br/>Swap / Reconnect / Reorder"]
+
+        OPENOPS["Opening Operators<br/>Relocate / Adjust Swing<br/>Improve Clearance"]
+
+        FUNCOPS["Functional Operators<br/>Furniture / Equipment<br/>Activity-Space Reassignment"]
+
+        STRATOPS["Strategy Operators<br/>Change Zoning / Circulation<br/>Regenerate Family"]
+
+        REPAIRSPEC["RepairAction<br/>Target IDs / Preconditions<br/>Parameters / Expected Improvement"]
+
+        IMPACT["Impact Analysis<br/>Affected Constraints / Metrics<br/>Side Effects / Cost"]
+
+        REPAIRGATE{"Applicable Repair?<br/>Original Brief Preserved"}
+
+        REVREQ["Revision Request<br/>Parent Snapshot / RepairAction<br/>Problem Hash / Budget"]
+
+        REGENERATE["Execute Authorized Repair<br/>Create New Child Proposal"]
+
+        GEOMOPS --> REPAIRSPEC
+        TOPOOPS --> REPAIRSPEC
+        OPENOPS --> REPAIRSPEC
+        FUNCOPS --> REPAIRSPEC
+        STRATOPS --> REPAIRSPEC
+
+        REPAIRSPEC --> IMPACT
+        IMPACT --> REPAIRGATE
+
+        REPAIRGATE -->|Allowed| REVREQ
+    end
+
+    %% -------------------------------------------------
+    %% L3-07 — OPTIMIZATION AND REFINEMENT
+    %% -------------------------------------------------
+
+    subgraph REFINE["08.10 — L3-07 | REFINEMENT AND OPTIMIZATION"]
+
+        OBJECTIVECOMP["Multi-objective Comparison<br/>Pareto / Lexicographic<br/>Epsilon-constraint / Authorized Weights"]
+
+        REVRESULT["Revision Evaluation Record<br/>Parent Hash / Child Hash<br/>Matching Metric and Scenario Versions"]
+
+        DELTA["Before-After Comparison<br/>Metric Changes / Uncertainty<br/>Hard Constraint Regression"]
+
+        KEEP{"Retention Decision<br/>Improvement / Useful Trade-off<br/>Regression / Incomparable"}
+
+        ARCHIVE["Bounded Candidate Archive<br/>Screened Candidate References<br/>Pareto / Best-so-far / Diversity"]
+
+        VISITED["Visited Signatures<br/>Problem / Strategy / Candidate"]
+
+        PROGRESS["Measured Search Progress<br/>Quality Gain / Stagnation<br/>Unresolved Defects"]
+
+        NEXT["Next Task Proposal or Stop<br/>Expected Benefit / Resource Cost"]
+
+        OBJECTIVECOMP --> ARCHIVE
+
+        REVRESULT --> DELTA
+        DELTA --> KEEP
+
+        KEEP -->|Improved or useful| ARCHIVE
+        KEEP -->|Regressed or incomparable| PROGRESS
+
+        ARCHIVE --> VISITED
+        VISITED --> PROGRESS
+        PROGRESS --> NEXT
+    end
+
+    %% -------------------------------------------------
+    %% CAD AND BIM ADAPTERS
+    %% -------------------------------------------------
+
+    subgraph CAD["08.11 — CAD / BIM DOMAIN ADAPTERS"]
+
+        CADPORT["CADBIMPort<br/>Exact Model / Destination<br/>Approved Operation"]
+
+        MAPMODEL["Model Mapping<br/>Stable IDs / Units / Coordinates<br/>Elements / Properties"]
+
+        DXFOUT["DXF / SVG / JSON Exporters<br/>ezdxf"]
+
+        ACAD["AutoCAD Adapter<br/>Native DWG / COM / XData"]
+
+        REVIT["Future Revit 2024 Adapter<br/>Native Elements / Transactions"]
+
+        IFC["Future IFC Adapter<br/>IfcOpenShell / Spatial Structure"]
+
+        LOSS["Mapping Loss Report<br/>Unsupported Elements<br/>Missing Semantics"]
+
+        CADREQ["Typed Artifact Operation<br/>Model Hash / Destination<br/>Operation / Approval / Idempotency"]
+
+        CADPORT --> MAPMODEL
+
+        MAPMODEL --> DXFOUT
+        MAPMODEL --> ACAD
+        MAPMODEL -.-> REVIT
+        MAPMODEL -.-> IFC
+
+        MAPMODEL --> LOSS
+
+        DXFOUT --> CADREQ
+        ACAD --> CADREQ
+        REVIT -.-> CADREQ
+        IFC -.-> CADREQ
+    end
+
+    %% -------------------------------------------------
+    %% DOMAIN DATAFLOW
+    %% -------------------------------------------------
+
+    DESIGNPORT -.-> FACTS
+
+    COMPUTABLEKNOW --> PREDICATES
+    COMPUTABLEKNOW --> FACTS
+
+    ABSIR --> FACTS
+
+    RATIONALE --> CONCEPT
+
+    SIGNATURE --> FAMILY
+
+    DESIGNTASK --> FORMREQ
+
+    HARDINV --> ENCODING
+    CONDPRED --> RULEENC
+
+    OBJSEM --> VALIDMETRIC
+    METRICREG -.-> VALIDMETRIC
+
+    ABSIR -.-> FORMREQ
+    TOPOLOGY -.-> FORMREQ
+    TRACEMAP -.-> COVERAGE
+    INDCHECKSPEC -.-> PACKAGE
+
+    ABSGATE -->|Not ready| STATUS
+    COVERAGE -->|Insufficient coverage| STATUS
+    COMPGATE -->|Not ready| STATUS
+
+    PACKAGE --> ENGINESELECT
+
+    GEOCONFLICT --> STATUS
+
+    PREFSPEC --> OBJECTIVECOMP
+
+    EVALRESULT -->|Initial candidate| OBJECTIVECOMP
+    EVALRESULT -->|Revision candidate| REVRESULT
+
+    EVALRESULT --> CRITICPORT
+
+    SCREEN -->|Proven repairable defect| DEFECT
+
+    CAUSEREPORT --> GEOMOPS
+    CAUSEREPORT --> TOPOOPS
+    CAUSEREPORT --> OPENOPS
+    CAUSEREPORT --> FUNCOPS
+    CAUSEREPORT --> STRATOPS
+
+    REGENERATE --> SNAPREQ
+
+    VISITED -.-> DEDUP
+
+end
+
+%% =====================================================
+%% CROSS-MODULE SCIENTIFIC PORTS
+%% =====================================================
+
+RULES -.-> SITERULE
+APPLICABLE -.-> REQ
+
+PROBLEM --> DESIGNDOMAIN
+PROBLEM --> PREDICATES
+PROBLEM --> OBJSEM
+PROBLEM --> UNKNOWNMODEL
+
+TRUSTED -->|Abstract formulation task| DESIGNPORT
+TRUSTED -->|Admitted formulation task| FORMREQ
+
+RECOMP --> TASKADMIT
+DESIGNTASK --> TASKADMIT
+SOLVEREQ --> TASKADMIT
+NEURALREQ --> TASKADMIT
+
+ROUTER -->|Solver result| SOLVEOUT
+ROUTER -->|Neural proposal result| NEURAL
+
+HYBRID -->|Bounded compilation proposal| TASKADMIT
+
+MISSING --> CLARIFY
+REQUIRECHANGE --> NEWREV
+
+GEOCONFLICT -.->|Evidence for alternative topology| SEARCHPOL
+
+SNAPREQ --> PROPOSAL
+
+CANDIDATE -->|Evaluation task request| TASKADMIT
+TRUSTED -->|Admitted evaluation task| EVALREQ
+
+AREAVIEW -.-> AREAMET
+AREAVIEW -.-> EFFMET
+
+ADJGRAPH -.-> ADJMET
+ACCESSGRAPH -.-> PATHMET
+NAVGRAPH -.-> PATHMET
+NAVGRAPH -.-> ACCESSMET
+VISGRAPH -.-> PRIVACY
+VISGRAPH -.-> VISIBILITY
+
+ENVDATA -.-> MODEL25
+SITEFRAME -.-> PROXY
+CLIMATE -.-> MODEL25
+
+EVALBLOCK --> AGG
+
+DEFECT --> ISSUES
+
+INTERVENTION --> TASKADMIT
+TRUSTED -->|Admitted intervention or repair| REGENERATE
+
+ROUTER -->|Matching evaluated intervention evidence| CAUSEEVIDENCE
+
+REVREQ --> TASKADMIT
+
+NEXT --> SEARCHCHECKPOINT
+
+LEDGER -.-> SEARCHPOL
+
+%% =====================================================
+%% 09 — STRUCTURAL ENGINEERING
+%% =====================================================
+
+subgraph M09["09 — STRUCTURAL ENGINEERING | FUTURE QUALIFIED DOMAIN"]
+
+    ENGPORT["09.1 EngineeringAnalysisPort"]
+
+    PHYSICALMAP["09.2 Physical-to-Analytical Mapping<br/>Stable IDs / Geometry / Units"]
+
+    ANALYTICAL["09.3 Analytical Model<br/>Nodes / Members / Slabs<br/>Sections / Materials / Supports"]
+
+    LOADS["09.4 Loads and Combinations<br/>Applicable Code / Assumptions<br/>Load Path"]
+
+    SOLVERSTRUCT["09.5 Structural Solver Selection"]
+
+    ETABS["09.6 ETABS Adapter"]
+    SAFE["09.7 SAFE Adapter"]
+
+    ENGREQ["09.8 Typed Structural Request<br/>Analytical Model Hash<br/>Scope / Budget / Permissions"]
+
+    ENGRESULT["09.9 Structural Results<br/>Forces / Displacements<br/>Utilization / Evidence"]
+
+    STRUCTCHECK["09.10 Engineering Assessment<br/>Model Validity / Load Assumptions<br/>Independent Checks / Review"]
+
+    CROSSDISC["09.11 Cross-discipline Coordination<br/>Clash / Clearance / Penetration"]
+
+    ENGCHANGE["09.12 Engineering Change Proposal<br/>Impact / Issue / Engineer Review"]
+
+    MEP["Future MEP Domain<br/>Ownership and Interfaces Require ADR"]
+
+    ENGPORT --> PHYSICALMAP
+    PHYSICALMAP --> ANALYTICAL
+    ANALYTICAL --> LOADS
+    LOADS --> SOLVERSTRUCT
+
+    SOLVERSTRUCT --> ETABS
+    SOLVERSTRUCT --> SAFE
+
+    ETABS --> ENGREQ
+    SAFE --> ENGREQ
+
+    ENGRESULT --> STRUCTCHECK
+    STRUCTCHECK --> CROSSDISC
+
+    MEP -.-> CROSSDISC
+
+    CROSSDISC --> ENGCHANGE
+end
+
+TRUSTED -.->|Qualified engineering task| ENGPORT
+ENGREQ --> TASKADMIT
+
+ROUTER -->|Matching structural result| ENGRESULT
+
+ENGCHANGE --> ISSUES
+ENGCHANGE --> PROPOSAL
+
+%% =====================================================
+%% EXTERNAL ENGINE EXECUTION
+%% =====================================================
+
+subgraph EXTERNAL["EXTERNAL ENGINE AND APPLICATION CAPABILITIES"]
+
+    ENGINECALL["Capability-specific Execution<br/>Exactly One Selected Operation"]
+
+    ORTOOLS["OR-Tools CP-SAT"]
+    SHAPELY["Shapely / Computational Geometry"]
+    EZDXF["ezdxf / DXF Tools"]
+
+    SAMPLETOOLS["Experimental Connections<br/>IfcOpenShell / aeclib"]
+
+    TEXTFLOOR["Text2Floorplan<br/>Research Proposal Generator"]
+
+    OTHERMODELS["FLOORA / HouseDiffusion<br/>Graph2Plan / Other Research Candidates"]
+
+    LOCALAI["Optional Qualified Local AI"]
+
+    SIMULATION["Qualified Simulation Candidates<br/>Radiance / Ladybug / Honeybee<br/>EnergyPlus"]
+
+    APPCALL["Exact Authorized Application Operation"]
+
+    AUTOAPP["AutoCAD"]
+    REVITAPP["Revit 2024"]
+    ETABSAPP["ETABS"]
+    SAFEAPP["SAFE"]
+
+    RAWRESULT["Actual Tool Result<br/>Output / Files / Status<br/>Usage / Execution Manifest"]
+
+    ENGINECALL -->|Selected CP-SAT operation| ORTOOLS
+    ENGINECALL -->|Selected geometry operation| SHAPELY
+    ENGINECALL -->|Selected DXF operation| EZDXF
+
+    ENGINECALL -.-> SAMPLETOOLS
+    ENGINECALL -.-> TEXTFLOOR
+    ENGINECALL -.-> OTHERMODELS
+    ENGINECALL -.-> LOCALAI
+    ENGINECALL -.-> SIMULATION
+
+    APPCALL -->|Selected AutoCAD operation| AUTOAPP
+    APPCALL -.-> REVITAPP
+    APPCALL -.-> ETABSAPP
+    APPCALL -.-> SAFEAPP
+
+    ORTOOLS --> RAWRESULT
+    SHAPELY --> RAWRESULT
+    EZDXF --> RAWRESULT
+
+    SAMPLETOOLS --> RAWRESULT
+    TEXTFLOOR --> RAWRESULT
+    OTHERMODELS --> RAWRESULT
+    LOCALAI --> RAWRESULT
+    SIMULATION --> RAWRESULT
+
+    AUTOAPP --> RAWRESULT
+    REVITAPP --> RAWRESULT
+    ETABSAPP --> RAWRESULT
+    SAFEAPP --> RAWRESULT
+end
+
+WORKER --> ENGINECALL
+BRIDGE --> APPCALL
+
+RAWRESULT --> QUAR
+
+%% =====================================================
+%% 10 — INDEPENDENT VERIFICATION
+%% L3-08
+%% =====================================================
+
+subgraph M10["10 — INDEPENDENT VERIFICATION | L3-08"]
+
+    PREPORT["10.1 Design Verification Request<br/>Candidate Hash / Original Problem<br/>Required Check Matrix / Scope"]
+
+    PREFREEZE["Frozen Verification Subject<br/>Model / Problem / Rule Versions"]
+
+    subgraph PRECHECKS["10.2 — Independent Design Verification"]
+
+        VSCHEMA["Schema / Identity / References"]
+
+        VGEO["Independent Geometry<br/>Exact Shoelace / Fraction<br/>Shapely Cross-check<br/>Area / Bounds / Overlap"]
+
+        VAREA["Area Accounting Verification<br/>Net / Gross / Walls / Voids"]
+
+        VTOPO["Independent Topology<br/>Relations / Shared Interface"]
+
+        VACCESS["Physical Access Verification<br/>Passage / Free Space / Connectivity"]
+
+        VHARD["Original Requirement Verification<br/>Not Compiler Assertions"]
+
+        VRULE["Applicable Regulatory Checks<br/>Source / Edition / Clause"]
+
+        VNUM["Numerical Robustness<br/>Tolerance / Quantization<br/>Boundary Cases"]
+
+        VSTRUCT["Applicable Structural Verification"]
+
+        VEVIDENCE["Evidence Integrity<br/>Subject Hash / Method Version<br/>Traceability"]
+    end
+
+    PREAGG["10.3 Required Check Matrix Aggregation<br/>Same Verification Request ID<br/>Mandatory Coverage / Applicability"]
+
+    PREDEC{"10.4 Design Verdict<br/>All Mandatory Checks PASS<br/>or Authorized N-A"}
+
+    PREREPORT["PreExportReport<br/>PASS within Exact Checked Scope"]
+
+    PREFAIL["Design FAIL<br/>Proven Violation"]
+
+    PREBLOCK["Design BLOCKED<br/>Missing Evidence or Applicability"]
+
+    POSTPORT["10.5 Artifact Verification Request<br/>Exact Model + Actual Artifact Hash<br/>Operation / Destination / Scope"]
+
+    subgraph POSTCHECKS["10.6 — Independent Artifact Verification"]
+
+        REOPEN["Actual File Reopen<br/>Independent Read-back"]
+
+        GEOCOMP["Geometry Equivalence<br/>Units / Coordinates / Tolerance"]
+
+        SEMCOMP["Semantic Equivalence<br/>Stable IDs / Properties / Relations"]
+
+        LOSSCHK["Mapping Loss and Required Coverage"]
+
+        IFCCHK["IFC Schema / IDS<br/>Information Compliance"]
+
+        CLASHCHK["Applicable Clash / Clearance"]
+
+        ARTVERIFY["Artifact Integrity / Provenance"]
+    end
+
+    POSTAGG["10.7 Artifact Check Matrix<br/>Exact Verification Request Binding"]
+
+    POSTDEC{"10.8 Artifact Verdict<br/>All Required Checks Satisfied"}
+
+    POSTREPORT["PostExportReport<br/>PASS / Artifact and Model Hash"]
+
+    POSTFAIL["Artifact FAIL or BLOCKED"]
+
+    PREPORT --> PREFREEZE
+    PREFREEZE --> PRECHECKS
+    PRECHECKS --> PREAGG
+
+    PREAGG --> PREDEC
+
+    PREDEC -->|Pass| PREREPORT
+    PREDEC -->|Violation| PREFAIL
+    PREDEC -->|Missing evidence| PREBLOCK
+
+    POSTPORT --> POSTCHECKS
+    POSTCHECKS --> POSTAGG
+    POSTAGG --> POSTDEC
+
+    POSTDEC -->|Pass| POSTREPORT
+    POSTDEC -->|Fail or blocked| POSTFAIL
+end
+
+TRUSTED -->|Pre-verification handler| PREPORT
+TRUSTED -->|Post-verification handler| POSTPORT
+
+PROBLEM -.-> VHARD
+INDCHECKSPEC -.-> PREPORT
+RULES -.-> VRULE
+
+ENGRESULT -.-> VSTRUCT
+
+PREREPORT --> VERIFIED
+PREREPORT --> AGG
+PREFAIL --> AGG
+PREBLOCK --> AGG
+
+PREFAIL -->|Repairable proven defect| DEFECT
+
+POSTREPORT --> AGG
+POSTFAIL --> AGG
+
+PREREPORT --> STORE
+PREFAIL --> STORE
+PREBLOCK --> STORE
+POSTREPORT --> STORE
+POSTFAIL --> STORE
+
+%% =====================================================
+%% CONTROLLED ACCEPTANCE AND RELEASE
+%% =====================================================
+
+subgraph RELEASE["CONTROLLED PRODUCT ACCEPTANCE"]
+
+    VERIFYTASK["Independent Verification Task<br/>Exact Candidate and Scope"]
+
+    SHORTLIST["Verified Candidate Shortlist<br/>Metrics / Trade-offs / Limitations"]
+
+    PROFESSIONAL["Professional Architectural Validation<br/>Intended Use / Expert Assessment<br/>Separate from Technical PASS"]
+
+    REVIEWRECORD["ProfessionalReviewRecord<br/>Accepted / Rejected / Not Reviewed<br/>Scope / Reviewer / Model Hash"]
+
+    DESIGNDEC{"Explicit Design Selection<br/>Exact Candidate Version"}
+
+    DESIGNAUTH["Design Approval Record<br/>Candidate Hash / Accepted Scope"]
+
+    EXPORTPREVIEW["Exact Artifact Operation Preview<br/>Model / Destination / Format<br/>ChangeSet / Expected Effect"]
+
+    OPDEC{"Explicit Operation Approval"}
+
+    OPAUTH["Operation ApprovalRecord<br/>Preview Hash / Destination<br/>Authorized Action / Scope"]
+
+    RECHECK{"Recheck Authorization<br/>Model Version / Destination State<br/>Operation / Idempotency"}
+
+    STAGE["Staging and Reservation<br/>Expected Version / Operation ID<br/>Recovery Record"]
+
+    EXPORTTASK["Authorized Artifact Task"]
+
+    ACTUAL["Actual Artifact or Document State<br/>Artifact Hash / Operation ID"]
+
+    POSTREQ["Post-export Verification Task"]
+
+    JOIN["Release Evidence Join<br/>Exact Model / Artifact / Operation<br/>Required Reports and Approvals"]
+
+    FINALGATE{"Release Predicate<br/>All Required Evidence Matches<br/>AND Valid Authorization<br/>AND Required Review Accepted"}
+
+    COMMIT["Atomic Local Manifest Commit<br/>Compare-and-swap<br/>Per-artifact Release Record"]
+
+    FINAL["Released Deliverable<br/>Accepted Scope / Evidence<br/>Explicit Limitations"]
+
+    REJECT["Rejected or Blocked<br/>No False Success"]
+
+    RECONCILE["External State Reconciliation<br/>Read-back Before Retry<br/>Safe Rollback Where Supported"]
+
+    SHORTLIST --> PROFESSIONAL
+    PROFESSIONAL --> REVIEWRECORD
+
+    REVIEWRECORD --> DESIGNDEC
+
+    DESIGNDEC -->|Accepted| DESIGNAUTH
+    DESIGNDEC -->|Rejected| REJECT
+
+    DESIGNAUTH --> EXPORTPREVIEW
+
+    EXPORTPREVIEW --> OPDEC
+
+    OPDEC -->|Approved| OPAUTH
+    OPDEC -->|Rejected| REJECT
+
+    OPAUTH --> RECHECK
+
+    RECHECK -->|Valid| STAGE
+    RECHECK -->|Conflict| REJECT
+
+    STAGE --> EXPORTTASK
+
+    ACTUAL --> POSTREQ
+
+    JOIN --> FINALGATE
+
+    FINALGATE -->|All predicates true| COMMIT
+    FINALGATE -->|Missing or invalid| REJECT
+
+    COMMIT -->|Committed| FINAL
+    COMMIT -->|Version conflict| RECONCILE
+
+    REJECT --> RECONCILE
+end
+
+ARCHIVE --> VERIFYTASK
+VERIFYTASK --> TASKADMIT
+
+VERIFIED --> SHORTLIST
+
+SHORTLIST --> API
+EXPORTPREVIEW --> API
+
+CMD -->|Authorized design decision| DESIGNDEC
+CMD -->|Authorized operation approval| OPDEC
+
+DESIGNAUTH --> APPROVEDMODEL
+
+EXPORTTASK --> TASKADMIT
+
+TRUSTED -->|Approved export preparation| CADPORT
+CADREQ --> TASKADMIT
+
+ROUTER -->|Matching actual operation result| ACTUAL
+
+POSTREQ --> TASKADMIT
+
+PREREPORT -.-> JOIN
+POSTREPORT -.-> JOIN
+REVIEWRECORD -.-> JOIN
+DESIGNAUTH -.-> JOIN
+OPAUTH -.-> JOIN
+ACTUAL -.-> JOIN
+
+POSTFAIL --> REJECT
+
+COMMIT --> RELEASEMANIFEST
+
+RECONCILE --> RECOVER
+
+FINAL --> STORE
+FINAL --> AGG
+FINAL --> API
+
+%% =====================================================
+%% 07 — SCIENTIFIC RESEARCH LAB
+%% L3-09
+%% =====================================================
+
+subgraph M07["07 — INDEPENDENT SCIENTIFIC LAB | L3-09"]
+
+    subgraph RESEARCHBASE["07.1 — Research Foundation"]
+
+        QUESTION["Research Question<br/>What Measurable Improvement?"]
+
+        HYPTEST["Falsifiable Hypothesis"]
+
+        PROTOCOL["Frozen Evaluation Protocol<br/>Cases / Metrics / Budget<br/>Thresholds / Failure Handling"]
+
+        BASELINE["Current Product Baseline<br/>Existing CP-SAT Families<br/>Fixed Version and Configuration"]
+
+        BASEMEASURE["Baseline Measurement<br/>Validity / Quality / Diversity<br/>Runtime / Resource Usage"]
+
+        QUESTION --> HYPTEST
+        HYPTEST --> PROTOCOL
+
+        PROTOCOL --> BASEMEASURE
+        BASELINE --> BASEMEASURE
+    end
+
+    subgraph DATA["07.2 — Scientific Data Management"]
+
+        COLLECT["Controlled Evidence Collection<br/>Reference Plans / Failures<br/>Expert and User Feedback"]
+
+        GOVERN["Data Governance<br/>Rights / Privacy / Provenance<br/>Deduplication / Quality"]
+
+        SPLIT["Project-level Dataset Split<br/>Development / Validation<br/>Locked Held-out Test"]
+
+        DEVSET["Initial Development Benchmark<br/>20 Proposed Cases<br/>Regular / Irregular / Complex<br/>Infeasible / Missing Inputs"]
+
+        VALSET["Validation Dataset"]
+
+        HOLDOUT["Locked Independent Test Set"]
+
+        REFERENCE["Professional Reference Plans<br/>Multiple Valid Solutions"]
+
+        NEGATIVE["Negative Controls<br/>Known Defects / False Evidence"]
+
+        POE["Future Post-occupancy Evaluation<br/>Consented Building-use Feedback"]
+
+        COLLECT --> GOVERN
+        GOVERN --> SPLIT
+
+        SPLIT --> DEVSET
+        SPLIT --> VALSET
+        SPLIT --> HOLDOUT
+
+        DEVSET --> REFERENCE
+        DEVSET --> NEGATIVE
+
+        POE -.-> GOVERN
+    end
+
+    subgraph EXP["07.3 — Controlled Experiments"]
+
+        FORMEXP["L3-01 Experiments<br/>Encoding Soundness / Coverage<br/>Grid / Constraint Preservation"]
+
+        KNOWEXP["Knowledge Ablation<br/>With and Without Rules"]
+
+        CONCEPTEXP["Design Grammar and Topology<br/>Functional Diversity"]
+
+        SOLVEREXP["Engine Comparison<br/>CP-SAT / Greedy / Local Search"]
+
+        CRITICEXP["Self-refinement Ablation<br/>Before and After Repair"]
+
+        SEARCH_EXP["Search Experiments<br/>LNS / SA / NSGA-II / MAP-Elites"]
+
+        AGENTEXP["Agent Architecture Comparison<br/>Deterministic / Limited AI<br/>Multi-agent"]
+
+        NEUREXP["Neural Proposal Ablation<br/>Deterministic vs Hybrid"]
+
+        RESOURCEEXP["Equal-budget Comparison<br/>Runtime / RAM / GPU / CPU<br/>Repeated Runs and Seeds"]
+    end
+
+    CALIBRATE["07.4 Metric and Expert Calibration<br/>Construct Validity / Agreement<br/>False Accept and False Reject<br/>Reward Hacking / Sensitivity"]
+
+    STATS["07.5 Statistical Analysis<br/>Paired Comparisons<br/>Effect Size / Uncertainty<br/>Performance Profiles"]
+
+    QUALIFY["07.6 Engine Qualification<br/>License / Weight / Dataset Rights<br/>Adapter / Isolation<br/>Actual End-to-end Execution"]
+
+    LEARN["07.7 Controlled Learning<br/>Statistics First<br/>Preference / Strategy Prediction<br/>No Uncontrolled Online Learning"]
+
+    CANDIDATEPOL["07.8 Candidate Model or Policy<br/>Versioned / Reproducible<br/>Not Active in Product"]
+
+    LABTEST["07.9 Independent Evaluation<br/>Held-out / OOD / Regression<br/>Leakage / Cost / Failure Analysis"]
+
+    LABGATE{"07.10 Scientific Release Gate<br/>Predefined Acceptance Criteria<br/>Measured Benefit / Safety"}
+
+    LABREJECT["Reject Hypothesis or Candidate<br/>Retain Prior Baseline"]
+
+    LABAPPROVAL["07.11 Explicit Release Approval"]
+
+    REGISTRY["07.12 Approved Version Registry<br/>Knowledge / Metrics / Engines<br/>Models / Search Policies"]
+
+    PUBLISH["Versioned Publication Manifest<br/>Activation for New Missions Only"]
+
+    ROLLBACK["07.13 Monitoring and Rollback"]
+
+    DEVSET --> PROTOCOL
+
+    BASEMEASURE --> EXP
+    VALSET --> EXP
+
+    REFERENCE --> CALIBRATE
+    NEGATIVE --> CALIBRATE
+
+    EXP --> STATS
+    CALIBRATE --> STATS
+
+    EXP -.-> LEARN
+    LEARN --> CANDIDATEPOL
+
+    STATS --> LABTEST
+    CANDIDATEPOL --> LABTEST
+    QUALIFY --> LABTEST
+
+    HOLDOUT --> LABTEST
+
+    LABTEST --> LABGATE
+
+    LABGATE -->|Accepted| LABAPPROVAL
+    LABGATE -->|Rejected| LABREJECT
+
+    LABREJECT --> QUESTION
+
+    LABAPPROVAL --> REGISTRY
+    REGISTRY --> PUBLISH
+    REGISTRY --> ROLLBACK
+end
+
+FORMREPORT -.-> COLLECT
+FINAL -.-> COLLECT
+PREFAIL -.-> COLLECT
+PREREPORT -.-> COLLECT
+POSTREPORT -.-> COLLECT
+
+REVIEWRECORD -.-> COLLECT
+
+CATALOG -.-> QUALIFY
+
+PUBLISH -.-> RULE_REVIEW
+PUBLISH -.-> METRICREG
+PUBLISH -.-> CATALOG
+PUBLISH -.-> FREEZECTX
+
+%% =====================================================
+%% L4 — SOFTWARE ARCHITECTURE
+%% =====================================================
+
+subgraph SOFTWARE["L4 — SOFTWARE DESIGN TARGET | CONTRACTS AND INTERFACES"]
+
+    SW01["01: foundation / contracts / schemas<br/>Versioned Typed Models"]
+
+    SW02["02: gateway<br/>JobService / ExecutionPort<br/>Persistence / Bridge"]
+
+    SW03["03: frontend<br/>Workspace / Viewer<br/>Approval and Comparison"]
+
+    SW04["04: drawing<br/>DrawingAnalysisPort<br/>Parser / Reconstruction"]
+
+    SW05["05: building_model<br/>ProblemSpec / BuildingPlan<br/>ChangeSet / Version Service"]
+
+    SW06["06: agents / providers<br/>Coordinator / TaskGraph<br/>BudgetLedger / ProviderPort"]
+
+    SW07["07: learning<br/>BenchmarkRunner / Experiment<br/>Calibration / Qualification"]
+
+    SW08["08: design / exporters<br/>ProblemCompiler / Reasoner<br/>TopologyGenerator / SolverAdapter<br/>Evaluator / Critic / RevisionEngine"]
+
+    SW09["09: structural<br/>AnalyticalModel / StructuralPort<br/>ETABS and SAFE Adapters"]
+
+    SW10["10: verification<br/>IndependentVerifier<br/>Pre and Post Check Runners"]
+end
+
+M01 -.-> SW01
+M02 -.-> SW02
+M03 -.-> SW03
+M04 -.-> SW04
+M05 -.-> SW05
+M06 -.-> SW06
+M07 -.-> SW07
+M08 -.-> SW08
+M09 -.-> SW09
+M10 -.-> SW10
+
+%% =====================================================
+%% L5 — PRODUCT IMPLEMENTATION
+%% =====================================================
+
+subgraph IMPLEMENTATION["L5 — INCREMENTAL PRODUCT IMPLEMENTATION"]
+
+    S0["S0 — Source Reconciliation<br/>Baseline / Benchmark<br/>Resolve Necessary Blockers"]
+
+    S1["S1 — First Vertical Slice<br/>Immutable Brief / Existing Solver<br/>Evaluator / Independent Check / DXF"]
+
+    S2["S2 — Measured Self-correction<br/>Defect / Repair / New Candidate<br/>Before-After Evaluation"]
+
+    S3["S3 — Generalized 2D Design<br/>Variable Topology / Openings<br/>Furniture / Creative Search"]
+
+    S4["S4 — Operational Product<br/>Bounded Coordinator / Durable State<br/>Studio / AutoCAD Read-back"]
+
+    S5["S5 — Product Acceptance<br/>Held-out Cases / Architect Review"]
+
+    S6["S6 — Conditional Expansion<br/>Irregular / Multi-floor / Revit<br/>Structure / MEP / Learning"]
+
+    S0 --> S1
+    S1 --> S2
+    S2 --> S3
+    S3 --> S4
+    S4 --> S5
+    S5 -->|Acceptance achieved| S6
+
+    CONTINUOUS["Continuous Across Every Slice<br/>Verification / Security / Benchmark<br/>Evidence / Regression"]
+end
+
+PROTOCOL -.-> S0
+BASEMEASURE -.-> S0
+LABTEST -.-> S5
+
+CONTINUOUS -.-> S1
+CONTINUOUS -.-> S2
+CONTINUOUS -.-> S3
+CONTINUOUS -.-> S4
+
+%% =====================================================
+%% L6 — ENGINEERING ACCEPTANCE
+%% =====================================================
+
+subgraph ACCEPTANCE["L6 — MULTIDIMENSIONAL ACCEPTANCE"]
+
+    A0["A0 — Software Correctness<br/>Unit / Contract / Integration"]
+
+    A1["A1 — Geometry Validity<br/>Numerical and Spatial Checks"]
+
+    A2["A2 — Requirement Compliance<br/>Original Mandatory Constraints"]
+
+    A3["A3 — Architectural Quality<br/>Validated Metrics and Expert Review"]
+
+    A4["A4 — Engineering Assurance<br/>Applicable Rules / Specialist Checks"]
+
+    A5["A5 — Artifact Fidelity<br/>Actual CAD / BIM Read-back"]
+
+    A6["A6 — Intended-use Validation<br/>Product Workflow / Professional Acceptance"]
+
+    ACCEPTANCEGATE{"Scope-specific Acceptance<br/>Every Required Dimension Satisfied"}
+
+    A0 --> ACCEPTANCEGATE
+    A1 --> ACCEPTANCEGATE
+    A2 --> ACCEPTANCEGATE
+    A3 --> ACCEPTANCEGATE
+    A4 --> ACCEPTANCEGATE
+    A5 --> ACCEPTANCEGATE
+    A6 --> ACCEPTANCEGATE
+end
+
+PREREPORT -.-> A1
+PREREPORT -.-> A2
+EVALRESULT -.-> A3
+REVIEWRECORD -.-> A3
+STRUCTCHECK -.-> A4
+POSTREPORT -.-> A5
+LABTEST -.-> A6
+
+ACCEPTANCEGATE -.-> S5
+
+%% =====================================================
+%% DEVELOPMENT OUTSIDE PRODUCT RUNTIME
+%% =====================================================
+
+subgraph DEV["DEVELOPMENT AND DEPLOYMENT"]
+
+    DEVTOOLS["ChatGPT + Official Codex<br/>Development Only"]
+
+    GIT["Git / Branch / PR<br/>ADR / Dependency Lock"]
+
+    CI["Ruff / pytest / Schema<br/>Unit / Contract / Integration"]
+
+    ROBUSTTEST["Property-based and Metamorphic Tests<br/>Numerical Edge Cases"]
+
+    SECURITYTEST["Security / Failure Injection<br/>Concurrency / Recovery<br/>Permission and Prompt Injection"]
+
+    PRODUCTTEST["Real Product Acceptance<br/>Architectural Benchmark<br/>Actual CAD Round-trip"]
+
+    DEVRELEASE["Controlled Software Release<br/>Owner Approval / Evidence<br/>Rollback"]
+
+    HOST["Local Windows Workstation<br/>i9 / RAM 32 GB / RTX 3060"]
+
+    STORAGE["H:/alie<br/>Projects / Models / Data<br/>Artifacts / Evidence"]
+
+    DEVTOOLS --> GIT
+    GIT --> CI
+    CI --> ROBUSTTEST
+    ROBUSTTEST --> SECURITYTEST
+    SECURITYTEST --> PRODUCTTEST
+    PRODUCTTEST --> DEVRELEASE
+
+    DEVRELEASE --> HOST
+    HOST --> STORAGE
+end
+
+IMPLEMENTATION -.-> GIT
+
+CI -.-> A0
+ROBUSTTEST -.-> VNUM
+
+SECURITYTEST -.-> GATE
+SECURITYTEST -.-> ISOLATE
+SECURITYTEST -.-> RECOVER
+
+PRODUCTTEST -.-> LABTEST
+
+STORAGE -.-> DB
+STORAGE -.-> STORE
+
+%% =====================================================
+%% VISUAL CLASSIFICATION
+%% =====================================================
+
+classDef existing fill:#dcfce7,stroke:#15803d,color:#14532d
+classDef target fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+classDef science fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+classDef gate fill:#fef3c7,stroke:#b45309,color:#78350f
+classDef conditional fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+
+class ID,SI,FRAME,POINT,POLY,SCHEMA existing
+class API,JOB,PROCESS,DXFPARSE,CROSS,GEOMETRY existing
+class ORTOOLS,SHAPELY,EZDXF,DXFOUT,VGEO,BASELINE,GIT,CI existing
+
+class PROBLEM,REQ,CANDIDATE,CHANGE,APPROVEDMODEL,RELEASEMANIFEST target
+class COORD,LEDGER,STATE,BROKER,DISPATCHER,RECOVER target
+
+class L3,ABSIR,DESIGNDOMAIN,PREDICATES,TRACEMAP,FORMREQ,PROFILE,ENCODING,APPROX,PACKAGE science
+class INFER,CONCEPT,GRAMMAR,TOPOLOGY,CODESIGN,METRICREG,CRITICPORT,CAUSE,REPAIRSPEC,DELTA,ARCHIVE science
+class HYPTEST,PROTOCOL,EXP,CALIBRATE,STATS,LABTEST science
+
+class GATE,TASKADMIT,CONTINUE,HCONFIRM,COMPLETEGATE,ABSGATE,COVERAGE,COMPGATE,SEMGATE gate
+class SOLVEGATE,FITGATE,SCREEN,EVALGATE,REPAIRGATE,KEEP,PREDEC,POSTDEC,FINALGATE,LABGATE,ACCEPTANCEGATE gate
+
+class UNSUPPORTED,INVALID,INFEASIBLE,UNKNOWN,MISSING,DENIED conditional
+class NEURAL,OTHERMODELS,ADVANCED,ISOLATE,REVIT,IFC,EXTEND,MEP,ENERGY,LEARN,POE,S6 conditional
