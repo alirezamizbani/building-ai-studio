@@ -78,7 +78,11 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
         def do_GET(self) -> None:
             if not self._valid_host():
                 return
-            if plans and self.path.startswith("/plan/") and self.path not in assets:
+            # Ignore query metadata only on known static page paths.
+            asset_path = self.path.split("?", 1)[0]
+            if asset_path not in {"/", "/plan/"}:
+                asset_path = self.path
+            if plans and self.path.startswith("/plan/") and asset_path not in assets:
                 from .plan_service import JOB_ROUTE, PlanError, default_brief
 
                 try:
@@ -101,10 +105,10 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             if self.path == "/session":
                 self._json(200, {"csrf": token})
-            elif self.path in assets:
-                filename, media_type = assets[self.path]
+            elif asset_path in assets:
+                filename, media_type = assets[asset_path]
                 body = (_FRONTEND / filename).read_bytes()
-                if self.path == "/" and plans:
+                if asset_path == "/" and plans:
                     body = body.replace(
                         b"<main>",
                         '<main><nav><a href="/plan/">تولید پلان مفهومی</a></nav>'.encode(),

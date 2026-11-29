@@ -7,7 +7,7 @@ function text(tag, content) { const el=document.createElement(tag);el.textConten
 async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(15000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function show(job){
  $("job-status").textContent=`${job.state}${job.result?" · "+job.result.status:""}`;
  $("job-meta").textContent=`Job: ${job.id} · ${(job.transitions||[]).join(" → ")}${job.elapsed_seconds?" · "+job.elapsed_seconds.toFixed(2)+"s":""}`;
@@ -20,13 +20,14 @@ function show(job){
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
-  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);
+  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);const select=text("button","نمایش در محیط مرکزی");select.type="button";select.dataset.focusOption=option.option;select.setAttribute("aria-pressed","false");select.addEventListener("click",()=>focusOption(job,option));card.append(select);
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
   for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   card.append(downloads);$("plan-cards").append(card);
  }
+ focusOption(job,job.options[0]);
  if(job.history.status==="AVAILABLE"){
   $("versions").hidden=false;$("version-note").textContent=job.history.note;
   $("version-ids").textContent=`والد: ${job.history.parent_version_id} · نسخه جدید: ${job.history.version_id}`;
@@ -55,3 +56,40 @@ $("plan-form").addEventListener("submit",async event=>{
   $("job-status").textContent="آماده؛ هیچ Job اجرا نشده است.";$("generate").disabled=false;
  }catch(error){$("job-status").textContent="UNAVAILABLE";$("job-error").textContent=error.message;}
 })();
+
+let zoom=1, panX=0, panY=0, drag=null;
+const inputView=$("preview"), focusView=$("focused-image");
+function refreshCanvas(){
+ const hasInput=!$("results").hidden, hasPlan=!$("focused-plan").hidden;
+ $("canvas-empty").hidden=hasInput||hasPlan;
+ for(const id of ["zoom-in","zoom-out","zoom-fit"])$(id).disabled=!(hasInput||hasPlan);
+ const w=800/zoom,h=440/zoom;
+ inputView.setAttribute("viewBox",`${400-w/2+panX} ${220-h/2+panY} ${w} ${h}`);
+ focusView.style.width=`${zoom*100}%`;
+ $("zoom-label").textContent=Math.round(zoom*100)+"%";
+}
+function resetCanvasZoom(){zoom=1;panX=0;panY=0;refreshCanvas();}
+function scaleCanvas(factor){zoom=Math.min(4,Math.max(1,zoom*factor));if(zoom===1){panX=0;panY=0;}refreshCanvas();}
+$("zoom-in").addEventListener("click",()=>scaleCanvas(1.25));
+$("zoom-out").addEventListener("click",()=>scaleCanvas(.8));
+$("zoom-fit").addEventListener("click",resetCanvasZoom);
+inputView.addEventListener("pointerdown",e=>{
+ if(zoom===1||e.button!==0)return;
+ drag={x:e.clientX,y:e.clientY,px:panX,py:panY,id:e.pointerId};inputView.setPointerCapture(e.pointerId);
+});
+inputView.addEventListener("pointermove",e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const bounds=inputView.getBoundingClientRect();const scale=Math.min(bounds.width/(800/zoom),bounds.height/(440/zoom));
+ if(scale>0){panX=drag.px-(e.clientX-drag.x)/scale;panY=drag.py-(e.clientY-drag.y)/scale;refreshCanvas();}
+});
+for(const ev of ["pointerup","pointercancel","lostpointercapture"])inputView.addEventListener(ev,()=>{drag=null;});
+$("file").addEventListener("change",()=>{$("source-file").textContent=$("file").files[0]?.name||"فایلی انتخاب نشده است.";resetCanvasZoom();});
+new MutationObserver(resetCanvasZoom).observe($("results"),{attributes:true,attributeFilter:["hidden"]});
+function focusOption(job,option){
+ $("focused-title").textContent=`پلان منتخب · گزینه ${option.option}`;
+ focusView.src=fileURL(job.id,`option-${option.option}/plan.svg`);
+ $("focused-plan").hidden=false;
+ for(const button of $("plan-cards").querySelectorAll("button[data-focus-option]"))button.setAttribute("aria-pressed",String(button.dataset.focusOption===String(option.option)));
+ resetCanvasZoom();
+}
+refreshCanvas();

@@ -93,6 +93,9 @@ def test_existing_dxf_and_new_page_remain_same_gateway(server):
         assert "Access-Control-Allow-Origin" not in h
         assert h["Cross-Origin-Resource-Policy"] == "same-origin"
     assert request(server, "GET", "/plan/brief")[0] == 200
+    assert request(server, "GET", "/plan/?utm_source=chatgpt.com")[0] == 200
+    assert request(server, "GET", "/?utm_source=chatgpt.com")[0] == 200
+    assert request(server, "GET", "/plan/brief?unexpected=1")[0] == 404
 
 
 def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_path):
