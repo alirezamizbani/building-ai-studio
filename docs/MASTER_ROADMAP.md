@@ -226,3 +226,7 @@ Owners 02/03/04; reuses 05 Brief and 08/10 planner. Single upload dispatch, sour
 
 ## STUDIO-UX-V2-01 — 2026-11-29 — IN_REVIEW
 Owner 03, based on green PR52. Separate actual file/plan views from collapsed evidence; explicit understanding/coverage and design source; bounded DXF layer selection, text/table/Brief presentation. [UX contract](architecture/UX-ARCHITECTURE-V2.md). Browser acceptance added; current CI and real user CAD pending. Persistent project, broader CAD rendering and semantic brain integration remain open. No merge.
+
+
+## BRAIN-STUDIO-INTEGRATION-01 — IN_REVIEW
+Bounded strategy→solver→verifier→UI slice, reuses PR49 quality review and portal repair. Explicit new topology ordering, independent geometry and DXF, measured pairwise differences, visible strategy and metrics. See [research and limits](architecture/BRAIN-STUDIO-INTEGRATION-01.md). CI and human acceptance pending; full MFEB/learning remains open.

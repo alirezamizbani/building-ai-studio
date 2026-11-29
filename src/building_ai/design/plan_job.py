@@ -14,10 +14,12 @@ from building_ai.building_model.history import ChangeSet
 from building_ai.exporters.plan_files import write_dxf, write_svg
 from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
-from building_ai.verification.plan_compare import compare_options
+from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
 
-from .plan_solver import FAMILIES, solve
+from .layout_strategy import select_layout_strategy
+from .plan_solver import solve
+from .portal_repair import repair_portal_defect
 
 
 def write_json(path, value):
@@ -69,7 +71,8 @@ def run_job(brief: PlanBrief, output: Path):
     start = time.monotonic()
     write_json(output / "brief.json", brief.model_dump(mode="json"))
     accepted, results = [], []
-    for index, family in enumerate(FAMILIES, 1):
+    strategy = select_layout_strategy(brief)
+    for index, family in enumerate(strategy["families"], 1):
         solver, model = solve(brief, family)
         record = {
             "option": index,
@@ -78,6 +81,19 @@ def run_job(brief: PlanBrief, output: Path):
             "accepted": False,
         }
         if model is not None:
+            initial = verify_plan(model, brief)
+            if initial["status"] != "GEOMETRY_PASS":
+                child, repair = repair_portal_defect(model, brief)
+                write_json(output / f"repair-{index}.json", repair)
+                record["repair"] = repair
+                if child is not None:
+                    rejected = output / f"rejected-parent-{index}"
+                    rejected.mkdir()
+                    write_json(rejected / "model.json", model.model_dump(mode="json"))
+                    write_json(rejected / "validation.json", initial)
+                    model = child
+            else:
+                record["repair"] = {"status": "NOT_NEEDED"}
             passed, checked, cad = _publish(model, brief, output / f"option-{index}")
             record.update(
                 accepted=passed,
@@ -88,9 +104,13 @@ def run_job(brief: PlanBrief, output: Path):
                 accepted.append(model)
         results.append(record)
     comparison = compare_options(accepted, brief)
+    comparison["quality_review"] = review_layouts(accepted, brief)
     write_json(output / "comparison.json", comparison)
     undo = {"status": "NOT_MET", "reason": "No accepted base version"}
-    if accepted:
+    sample_edit = brief.rule("bedroom_a").min_area_m2 < 14 <= brief.rule("bedroom_a").max_area_m2
+    if accepted and not sample_edit:
+        undo = {"status": "NOT_APPLICABLE", "reason": "Sample edit is outside the active Brief"}
+    if accepted and sample_edit:
         original = accepted[0]
         payload = brief.model_dump(mode="json")
         for rule in payload["spaces"]:
@@ -154,11 +174,14 @@ def run_job(brief: PlanBrief, output: Path):
         "status": status,
         "accepted_plan_count": len(accepted),
         "three_options_acceptance": comparison["three_options_acceptance"],
+        "strategy": strategy,
+        "diversity_pairs": comparison["pairs"],
+        "quality_review": comparison["quality_review"],
         "undo_acceptance": undo["status"],
         "options": results,
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
-        "scope": "Three explicit topology families on the brief grid, not all possible architectural plans",
+        "scope": "Three selected orthogonal spine families on the brief grid, not all possible architectural plans",
         "acceptance_environment": "GitHub Actions"
         if is_ci
         else "local; MVP_PASS requires Actions evidence",
