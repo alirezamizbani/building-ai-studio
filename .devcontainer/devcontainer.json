@@ -1,0 +1,14 @@
+{
+  "name": "Building AI Studio · private mobile test",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "forwardPorts": [
+    8765
+  ],
+  "portsAttributes": {
+    "8765": {
+      "label": "Building AI Studio (keep private)",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "python -m pip install --user uv==0.13.7 && python -m uv sync --locked --extra plan"
+}

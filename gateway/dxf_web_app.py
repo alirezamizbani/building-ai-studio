@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import secrets
 import signal
 from hmac import compare_digest
@@ -22,8 +23,21 @@ _ASSETS = {
 }
 
 
-def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServer:
+def codespace_host(port):
+    """Only the exact forwarded host of an explicitly enabled Codespace."""
+    name = os.environ.get("CODESPACE_NAME", "")
+    domain = os.environ.get("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "")
+    if (os.environ.get("CODESPACES") != "true"
+            or not fullmatch(r"[a-z0-9][a-z0-9-]{0,100}", name)
+            or domain != "app.github.dev"
+            or not 1 <= port <= 65535):
+        raise ValueError("Expected an authenticated GitHub Codespace and fixed port")
+    return f"{name}-{port}.{domain}"
+
+
+def create_server(port: int, *, plan_studio: bool = False, codespaces: bool = False) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
+    forwarded = codespace_host(port) if codespaces else None
     token = secrets.token_urlsafe(32)
     plans = None
     assets = dict(_ASSETS)
@@ -72,7 +86,13 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             self._json(status, {"error": message})
 
         def _valid_host(self) -> bool:
-            if self.headers.get_all("Host") == [f"127.0.0.1:{self.server.server_port}"]:
+            local = f"127.0.0.1:{self.server.server_port}"
+            allowed = {local}
+            if forwarded:
+                allowed.add(forwarded)
+                allowed.add(f"{forwarded}:443")
+            hosts = self.headers.get_all("Host", [])
+            if len(hosts) == 1 and hosts[0] in allowed:
                 return True
             self._error(403, "نشانی میزبان معتبر نیست.")
             return False
@@ -135,9 +155,12 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant:
                 self._error(404, "مسیر پیدا نشد.")
                 return
-            if self.headers.get_all("Origin") != [
-                f"http://127.0.0.1:{self.server.server_port}"
-            ]:
+            local = f"127.0.0.1:{self.server.server_port}"
+            allowed_origins = {f"http://{local}"} if self.headers.get("Host") == local else set()
+            if forwarded:
+                allowed_origins.add(f"https://{forwarded}")
+            origins = self.headers.get_all("Origin", [])
+            if len(origins) != 1 or origins[0] not in allowed_origins:
                 self._error(403, "مبدأ درخواست معتبر نیست.")
                 return
             tokens = self.headers.get_all("X-CSRF-Token", [])
@@ -272,15 +295,18 @@ def main() -> None:
         action="store_true",
         help="Enable the bounded local plan page at /plan/",
     )
+    parser.add_argument("--codespaces", action="store_true", help="Allow exact private Codespaces forwarding origin")
     args = parser.parse_args()
 
     def stop(signum, frame):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
-    with create_server(args.port, plan_studio=args.plan_studio) as server:
+    with create_server(args.port, plan_studio=args.plan_studio, codespaces=args.codespaces) as server:
         suffix = "/plan/" if args.plan_studio else ""
         print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
+        if args.codespaces:
+            print(f"https://{codespace_host(server.server_port)}{suffix}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
