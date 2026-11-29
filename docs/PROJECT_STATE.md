@@ -70,3 +70,6 @@ STUDIO-INLINE-DXF-01: IN_REVIEW on `fix/studio-inline-dxf-upload`; see [official
 
 
 STUDIO-WORKBENCH-01: IN_REVIEW on `feature/studio-workbench-01`, based on PR50; see [roadmap](MASTER_ROADMAP.md). No main merge; acceptance pending.
+
+
+STUDIO-UNIVERSAL-INPUT-01 IN_REVIEW, branch `feature/studio-universal-input-01`; [roadmap](MASTER_ROADMAP.md). Integration of advanced brain branch remains blocked by failed CI; only existing planner connected.

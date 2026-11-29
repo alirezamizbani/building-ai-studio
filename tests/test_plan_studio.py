@@ -348,3 +348,27 @@ def test_failed_confinement_is_terminal_without_unrestricted_retry(server, monke
     service.thread.join(timeout=2)
     assert service.active is None
     assert not list(service.root.rglob("model.json"))
+
+
+def test_universal_input_validated_brief_and_pending_formats(server):
+    assert request(server, "GET", "/plan/inputs/catalog")[0] == 200
+    raw = (ROOT / "fixtures/plan_mvp/brief.json").read_bytes()
+    h = headers(server)
+    h["Content-Type"] = "application/octet-stream"
+    h["X-Input-Filename"] = "brief.json".encode().hex()
+    status, _, body = request(server, "POST", "/plan/inputs", raw, h)
+    assert status == 200
+    result = json.loads(body)
+    assert result["status"] == "BRIEF_READY"
+    assert result["brief"]["project"]["site"]["width_m"] == "10"
+    assert len(result["source"]["sha256"]) == 64
+    h["X-Input-Filename"] = "sample.pdf".encode().hex()
+    status, _, body = request(server, "POST", "/plan/inputs", b"%PDF-1.7", h)
+    assert status == 200 and json.loads(body)["status"] == "ADAPTER_REQUIRED"
+    h["X-Input-Filename"] = "../bad.txt".encode().hex()
+    assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 400
+    h["X-Input-Filename"] = "notes.txt".encode().hex()
+    status, _, body = request(server, "POST", "/plan/inputs", b"explicit notes", h)
+    assert status == 200 and json.loads(body)["evidence"]["text_preview"] == "explicit notes"
+    h["X-CSRF-Token"] = "wrong"
+    assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 403
