@@ -467,3 +467,37 @@ def test_multiple_boundaries_and_supplementary_display(server):
     assert job["state"] == "COMPLETED"
     assert job["site_binding"]["width_m"] == "11.0"
     assert job["result"]["strategy"]["policy"] == "EXPLORE"
+
+def test_codespace_mode_exact_host_and_origin(monkeypatch):
+    from gateway.dxf_web_app import codespace_host, create_server
+
+    monkeypatch.setenv("CODESPACES", "true")
+    monkeypatch.setenv("CODESPACE_NAME", "test-private")
+    monkeypatch.setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "app.github.dev")
+    assert codespace_host(8765) == "test-private-8765.app.github.dev"
+    # Reserve a free loopback port for the fixed-port opt-in test.
+    with create_server(0) as reservation:
+        port = reservation.server_port
+    with create_server(port, plan_studio=True, codespaces=True) as instance:
+        thread = threading.Thread(target=instance.serve_forever, daemon=True)
+        thread.start()
+        try:
+            host = codespace_host(port)
+            assert request(instance, "GET", "/plan/", headers={"Host": host})[0] == 200
+            assert request(instance, "GET", "/session", headers={"Host": "evil.example"})[0] == 403
+            token = json.loads(request(instance, "GET", "/session", headers={"Host": host})[2])["csrf"]
+            h = {"Host": host, "Origin": "https://" + host,
+                 "X-CSRF-Token": token, "Content-Type": "application/octet-stream",
+                 "X-Input-Filename": b"notes.txt".hex()}
+            assert request(instance, "POST", "/plan/inputs", b"notes", h)[0] == 200
+            h["Origin"] = "https://evil.example"
+            assert request(instance, "POST", "/plan/inputs", b"notes", h)[0] == 403
+            h["Origin"] = "https://" + host
+            h["X-CSRF-Token"] = "wrong"
+            assert request(instance, "POST", "/plan/inputs", b"notes", h)[0] == 403
+        finally:
+            instance.shutdown()
+            thread.join()
+    monkeypatch.setenv("CODESPACES", "false")
+    with pytest.raises(ValueError):
+        codespace_host(8765)
