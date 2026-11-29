@@ -576,3 +576,22 @@ def test_duplicate_aperture_cannot_pass(brief, models):
         )}
     )
     assert any("apertures overlap" in e for e in verify_plan(bad, brief)["errors"])
+
+
+def test_quality_review_is_bound_and_not_professional_approval(brief, models):
+    from building_ai.verification.plan_compare import review_layouts
+
+    review = review_layouts(models, brief)
+    assert review["status"] == "CONCEPT_METRICS_ONLY"
+    assert len(review["metrics"]) == len(models)
+    assert any(item["nondominated"] for item in review["metrics"])
+    for model, item in zip(models, review["metrics"], strict=True):
+        assert item["model_digest"] == model.digest()
+        assert item["version_id"] == model.design_version.version_id
+        assert Decimal(item["area_target_deviation_m2"]) == sum(
+            abs(s.area_m2() - brief.rule(s.role).target_area_m2)
+            for s in model.floor.spaces
+        )
+        assert 0 < Decimal(item["circulation_ratio"]) < Decimal(item["net_clear_ratio"]) < 1
+        assert all(Decimal(value) >= 0 for value in item["facade_contact_m"].values())
+    assert review_layouts([], brief)["status"] == "NO_ACCEPTED_OPTIONS"

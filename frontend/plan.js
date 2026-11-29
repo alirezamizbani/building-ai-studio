@@ -21,7 +21,14 @@ function show(job){
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
-  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);
+  card.append(text("h3",`گزینه ${option.option}`));
+  const q=job.result.quality_review?.metrics?.find(m=>m.version_id===option.version_id);
+  if(q){
+   card.append(text("p",q.nondominated?"گزینه غیرمغلوب در معیارهای محدود":"گزینه مغلوب در معیارهای محدود"));
+   card.append(text("p",`انحراف مساحت از هدف: ${Number(q.area_target_deviation_m2).toFixed(2)} m² · نسبت گردش: ${(Number(q.circulation_ratio)*100).toFixed(1)}٪ · نسبت بیشینه اضلاع: ${Number(q.worst_noncirculation_aspect).toFixed(2)}`));
+   card.append(text("p",`فضاهای اصلی بدون تماس با نما: ${q.habitable_rooms_without_facade_contact} · تماس با نما به معنی تأیید نورگیری نیست.`));
+  }
+  const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
