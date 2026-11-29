@@ -108,6 +108,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
     // Keep real clicks below Chromium's automatic-download flood threshold.
     await new Promise(r=>setTimeout(r,200));
   }
+  await page.locator('#plan-form details').filter({hasText:'تنظیمات پیشرفته فضاها'}).locator('summary').click();
   await page.locator('#living-target_area_m2').fill('99');
   const bad=await run();assert.equal(bad.status(),400);
   await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();

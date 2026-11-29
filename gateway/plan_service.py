@@ -91,11 +91,11 @@ class PlanService:
         self.closed = False
 
     def register_site(self, report):
-        candidate = report.get("site_candidate")
-        if candidate is not None:
+        for candidate in report.get("site_candidates", []):
             with self.lock:
                 ref = uuid4().hex
-                binding = {k: copy.deepcopy(v) for k, v in candidate.items() if k != "status"}
+                binding = {k: copy.deepcopy(v) for k, v in candidate.items()
+                           if k not in {"status", "preview_kind", "preview_indices"}}
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
                 self.site_refs[ref] = binding
                 candidate["site_ref"] = ref

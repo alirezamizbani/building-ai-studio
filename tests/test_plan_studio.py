@@ -431,3 +431,39 @@ def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch)
     status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
     assert status == 200 and json.loads(raw)["generate"] is False
     assert request(server, "POST", "/plan/assistant", json.dumps(data))[0] == 403
+
+def test_multiple_boundaries_and_supplementary_display(server):
+    import io
+
+    import ezdxf
+
+    doc = ezdxf.new()
+    doc.units = 6
+    msp = doc.modelspace()
+    msp.add_lwpolyline([(100, 200), (110, 200), (110, 208), (100, 208)], close=True)
+    msp.add_lwpolyline([(120, 200), (131, 200), (131, 208), (120, 208)], close=True)
+    msp.add_circle((104, 204), 1)
+    block = doc.blocks.new("plot-symbol")
+    block.add_line((0, 0), (1, 1))
+    msp.add_blockref("plot-symbol", (105, 205))
+    stream = io.StringIO()
+    doc.write(stream)
+    h = headers(server)
+    h.update({"Content-Type": "application/octet-stream", "X-Input-Filename": b"site.dxf".hex()})
+    code, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert code == 200
+    report = json.loads(raw)
+    assert report["site_candidate"] is None
+    assert len(report["site_candidates"]) == 2
+    assert len({c["site_ref"] for c in report["site_candidates"]}) == 2
+    assert {"CIRCLE", "LINE"} <= {p["kind"] for p in report["cad_preview"]["paths"]}
+    data = payload(server)
+    data["project"]["site"]["width_m"] = "11"
+    data["site_ref"] = report["site_candidates"][1]["site_ref"]
+    data["layout_strategy"] = "EXPLORE"
+    code, start = submit(server, data)
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    assert job["site_binding"]["width_m"] == "11.0"
+    assert job["result"]["strategy"]["policy"] == "EXPLORE"

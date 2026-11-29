@@ -20,7 +20,7 @@ function metric(label, value) {
   get("metrics").append(term, detail);
 }
 
-function preview(analysis) {
+function preview(analysis, extra=null) {
   const svg = get("preview");
   svg.replaceChildren();
   const segments = [];
@@ -29,21 +29,26 @@ function preview(analysis) {
     segments.push([line.start, line.end, segments.length, line.layer]);
   }
   let count = analysis.line_count;
-  for (const polyline of analysis.polylines) {
+  for (const [polyIndex, polyline] of analysis.polylines.entries()) {
     if (!polyline.previewable || polyline.vertex_count < 2) continue;
     const {vertices, closed} = polyline;
     const size = vertices.length - (closed ? 0 : 1);
     count += size;
     for (let i = 0; i < size && segments.length < 2000; i += 1) {
-      segments.push([vertices[i], vertices[(i + 1) % vertices.length], undefined, polyline.layer]);
+      segments.push([vertices[i], vertices[(i + 1) % vertices.length], undefined, polyline.layer, polyIndex]);
     }
   }
   get("preview-note").textContent = count > segments.length
     ? `نمایش ۲۰۰۰ قطعه از ${count} قطعه.`
     : segments.length ? "" : "خطی برای نمایش وجود ندارد.";
-  svg.classList.toggle("empty-preview", !segments.length);
-  if (!segments.length) return;
-  const {min, max} = analysis.preview_bounding_box;
+  const additional=extra?.paths||[];
+  svg.classList.toggle("empty-preview", !segments.length&&!additional.length);
+  if (!segments.length&&!additional.length) return;
+  const bounds=analysis.preview_bounding_box;
+  const pts=additional.flatMap(p=>p.points);
+  if(bounds)pts.push(bounds.min,bounds.max);
+  const min=[0,1].map(i=>pts.reduce((v,p)=>Math.min(v,p[i]),Infinity));
+  const max=[0,1].map(i=>pts.reduce((v,p)=>Math.max(v,p[i]),-Infinity));
   // Normalize before subtraction to avoid overflow for extreme finite coordinates.
   const scale = Math.max(...min.slice(0, 2).map(Math.abs), ...max.slice(0, 2).map(Math.abs)) || 1;
   const [left, bottom] = min.map((value) => value / scale);
@@ -58,7 +63,7 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
-  for (const [start, end, index, layer] of segments) {
+  for (const [start, end, index, layer, polyIndex] of segments) {
     const [x1, y1] = project(start);
     const [x2, y2] = project(end);
     const samePoint = x1 === x2 && y1 === y2;
@@ -67,18 +72,24 @@ function preview(analysis) {
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
     if (index !== undefined) element.dataset.lineIndex = index;
     if (get("layer-filter")) element.dataset.layer = layer ?? "";
+    if (polyIndex !== undefined) element.dataset.polyIndex = polyIndex;
     svg.append(element);
+  }
+  for(const item of additional){
+    const element=document.createElementNS(svgNamespace,"polyline");
+    element.setAttribute("points",item.points.map(p=>project(p).join(",")).join(" "));element.dataset.layer=item.layer;svg.append(element);
   }
   if (get("layer-filter")) {
     const filter = get("layer-filter");
     filter.replaceChildren(new Option("همه لایه‌ها", ""));
-    for (const layer of [...new Set(segments.map(segment => segment[3]))].sort()) {
+    for (const layer of [...new Set([...segments.map(segment => segment[3]),...additional.map(p=>p.layer)])].sort()) {
       if (layer) filter.append(new Option(layer, layer));
     }
     get("layer-controls").hidden = false;
     const omitted = Object.entries(analysis.unsupported_entity_counts).map(([kind, n]) => `${kind}: ${n}`).join("، ");
     const unsupportedPolys = analysis.polylines.filter(poly => !poly.previewable).length;
-    if (omitted || unsupportedPolys) get("preview-note").textContent += ` پیش‌نمایش ناقص است؛ عناصر خارج از پوشش: ${omitted || "—"}؛ پلی‌لاین غیرقابل نمایش: ${unsupportedPolys}.`;
+    if(extra) get("preview-note").textContent += ` · مسیرهای تکمیلی: ${additional.length}؛ موارد نمایش‌نیافته: ${Object.entries(extra.omitted).map(([k,n])=>k+": "+n).join("، ")||"—"}.`;
+    if (!extra&&(omitted || unsupportedPolys)) get("preview-note").textContent += ` پیش‌نمایش ناقص است؛ عناصر خارج از پوشش: ${omitted || "—"}؛ پلی‌لاین غیرقابل نمایش: ${unsupportedPolys}.`;
   }
 }
 
@@ -109,7 +120,7 @@ get("form").addEventListener("submit", async (event) => {
     if (universal) {
       document.dispatchEvent(new CustomEvent("studio-input", {detail: result}));
       if (!result.dxf_outputs) {
-        get("status").textContent = result.status === "ADAPTER_REQUIRED" || result.status === "UNSUPPORTED" ? "موتور خواندن این فرمت هنوز فعال نیست." : "بررسی فایل انجام شد.";
+        get("status").textContent = result.source.extension === ".dwg" ? "DWG هنوز مستقیم خوانده نمی‌شود؛ در AutoCAD یک نسخه DXF ذخیره و وارد کنید." : result.status === "ADAPTER_REQUIRED" || result.status === "UNSUPPORTED" ? "موتور خواندن این فرمت هنوز فعال نیست." : "بررسی فایل انجام شد.";
         return;
       }
     }
@@ -136,7 +147,7 @@ get("form").addEventListener("submit", async (event) => {
       metric("محیط شکل " + (index + 1), shape.perimeter ?? "محاسبه نشد");
       metric("مساحت شکل " + (index + 1) + " در واحد خام مربع", shape.area ?? "محاسبه نشد");
     }
-    preview(analysis);
+    preview(analysis,universal?result.cad_preview:null);
     for (const [name, label] of Object.entries(files)) {
       const link = document.createElement("a");
       // The server supplies UTF-8 JSON text; do not parse and reserialize downloads.
@@ -151,6 +162,7 @@ get("form").addEventListener("submit", async (event) => {
     get("review").hidden = false;
     get("results").hidden = false;
     get("status").textContent = "تحلیل انجام شد.";
+    if(universal)document.dispatchEvent(new Event("studio-preview-ready"));
   } catch (error) {
     if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;

@@ -88,3 +88,6 @@ STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-archite
 
 
 SYSTEM-INTEGRATION-AND-RECONCILIATION-01 slice A IN_REVIEW on `integration/system-reconciliation-01`; no main merge; see roadmap. No claim of fully reconciled MFEB or ML activation.
+
+
+SITE-VIEW-02 IN_REVIEW on existing reconciliation branch; real user acceptance failed on previous revision. See roadmap for limits and new evidence.
