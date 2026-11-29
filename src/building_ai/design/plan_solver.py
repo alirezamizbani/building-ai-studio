@@ -24,6 +24,8 @@ from building_ai.building_model.plan import (
 )
 from building_ai.contracts.elements import ElementRecord, RelationRecord
 
+from .topology_search import decode_family
+
 FAMILIES = ("horizontal_services_north", "vertical_spine", "horizontal_kitchen_north")
 EXPLORATION_FAMILY = "horizontal_split_bedrooms"
 SUPPORTED_FAMILIES = (*FAMILIES, EXPLORATION_FAMILY)
@@ -32,7 +34,12 @@ SUPPORTED_FAMILIES = (*FAMILIES, EXPLORATION_FAMILY)
 def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None):
     from ortools.sat.python import cp_model
 
-    if family not in SUPPORTED_FAMILIES:
+    generated = family.startswith("search-") and brief.layout_strategy == "EXPLORE"
+    if generated:
+        vertical, proposed_groups, direct = decode_family(family)
+    elif family in SUPPORTED_FAMILIES:
+        vertical, proposed_groups, direct = family == "vertical_spine", None, False
+    else:
         raise ValueError("Unknown topology family")
     q = brief.grid_m
     o, t, c = (
@@ -54,11 +61,11 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     m = cp_model.CpModel()
     variables, areas, penalties = {}, {}, []
     rows = []
-    vertical = family == "vertical_spine"
+    compactness, area_bounds = [], []
     if vertical:
         lo, hi = m.NewIntVar(0, w, "left"), m.NewIntVar(0, w, "right")
         m.Add(lo + hi + c + 2 * t == w)
-        groups = (("living", "kitchen"), ("bedroom_a", "bedroom_b", "bathroom"))
+        groups = proposed_groups or (("living", "kitchen"), ("bedroom_a", "bedroom_b", "bathroom"))
         for group, band_width, xx in (
             (groups[0], lo, o),
             (groups[1], hi, o + lo + 2 * t + c),
@@ -82,6 +89,8 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
         )
         if family == EXPLORATION_FAMILY:
             groups = (("living", "kitchen"), ("bedroom_a", "bathroom", "bedroom_b"))
+        if proposed_groups is not None:
+            groups = proposed_groups
         for group, band_height, yy in (
             (groups[0], south, o),
             (groups[1], north, o + south + c + 2 * t),
@@ -113,13 +122,26 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
         deviation = m.NewIntVar(0, max(high, low), rule.role + "_target_deviation")
         m.AddAbsEquality(deviation, area - int(rule.target_area_m2 / (q * q)))
         penalties.append(deviation)
+        area_bounds.append(max(high, low))
+        if generated and rule.role != "circulation":
+            imbalance = m.NewIntVar(0, max(w, h), rule.role + "_side_imbalance")
+            m.AddAbsEquality(imbalance, rw - rh)
+            compactness.append(imbalance)
+        if direct and rule.role in {"living", "kitchen"}:
+            m.Add((rw if vertical else rh) >= math.ceil(brief.door_clear_width_m / q))
     ex, ey, ew, _ = variables[entry_role]
     left = (brief.entry_center.x - brief.entry_clear_width_m / 2) / q
     right = (brief.entry_center.x + brief.entry_clear_width_m / 2) / q
     m.Add(ex <= int(left.to_integral_value(rounding=ROUND_FLOOR)))
     m.Add(ex + ew >= int(right.to_integral_value(rounding=ROUND_CEILING)))
     m.Add(ey == o)
-    m.Minimize(sum(penalties))
+    # Integer lexicographic objective: no arbitrary unit mixing. For new
+    # hypotheses compactness dominates area target deviation, both subject to
+    # the original hard dimensional/program constraints. Baseline unchanged.
+    if generated:
+        m.Minimize((sum(area_bounds) + 1) * sum(compactness) + sum(penalties))
+    else:
+        m.Minimize(sum(penalties))
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
@@ -219,14 +241,18 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
                 else (x1, y0, x1 + brief.partition_m, y1)
             )
             walls.append(("divider_after_" + role, gap))
-    model = _assemble(brief, family, rects, walls, entry_role, parent_version_id)
-    result["objective_area_deviation_m2"] = str(
-        Decimal(round(solver.ObjectiveValue())) * q * q
-    )
+    model = _assemble(brief, family, rects, walls, entry_role, parent_version_id, vertical=vertical, direct=direct)
+    result["objective_area_deviation_m2"] = str(sum(
+        abs((r[2] - r[0]) * (r[3] - r[1]) - brief.rule(role).target_area_m2)
+        for role, r in rects.items()
+    )) if generated else str(Decimal(round(solver.ObjectiveValue())) * q * q)
+    result["objective_policy"] = "COMPACTNESS_THEN_AREA" if generated else "BASELINE_AREA"
+    if generated:
+        result["side_imbalance_m"] = str(sum(Decimal(solver.Value(v)) * q for v in compactness))
     return result, model
 
 
-def _assemble(brief, family, rects, walls, entry_role, parent):
+def _assemble(brief, family, rects, walls, entry_role, parent, *, vertical=False, direct=False):
     pid = brief.project.project_id
 
     def element(kind, key, geometry_ref=None):
@@ -260,7 +286,7 @@ def _assemble(brief, family, rects, walls, entry_role, parent):
             continue
         x0, y0, x1, y1 = rects[rule.role]
         half = brief.door_clear_width_m / 2
-        if family == "vertical_spine":
+        if vertical:
             mid = (y0 + y1) / 2
             wall = (x1, y0, cx0, y1) if x1 <= cx0 else (cx1, y0, x0, y1)
             opening = (wall[0], mid - half, wall[2], mid + half)
@@ -282,17 +308,41 @@ def _assemble(brief, family, rects, walls, entry_role, parent):
                 interface=boundary("interface:" + rule.role, wall),
             )
         )
-        accesses.append(
-            Access(
-                relation=RelationRecord(
-                    relation_id=stable_id(pid, "access", rule.role),
-                    relation_kind="building.access",
-                    **relation,
-                ),
-                opening=boundary("opening:" + rule.role, opening),
-                clear_width_m=brief.door_clear_width_m,
+        if not (direct and rule.role == "kitchen"):
+            accesses.append(
+                Access(
+                    relation=RelationRecord(
+                        relation_id=stable_id(pid, "access", rule.role),
+                        relation_kind="building.access",
+                        **relation,
+                    ),
+                    opening=boundary("opening:" + rule.role, opening),
+                    clear_width_m=brief.door_clear_width_m,
+                )
             )
-        )
+    if direct:
+        a, b = sorted((rects["living"], rects["kitchen"]), key=lambda r: r[1] if vertical else r[0])
+        half = brief.door_clear_width_m / 2
+        if vertical:
+            middle = (a[0] + a[2]) / 2
+            interface = (a[0], a[3], a[2], b[1])
+            opening = (middle - half, a[3], middle + half, b[1])
+        else:
+            middle = (a[1] + a[3]) / 2
+            interface = (a[2], a[1], b[0], a[3])
+            opening = (a[2], middle - half, b[0], middle + half)
+        relation = {"source_element_id": ids["living"], "target_element_id": ids["kitchen"]}
+        adjacencies.append(Adjacency(
+            relation=RelationRecord(relation_id=stable_id(pid, "adjacency", "living-kitchen"),
+                                    relation_kind="building.adjacency", **relation),
+            interface=boundary("interface:living-kitchen", interface),
+        ))
+        accesses.append(Access(
+            relation=RelationRecord(relation_id=stable_id(pid, "access", "living-kitchen"),
+                                    relation_kind="building.access", **relation),
+            opening=boundary("opening:living-kitchen", opening),
+            clear_width_m=brief.door_clear_width_m,
+        ))
     half = brief.entry_clear_width_m / 2
     entry = (
         brief.entry_center.x - half,

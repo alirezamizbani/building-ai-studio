@@ -39,10 +39,14 @@ def main():
     limits = apply_limits()
     (args.output.parent / "limits.json").write_text(json.dumps(limits, indent=2))
     from building_ai.building_model.brief import PlanBrief
-    from building_ai.design.plan_job import run_job
+    from building_ai.design.engines import OrToolsEngine, select_engine
 
     brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
-    report = run_job(brief, args.output)
+    engine = select_engine("constrained_plan", preferred="ortools")
+    if engine != OrToolsEngine.engine_id:
+        raise ValueError("No approved planner adapter")
+    result = OrToolsEngine().run(brief, args.output)
+    report = json.loads((result.artifacts / "run.json").read_text(encoding="utf-8"))
     print(json.dumps(report))
     return 0 if report["accepted_plan_count"] else 2
 

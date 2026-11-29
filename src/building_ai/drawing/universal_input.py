@@ -4,12 +4,14 @@ import csv
 import io
 import json
 import re
-from decimal import Decimal
 from hashlib import sha256
 from pathlib import PurePath
 from unicodedata import category
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
+
+from .cad_display import supplementary_preview
+from .site_candidates import site_candidates
 
 MAX_BYTES = 2_000_000
 SUPPORTED = {
@@ -116,42 +118,13 @@ def _csv(data):
     return {"row_count": count, "rows_preview": rows}
 
 
-def _site_candidate(analysis):
-    # An explicit proposal only, never a confirmed site or an inferred entrance.
-    shapes = analysis.get("polylines", [])
-    if len(shapes) != 1:
-        return None
-    shape = shapes[0]
-    scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal(1)}.get(
-        analysis.get("drawing_units", {}).get("insunits_code")
-    )
-    if scale is None or not shape.get("closed") or not shape.get("previewable"):
-        return None
-    vertices = shape.get("vertices", [])
-    if len(vertices) != 4 or shape.get("area") is None:
-        return None
-    points = [(Decimal(str(x)), Decimal(str(y))) for x, y in vertices]
-    xs, ys = {x for x, _ in points}, {y for _, y in points}
-    if len(xs) != 2 or len(ys) != 2 or len(set(points)) != 4:
-        return None
-    for a, b in zip(points, points[1:] + points[:1], strict=True):
-        if (a[0] == b[0]) == (a[1] == b[1]):
-            return None
-    width, length = (max(xs) - min(xs)) * scale, (max(ys) - min(ys)) * scale
-    if not all(4 <= value <= 20 and value % Decimal("0.1") == 0 for value in (width, length)):
-        return None
-    return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
-            "origin_raw": [str(min(xs)), str(min(ys))], "scale_to_m": str(scale),
-            "layer": shape["layer"], "orientation": "NORTH_POSITIVE_Y"}
-
-
 def _reject_constant(value):
     raise ValueError(f"Nonfinite JSON constant: {value}")
 
 
 def inspect_input(data, filename, *, dxf_reader, brief_validator):
     report = {"source": metadata(data, filename), "status": "EXTRACTED", "evidence": {},
-              "brief": None, "site_candidate": None, "dxf_outputs": None}
+              "brief": None, "site_candidate": None, "site_candidates": [], "dxf_outputs": None, "cad_preview": None}
     ext = report["source"]["extension"]
     if ext not in SUPPORTED:
         report["status"] = "ADAPTER_REQUIRED" if ext in PENDING else "UNSUPPORTED"
@@ -165,7 +138,10 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator):
             analysis = json.loads(outputs["dxf-analysis.json"])["analysis"]
             report["evidence"] = {"modelspace_entity_count": analysis["modelspace_entity_count"],
                                   "drawing_units": analysis["drawing_units"]}
-            report["site_candidate"] = _site_candidate(analysis)
+            report["site_candidates"] = site_candidates(analysis)
+            if len(report["site_candidates"]) == 1:
+                report["site_candidate"] = report["site_candidates"][0]
+            report["cad_preview"] = supplementary_preview(data)
         elif ext == ".json":
             value = json.loads(data, parse_constant=_reject_constant)
             report["evidence"] = {"json_type": type(value).__name__,
