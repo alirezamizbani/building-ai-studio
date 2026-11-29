@@ -57,13 +57,21 @@ def repair_portal_defect(model, brief):
     expected = hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
     if model.brief_sha256 != expected or model.project != brief.project:
         return None, evidence
-    if not any("Access clear width is invalid" in error for error in report["errors"]):
+    affected = {
+        issue["opening_id"]
+        for issue in report["issues"]
+        if issue["code"] == "ACCESS_CLEAR_WIDTH_INVALID"
+    }
+    if not affected:
         return None, evidence
     spaces = {s.element.element_id: rectangular_bounds(s.boundary) for s in model.floor.spaces}
     if any(value is None for value in spaces.values()):
         return None, evidence
     updated = []
     for access in model.floor.accesses:
+        if access.opening.element.element_id not in affected:
+            updated.append(access)
+            continue
         polygon = _candidate_opening(access, spaces, brief)
         if polygon is None:
             return None, evidence

@@ -1,0 +1,8 @@
+{
+  "maxTextSize": 1000000,
+  "maxEdges": 10000,
+  "securityLevel": "strict",
+  "flowchart": {
+    "htmlLabels": true
+  }
+}

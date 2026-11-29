@@ -39,7 +39,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     from shapely.geometry import Point, box
     from shapely.ops import unary_union
 
-    errors, schedule = [], []
+    errors, schedule, issues = [], [], []
     site, floor = shape(model.site_boundary), shape(model.floor.boundary)
     if (
         model.brief_sha256
@@ -130,6 +130,11 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             or abs(actual_width - float(access.clear_width_m)) > TOL
         ):
             errors.append("Access clear width is invalid")
+            issues.append({
+                "code": "ACCESS_CLEAR_WIDTH_INVALID",
+                "relation_id": access.relation.relation_id,
+                "opening_id": access.opening.element.element_id,
+            })
         if opening.intersection(net_walls).area > TOL:
             errors.append("Opening is blocked by wall material")
         contacts = []
@@ -235,6 +240,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     return {
         "status": "GEOMETRY_PASS" if not errors else "INVALID",
         "errors": errors,
+        "issues": issues,
         "areas": schedule,
         "accesses": access_report,
         "adjacencies": adjacency_report,

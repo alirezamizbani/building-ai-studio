@@ -52,11 +52,19 @@ def test_scoped_repair_rejected_parent_independently_accepted_child():
     accesses = list(model.floor.accesses)
     accesses[0] = accesses[0].model_copy(update={"clear_width_m": Decimal("0.5")})
     rejected = model.model_copy(update={"floor": model.floor.model_copy(update={"accesses": tuple(accesses)})})
-    assert verify_plan(rejected, brief)["status"] == "INVALID"
+    report = verify_plan(rejected, brief)
+    assert report["status"] == "INVALID"
+    assert report["issues"] == [{
+        "code": "ACCESS_CLEAR_WIDTH_INVALID",
+        "relation_id": accesses[0].relation.relation_id,
+        "opening_id": accesses[0].opening.element.element_id,
+    }]
     child, evidence = repair_portal_defect(rejected, brief)
     assert child is not None
     assert evidence["status"] == "SCOPED_REPAIR_PASS"
     assert child.design_version.parent_version_id == rejected.design_version.version_id
     assert child.brief_sha256 == rejected.brief_sha256
     assert child.floor.spaces == rejected.floor.spaces
+    assert child.floor.accesses[1:] == rejected.floor.accesses[1:]
+    assert evidence["changed_openings"] == [accesses[0].opening.element.element_id]
     assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"

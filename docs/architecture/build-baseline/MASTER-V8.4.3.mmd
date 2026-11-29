@@ -1,0 +1,2658 @@
+flowchart TB
+%% V8.4.3 — corrected technical architecture proposal, supersedes V8.4.2 DETAIL for research.
+%% All original node IDs and scopes retained. Solid edges are intended transfers, dotted edges are references; gates require typed joins.
+%% New L3 contracts are proposed methods pending qualification; no empirical or professional acceptance is implied.
+%% V8.4.2-DETAIL — additive technical elaboration of immutable V8.4.1. All new technical definitions are PROPOSED, not implementation or scientific acceptance.
+%% Existing graph topology preserved; new example edges are explanatory references, not runtime commands.
+%% Data and control paths are design intents; group membership is not execution. Explicit gate contracts define required joins.
+
+%% =====================================================
+%% L0-L6 — ENGINEERING MATURITY FRAMEWORK
+%% =====================================================
+
+subgraph MATURITY["ENGINEERING MATURITY FRAMEWORK | L0-L6"]
+
+    L0["L0 — System Architecture<br/>Ten Fixed Product Modules<br/>TECHNICAL TARGET: Invariant: exactly modules 01–10; no new top-level runtime owner"]
+    L1["L1 — Subsystem Architecture<br/>Ownership / Boundaries / Ports<br/>TECHNICAL TARGET: Each subsystem owns state and a typed port; dependencies must be declared"]
+    L2["L2 — Functional Architecture<br/>Dataflow / Control / Lifecycle<br/>TECHNICAL TARGET: Define data, command, result, error, join and authority separately; arrows<br/>alone do not implement state transitions"]
+    L3["L3 — Scientific Architecture<br/>Theory / Mathematics / Algorithms<br/>TECHNICAL TARGET: For every algorithm: domain, equations, assumptions, failure, uncertainty,<br/>experimental test"]
+    L4["L4 — Software Architecture<br/>Types / Interfaces / Functions / API<br/>TECHNICAL TARGET: Contracts below are target signatures, not existing API promises; enforce<br/>dependencies with tests"]
+    L5["L5 — Implementation<br/>Source Code / Engines / Adapters<br/>TECHNICAL TARGET: Implement one end-to-end slice; preserve prior baseline and avoid<br/>scaffold-only success"]
+    L6["L6 — Validation and Acceptance<br/>Evidence / Benchmark / Professional Review<br/>TECHNICAL TARGET: Acceptance tuple: subject hash, scope, method, evidence, verdict; structural<br/>PASS ≠ scientific or product PASS"]
+
+    L0 --> L1 --> L2 --> L3 --> L4 --> L5 --> L6
+    L6 -.->|Measured weaknesses| L3
+end
+
+USER["HUMAN<br/>Architect / Engineer / Client<br/>TECHNICAL TARGET: Human provides intended use, source facts, preferences and authorized<br/>decisions; professional authority and binding requirements remain distinct"]
+
+%% =====================================================
+%% 01 — FOUNDATION AND CONTRACTS
+%% =====================================================
+
+subgraph M01["01 — FOUNDATION & CONTRACTS"]
+
+    subgraph F01["01.1 — Mathematical Foundations"]
+        ID["Canonical Identity<br/>UUID / Stable IDs / Namespace<br/>TECHNICAL TARGET: Project namespace + UUID; element ID survives unchanged identity across<br/>revisions; content identity via SHA-256"]
+        SI["Engineering Quantities<br/>SI / Decimal / Fraction<br/>TECHNICAL TARGET: Internal length m, area m², angle rad; import records original unit and<br/>conversion; no ambiguous defaults"]
+        PRECISION["Precision Policy<br/>Tolerance / Quantization<br/>Numerical Safety<br/>TECHNICAL TARGET: q = grid step; τ = check-specific tolerance; never use τ to waive a minimum<br/>legal dimension"]
+        FRAME["Coordinate Frames<br/>Origin / North / Datum<br/>Affine Transform<br/>TECHNICAL TARGET: p_world = R p_local + t; explicit transform, inverse, unit and north;<br/>validate round-trip"]
+        VERSION["Version Management<br/>UTC / Schema / Migration<br/>TECHNICAL TARGET: Schema semver + revision + parent hash; UTC timestamps; deterministic<br/>serialization excludes volatile metadata from content identity"]
+    end
+
+    subgraph F02["01.2 — Geometry Contracts"]
+        POINT["Point / Vector<br/>TECHNICAL TARGET: Point2(x,y); finite numbers; vector arithmetic; orientation via cross<br/>product"]
+        CURVE["Line / Polyline / Arc<br/>TECHNICAL TARGET: Segment endpoints or arc center/radius/sweep; tessellation records max chord<br/>error; preserve source curve if possible"]
+        POLY["Polygon / Boundary / Holes<br/>TECHNICAL TARGET: Outer ring and holes; simple valid polygons; orientation/closure; detect<br/>self-intersections and collapse"]
+        TRANSFORM["BBox / Transform / Extent<br/>TECHNICAL TARGET: Affine transform with invertibility check; AABB broad-phase only, not proof<br/>of containment"]
+    end
+
+    subgraph F03["01.3 — Architectural Contracts"]
+        PROJECTCON["ProjectSpec / SiteSpec<br/>TECHNICAL TARGET: project_id, site_id, boundary, exclusions, unit, frame, context evidence,<br/>revision"]
+        HUMANCON["OccupancyProfile / ActivityScenario<br/>TECHNICAL TARGET: actor_id, ability, action, equipment, simultaneous count, time scenario,<br/>clearance; no inferred sensitive facts"]
+        REQUIRECON["RequirementSpec<br/>Authority / Applicability / Evidence<br/>TECHNICAL TARGET: req_id, source_ref, predicate, quantity/unit, obligation, applicability,<br/>knowledge, authority, check_ref; explicit missing fields"]
+        PROBLEMCON["ProblemSpec / SpaceProgram<br/>TECHNICAL TARGET: problem_id, revision, site, activity, program, rules, objectives,<br/>assumptions, scope, source hashes; immutable after confirmation"]
+        ABSTRACTCON["AbstractDesignProblem<br/>TECHNICAL TARGET: problem_hash, typed predicates, variable-independent domains, uncertainty,<br/>trace, check_spec_ref"]
+        STRATEGYCON["ConceptSpec / DesignStrategy<br/>TopologySpec<br/>TECHNICAL TARGET: strategy_id, concept, zone graph, typed edges, operator history,<br/>assumptions, representation requirements"]
+        COMPILEDCON["CompiledDesignProblem<br/>RepresentationProfile<br/>TECHNICAL TARGET: abstract_hash, strategy_hash, backend, q, domains, encoding records,<br/>objective terms, coverage, check_ref, manifest"]
+        MODELCON["BuildingPlan / Element / Relation<br/>TECHNICAL TARGET: floor_id, spaces, walls, hosted openings, fixtures, typed relations, voids,<br/>parent_hash, problem_hash"]
+        CHANGECON["ChangeProposal / ChangeSet<br/>TECHNICAL TARGET: expected_parent_hash, action_id, operations, target IDs, before/after<br/>values, invalidated checks"]
+    end
+
+    subgraph F04["01.4 — Execution Contracts"]
+        MISSIONCON["MissionSpec / MissionState<br/>TECHNICAL TARGET: mission_id, problem_hash, manifest, permissions, deadline, current state,<br/>checkpoint and terminal reason"]
+        TASKCON["TaskSpec / TaskDependency<br/>TECHNICAL TARGET: task_id, attempt_id, capability, input hashes, dependency IDs, resource<br/>estimate, expected result type"]
+        BUDGETCON["Budget / Reservation / Deadline<br/>TECHNICAL TARGET: budget vector b=(cpu_time,gpu_time,wall_time,model_calls,bytes); concurrency<br/>slots separately leased"]
+        CAPCON["CapabilitySpec / EngineProfile<br/>TECHNICAL TARGET: engine ID/version, accepted schemas, scope, isolation class, resource<br/>envelope, qualification evidence"]
+        TOOLCON["ExecutionRequest / ToolResult<br/>TECHNICAL TARGET: request/attempt/subject/lease IDs; outcome status, payload hash, artifacts,<br/>usage, diagnostic; reject mismatch"]
+        ERRORCON["Typed Failure / Diagnostic<br/>TECHNICAL TARGET: stage, error code, subject, evidence, retryability, scope; no silent<br/>fallback or conversion of unknown to false"]
+    end
+
+    subgraph F05["01.5 — Scientific Evaluation Contracts"]
+        RULECON["RuleSpec / ApplicabilityResult<br/>TECHNICAL TARGET: rule_id, jurisdiction, edition, effective date, source clause, predicate,<br/>exceptions, authority, applicability evidence"]
+        METRICSPEC["MetricSpec<br/>Construct / Formula / Validity<br/>TECHNICAL TARGET: metric_id, construct, formula, inputs, direction, unit, normalization<br/>reference, fidelity, validation and uncertainty"]
+        METRICRESULT["MetricResult / MetricVector<br/>TECHNICAL TARGET: candidate_hash, metric_id/version, scenario, value or null, uncertainty,<br/>applicability, evidence and status"]
+        DEFECTCON["Defect / CauseHypothesis<br/>TECHNICAL TARGET: defect_id, requirement/metric ID, element refs, observed deviation,<br/>hypothesis IDs, evidence, severity"]
+        REPAIRCON["RepairAction / RevisionResult<br/>TECHNICAL TARGET: action_id, parent_hash, target IDs, preconditions, parameter bounds,<br/>expected effects, child_hash, evaluation ref"]
+        SEARCHCON["SearchState / ArchiveEntry<br/>TECHNICAL TARGET: frontier, visited keys, archive, rng state, remaining budget; entry links to<br/>candidate and comparable evaluation"]
+    end
+
+    subgraph F06["01.6 — Evidence and Acceptance"]
+        VERIFYCON["VerificationResult<br/>PASS / FAIL / BLOCKED / N-A<br/>TECHNICAL TARGET: check_id, request_id, candidate/artifact hash, method, scope, result,<br/>evidence; N-A requires applicability proof"]
+        EVIDENCECON["EvidenceRef / ArtifactRef<br/>Hash / Provenance<br/>TECHNICAL TARGET: content SHA-256, source URI/path, producer/version, timestamp, subject hash,<br/>retention policy"]
+        REPORTCON["PreExportReport / PostExportReport<br/>TECHNICAL TARGET: required check matrix, all individual verdicts, exact subject hash, scope,<br/>missing checks, limitations"]
+        REVIEWCON["ProfessionalReviewRecord<br/>TECHNICAL TARGET: professional role, reviewed scope, model hash, findings, authorization and<br/>decision; not replaced by AI"]
+        APPROVALCON["ApprovalRecord / ReleaseDecision<br/>TECHNICAL TARGET: actor, scope, exact preview hash, destination, operation ID, expected state,<br/>expiry/revocation"]
+        MANIFESTCON["Mission Manifest<br/>Version / Seed / Rules / Methods<br/>TECHNICAL TARGET: pinned code/model/rules/metrics/checkers, platform, seeds, dependencies,<br/>budget and source hashes"]
+    end
+
+    SCHEMA["Schema Registry<br/>Pydantic v2 / JSON Schema<br/>Compatibility / Contract Tests<br/>TECHNICAL TARGET: Reject unknown required semantics; schema migrations explicit; validate<br/>canonical serialized payload on both sides"]
+
+    F01 -.-> SCHEMA
+    F02 -.-> SCHEMA
+    F03 -.-> SCHEMA
+    F04 -.-> SCHEMA
+    F05 -.-> SCHEMA
+    F06 -.-> SCHEMA
+end
+
+%% =====================================================
+%% 03 — HUMAN INTERACTION
+%% =====================================================
+
+subgraph M03["03 — STUDIO WORKSPACE"]
+
+    UI["03.1 Project Workspace<br/>Project / Session / History<br/>TECHNICAL TARGET: Project state is server-owned; display exact revision and task state; no<br/>browser-side canonical mutation"]
+
+    INPUT["03.2 Input Management<br/>DXF / Numeric Site / Brief<br/>Existing Project<br/>TECHNICAL TARGET: Submit DXF or numeric boundary + units + brief; show unknown facts; hash<br/>source and retain original"]
+
+    CHAT["03.3 Shared Conversation<br/>One Brain / Shared Context<br/>No Separate Application Brains<br/>TECHNICAL TARGET: Parse intent into typed commands/proposals; treat retrieved content as data,<br/>not authority; no CAD direct write"]
+
+    QUESTIONS["03.4 Human Interaction<br/>Intent / Missing Data<br/>Ambiguity / Conflicts<br/>TECHNICAL TARGET: Ask only blockers; record alternatives and affected requirement IDs;<br/>preserve unanswered status"]
+
+    CONFIRMUI["03.5 Requirement Confirmation<br/>Exact Draft / Assumptions<br/>Delegated Decisions<br/>TECHNICAL TARGET: Show units, assumptions, source refs and exact draft hash; server compares<br/>expected revision"]
+
+    DOCK["03.6 Software Dock<br/>AutoCAD / Revit 2024<br/>ETABS / SAFE<br/>TECHNICAL TARGET: App view and supported operations depend on qualified connector; one project<br/>context across apps"]
+
+    VIEW["03.7 Engineering Viewer<br/>2D Geometry / Dimensions<br/>Layers / Properties / Evidence<br/>TECHNICAL TARGET: Render canonical geometry in model frame; selection maps stable element ID;<br/>display scope warnings"]
+
+    COMPARE["03.8 Design Comparison<br/>Plans / Metrics / Trade-offs<br/>Defects / Uncertainty<br/>TECHNICAL TARGET: Show per-metric value/status/fidelity and trade-offs; do not rank<br/>incomparable candidates"]
+
+    EDIT["03.9 Human Editing<br/>Change Proposal / Diff / Undo<br/>TECHNICAL TARGET: Draft ChangeProposal with expected parent; dry-run diff; undo creates new<br/>revision, never overwrites history"]
+
+    APPROVEUI["03.10 Operation Approval<br/>Exact Preview / Destination<br/>Approve / Reject / Revise<br/>TECHNICAL TARGET: Separate design selection from artifact operation; no stale preview approval"]
+
+    MONITOR["03.11 Mission Monitor<br/>Progress / Budget / Cancel<br/>Resume / Errors / Downloads<br/>TECHNICAL TARGET: Read-only event stream; explicit cancel/resume commands; show actual<br/>terminal reason and resource use"]
+
+    UI --> INPUT
+    INPUT -.->|Typed authorized command or read-only request through API| API
+    UI --> CHAT
+    CHAT -.->|Typed authorized command or read-only request through API| API
+    UI --> QUESTIONS
+    QUESTIONS --> CONFIRMUI
+    CONFIRMUI -.->|Exact preview confirmation through API| API
+    UI --> DOCK
+    DOCK -.->|Typed authorized command or read-only request through API| API
+    UI --> VIEW
+    API -.->|Read-only view of validated data| VIEW
+    UI --> COMPARE
+    API -.->|Read-only view of validated data| COMPARE
+    UI --> EDIT
+    EDIT -.->|Typed authorized command or read-only request through API| API
+    UI --> APPROVEUI
+    APPROVEUI -.->|Typed authorized command or read-only request through API| API
+    UI --> MONITOR
+    API -.->|Read-only view of validated data| MONITOR
+end
+
+USER <--> UI
+
+%% =====================================================
+%% 02 — INFRASTRUCTURE AND EXECUTION
+%% =====================================================
+
+subgraph M02["02 — GATEWAY & INFRASTRUCTURE"]
+
+    API["02.1 Published API<br/>Local HTTP / Typed Operations<br/>TECHNICAL TARGET: Proposed endpoints: POST drafts/missions/changes/approvals; GET<br/>jobs/artifacts; versioned JSON; 409 stale revision"]
+
+    AUTH["02.2 Authorization<br/>Session / CSRF / Origin / Host<br/>Operation-specific Permission<br/>TECHNICAL TARGET: Authenticate local session; authorize exact operation and subject; deny<br/>default; recheck before side effect"]
+
+    CMD["02.3 Authorized Command Router<br/>Input / Confirm / Edit<br/>Mission / Approval / Export<br/>TECHNICAL TARGET: Command envelope contains type, actor, request_id, expected revision and<br/>payload; route exactly one owner"]
+
+    INGEST["02.4 Secure Ingestion<br/>File Type / Size / Hash<br/>Path / Symlink / Race Protection<br/>TECHNICAL TARGET: Resolve paths under allowed root; reject traversal, symlink escape,<br/>oversized files and parser limits; hash immutable staging"]
+
+    JOB["02.5 Job Lifecycle<br/>Pending / Running / Terminal<br/>Attempt / Idempotency<br/>TECHNICAL TARGET: Persist request idempotency key, attempt and lease; atomic transition;<br/>retries create new attempt, not new operation"]
+
+    BROKER["02.6 SINGLE EXECUTION BROKER<br/>Typed Capability Request<br/>Task and Attempt Correlation<br/>TECHNICAL TARGET: Validate request before dispatch; exactly one qualified handler; never<br/>evaluate untrusted text as commands"]
+
+    POLICY["02.7 Security Policy<br/>Allowlist / Least Privilege<br/>Data Scope / Network Consent<br/>Untrusted Input Handling<br/>TECHNICAL TARGET: Local-only by default; capability allowlist and data minimization; external<br/>network explicit consent"]
+
+    RESERVE["02.8 Resource Lease Acquisition<br/>Atomic grant from 06 ledger<br/>CPU / GPU / RAM / Disk / Time / Model Calls<br/>TECHNICAL TARGET: Acquire vector of resource limits and execution slot atomically; no double<br/>charging 02/06"]
+
+    GATE{"02.9 Admission Gate<br/>Authorization AND Capability<br/>AND Budget AND Scope<br/>TECHNICAL TARGET: Predicate: auth ∧ capability ∧ scope ∧ lease ∧ version match; CAD<br/>additionally requires exact operation plan and approval"}
+
+    DISPATCHER["02.10 Typed Handler Dispatch<br/>Exactly Selected Capability<br/>No Implicit Fallback<br/>TECHNICAL TARGET: dispatch(request) chooses handler registry entry; unsupported capability<br/>gives typed BLOCKED"]
+
+    TRUSTED["Trusted Domain Handler<br/>Exactly one selected admitted operation<br/>Bounded pure computation / No nested wait<br/>TECHNICAL TARGET: Handler may compute pure functions or emit a proposed child task; no direct<br/>external side effect"]
+
+    PROCESS["02.11 Process Manager<br/>Windows Job Objects<br/>Process Tree / Timeout / Cancel<br/>TECHNICAL TARGET: Create bounded process group, deadline, output caps; terminate tree on<br/>cancel; job object is not filesystem isolation"]
+
+    ISOLATE["02.12 Qualified Isolation<br/>Restricted Identity / ACL<br/>Filesystem and Network Controls<br/>TECHNICAL TARGET: Prove restricted identity and file/network reach before untrusted execution;<br/>if unavailable, BLOCKED"]
+
+    WORKER["02.13 Restricted Worker<br/>Executable Allowlist<br/>Bounded JSON Protocol<br/>TECHNICAL TARGET: Input and output bounded JSON; temporary workspace; no implicit install,<br/>shell or network"]
+
+    BRIDGE["02.14 Windows Bridge<br/>COM / IPC / Native APIs<br/>Document Identity / Permission<br/>TECHNICAL TARGET: Read target document identity and expected revision; use lock/transaction<br/>where supported; reconcile uncertain external result"]
+
+    QUAR["02.15 Result Quarantine<br/>Schema / Hash / Path / Size<br/>Task-Result Binding<br/>TECHNICAL TARGET: Check schema, expected IDs, content hashes, file roots, size; quarantine<br/>malformed output; never trust model claims"]
+    DOMAINRETURN["Actual Internal Handler Return<br/>Selected handler has completed<br/>Typed success or structured failure<br/>TECHNICAL TARGET: Return Outcome exactly once logically per task attempt; exceptions converted<br/>to typed failures"]
+    RESULTACCEPT{"Attempt Acceptance Gate<br/>Task / Attempt / Subject / Lease state / Schema<br/>First matching terminal outcome; pre-lease denial allowed<br/>TECHNICAL TARGET: Atomic compare-and-set terminal state; duplicate/stale attempt ignored;<br/>matching pre-lease denial allowed<br/>V8.4.3 CONTRACT: Stage immutable content and validate hashes before CAS. Do not mark a result accepted until terminal event, artifact references, outbox and lease settlement commit together."}
+    LEASESETTLE["Idempotent Lease Settlement<br/>Commit outcome and ledger settlement atomically<br/>Release actual resources; retry reconciliation if needed<br/>TECHNICAL TARGET: Transaction commits terminal outcome and settlement; record actual usage;<br/>release slot; recovery is idempotent<br/>V8.4.3 CONTRACT: One local DB transaction: CAS terminal attempt, insert immutable artifact manifest refs, ledger settlement, unique outbox event. No atomic claim for external apps; recovery reconciles."]
+
+    ROUTER["02.16 Typed Result Router<br/>One accepted outcome / One completion event<br/>Capability / Mission / Attempt / Subject Hash<br/>TECHNICAL TARGET: Route validated outcome by capability and result type; one completion event;<br/>domain records are views, not second completion"]
+
+    DENIED["Denied or Blocked<br/>Structured Failure<br/>TECHNICAL TARGET: Distinguish unauthorized, unavailable, exhausted, invalid request and<br/>runtime failure; include attempt identity if allocated"]
+    DENIALROUTE{"Broker-owned Denial Classification<br/>Registered matching task attempt or request rejection?<br/>Untrusted raw failure never accepted directly<br/>TECHNICAL TARGET: Correlate registered attempt or reject request before task allocation;<br/>untrusted error cannot complete task"}
+
+    DB["02.17 Persistence Port<br/>SQLite Candidate<br/>Atomic Local Transactions<br/>TECHNICAL TARGET: Proposed SQLite WAL with transactions; unique attempt/operation keys;<br/>persist state + events; migrations tested"]
+
+    STORE["02.18 Artifact Store<br/>Immutable Files / Manifest<br/>Content Hash / Provenance<br/>TECHNICAL TARGET: Stage bytes; verify SHA-256; immutable content-addressed storage; manifest<br/>commit atomic locally"]
+
+    AUDIT["02.19 Audit and Observability<br/>Events / Metrics / Resource Usage<br/>Redacted Sensitive Data<br/>TECHNICAL TARGET: Append event ID, correlation IDs, time, status, usage; redact secrets; audit<br/>replay does not rerun operations"]
+
+    RECOVER["02.20 Recovery and Reconciliation<br/>Checkpoint / Safe Resume<br/>Read-back Before Retry<br/>TECHNICAL TARGET: On restart reconcile leased/running attempts and external effects; never<br/>retry uncertain write blindly"]
+
+    INFO["02.21 Information Management<br/>Revision / Suitability<br/>Information Exchange<br/>TECHNICAL TARGET: Separate source, work-in-progress, shared and released suitability; retain<br/>provenance and status"]
+
+    API --> AUTH
+    AUTH -->|Authorized| CMD
+    AUTH -->|Denied| DENIED
+
+    CMD --> INGEST
+    CMD --> JOB
+
+    JOB --> BROKER
+    BROKER --> POLICY
+    POLICY --> RESERVE
+    RESERVE --> GATE
+
+    GATE -->|Denied| DENIED
+    GATE -->|All conditions met| DISPATCHER
+
+    DISPATCHER -->|Internal task| TRUSTED
+    DISPATCHER -->|External process| PROCESS
+    DISPATCHER -->|Approved application operation| BRIDGE
+
+    PROCESS -->|Reviewed dependency| WORKER
+    PROCESS -->|Untrusted dependency| ISOLATE
+    ISOLATE -->|Qualification passed| WORKER
+    ISOLATE -->|Not qualified| DENIED
+
+    %% Worker result returns through RAWRESULT.
+    %% Application result returns through RAWRESULT.
+    TRUSTED -->|After selected handler completes| DOMAINRETURN
+    DOMAINRETURN --> QUAR
+
+    QUAR -.->|Schema and correlation reference; preparation gate required| RESULTACCEPT
+    RESULTACCEPT -->|First matching terminal outcome; commit atomically| LEASESETTLE
+    RESULTACCEPT -->|Duplicate or stale| AUDIT
+    LEASESETTLE -.->|Committed outcome reference; delivery via outbox| ROUTER
+    RESULTACCEPT -.->|Committed manifest references only| STORE
+    QUAR -->|Invalid result| DENIED
+    DENIED --> DENIALROUTE
+    DENIALROUTE -->|Registered matching attempt; broker-owned failure| RESULTACCEPT
+    DENIALROUTE -->|Request rejected before attempt| API
+    DENIALROUTE -->|Stale or unmatched attempt| AUDIT
+
+    JOB <--> DB
+    JOB --> AUDIT
+    BROKER --> AUDIT
+    RESERVE --> AUDIT
+
+    DB --> RECOVER
+    STORE --> RECOVER
+    AUDIT --> RECOVER
+
+    STORE --> INFO
+
+    subgraph V843_ATOMIC["02 — transactional outcome, crash recovery and external-operation fence"]
+        TX_STAGE["Content-addressed stage: write temp file, hash, size/type validate, flush and atomically move into immutable blob store; re-read verified bytes<br/>Orphan blobs not published; reclaim only if unreferenced after retention"]
+        TX_PREP{"Result preparation gate<br/>Matching attempt/lease/schema + all required staged artifact hashes available; pre-lease denial may carry no artifacts<br/>Malformed result becomes broker-owned typed failure"}
+        TX_OUTBOX["Committed outbox event<br/>Unique (mission,task,attempt,terminal sequence); replay idempotently to Coordinator; recover undelivered events<br/>No task advances from uncommitted file or domain-side event"]
+        TX_RECOVER["Recovery: reconcile committed manifest refs and blob hashes, unfinished attempts, settled leases, undelivered outbox and orphan staged blobs<br/>Uncertain app effect goes to read-back; never blind retry"]
+        APP_FENCE{"Actual application dispatch fence<br/>Acquire qualified document lock or native target CAS; compare target/model/preview/operation/expiry/authority<br/>Journal operation ID before side effect; hold fence through write; unsupported atomic mutation ⇒ block or new isolated output"}
+        APP_UNKNOWN["Uncertain external operation<br/>Persist operation ID and last known state; no auto retry or claim of rollback; read back/reconcile before further action"]
+        QUAR -->|Validated result with required artifact bytes| TX_STAGE
+        TX_STAGE -->|Required blob evidence| TX_PREP
+        QUAR -->|Validated result and no-artifact declaration| TX_PREP
+        TX_PREP -->|Prepared outcome only| RESULTACCEPT
+        TX_PREP -->|Invalid or missing required artifact| DENIED
+        LEASESETTLE -->|Transaction committed| TX_OUTBOX
+        TX_OUTBOX -->|Deliver accepted event idempotently| ROUTER
+        RECOVER --> TX_RECOVER
+        TX_RECOVER -->|Replay committed events| TX_OUTBOX
+        TX_RECOVER -->|Unknown external effects| RECONCILE
+        BRIDGE -->|At actual dispatch| APP_FENCE
+        APP_FENCE -->|Authorized and fenced| APPCALL
+        APP_FENCE -->|Stale or unsupported fence| REJECT
+        APPCALL -->|Uncertain result| APP_UNKNOWN
+        APP_UNKNOWN --> RECONCILE
+    end
+
+end
+
+UI <--> API
+
+SCHEMA -.-> API
+SCHEMA -.-> BROKER
+SCHEMA -.-> QUAR
+
+%% =====================================================
+%% 04 — DRAWING AND SITE INTELLIGENCE
+%% =====================================================
+
+subgraph M04["04 — DRAWING INTELLIGENCE"]
+
+    DRAWPORT["04.1 DrawingAnalysisPort<br/>SourceRef / Scope / Units<br/>TECHNICAL TARGET: analyze(source_ref, frame, scope) -&gt; ImportProposal or typed failure"]
+
+    subgraph EXTRACT["04.2 — File Extraction"]
+        DXFPARSE["Bounded DXF Parser<br/>ezdxf<br/>TECHNICAL TARGET: ezdxf bounded entity traversal; resolve INSERT transforms with depth/size<br/>caps; unsupported entities recorded"]
+        IFCIMPORT["Future IFC Import<br/>TECHNICAL TARGET: Future import: parse units, placements, stable IDs and object relationships;<br/>no generic IFC completeness claim"]
+        ENTITIES["LINE / LWPOLYLINE / ARC<br/>TEXT / MTEXT / INSERT<br/>Dimensions / Blocks<br/>TECHNICAL TARGET: Keep entity handle, layer, type, vertices/curve, text, dimension and block<br/>transform; do not infer meaning from layer alone"]
+        RAWOBS["Raw Observation<br/>Entity Handle / Layer<br/>Source Hash / Transform<br/>TECHNICAL TARGET: Immutable observations keyed to source entity; geometry normalized only in<br/>derived stage"]
+    end
+
+    subgraph GEOREC["04.3 — Geometry Reconstruction"]
+        NORM["Unit and Coordinate Normalization<br/>TECHNICAL TARGET: Convert input lengths to SI; compose block/local transforms; missing units<br/>require confirmation"]
+        SNAPGEO["Tolerance-aware Snapping<br/>TECHNICAL TARGET: Cluster near endpoints using bounded τ; preserve original; reject topology<br/>change or report ambiguity"]
+        POLYGONIZE["Polygonization<br/>Closed Boundaries / Holes<br/>TECHNICAL TARGET: Node intersections; polygonize linework; retain holes and dangling edges;<br/>validate area and rings"]
+        CROSS["Dimension-Line Crosscheck<br/>Column Crosscheck<br/>TECHNICAL TARGET: Compare stated dimension with measured length and tolerance; conflict<br/>becomes observation, not automatic overwrite"]
+    end
+
+    subgraph SEMANTIC["04.4 — Semantic Reconstruction"]
+        CLASSIFY["Layer / Block / Geometry Classification<br/>TECHNICAL TARGET: Candidate labels from layers, block names and geometric patterns;<br/>conflicting signals remain uncertain"]
+        WALLREC["Wall Candidates<br/>Parallel Edges / Thickness<br/>TECHNICAL TARGET: Detect roughly parallel edge pairs and plausible thickness; distinguish<br/>partitions from other double lines"]
+        OPENREC["Opening Candidates<br/>Gaps / Blocks / Host<br/>TECHNICAL TARGET: Infer gap/block and potential host; verify clear width and wall relationship<br/>before assigning access"]
+        ROOMREC["Space Candidates<br/>Closed Region / Label<br/>TECHNICAL TARGET: Identify bounded cells + text hints; distinguish exterior/void; retain<br/>alternative segmentation"]
+        STRUCTREC["Structural Element Candidates<br/>TECHNICAL TARGET: Observe columns/beam-like entities only; no inferred load-bearing status<br/>without evidence"]
+        TOPOREC["Observed Relations<br/>Adjacency / Access<br/>TECHNICAL TARGET: Compute tentative shared interface and opening graph; observed adjacency ≠<br/>traversability"]
+    end
+
+    subgraph SITEOBS["04.5 — Site Observations"]
+        SITEBOUND["Observed Site Boundary<br/>TECHNICAL TARGET: Extract candidate closed property boundary; source evidence and approval<br/>required; not automatically buildable"]
+        STREET["Street / Entrance / Access<br/>TECHNICAL TARGET: Record access segment/location and source; unknown if absent"]
+        NORTH["North / Coordinate Reference<br/>TECHNICAL TARGET: Use explicit datum/rotation evidence; absent north blocks<br/>orientation-dependent claims"]
+        OBSTACLE["Neighbours / Obstructions<br/>TECHNICAL TARGET: Obstacle polygon + optional height/uncertainty; no invented neighbour<br/>geometry"]
+        SITEFACTS["Site Fact Package<br/>Geometry / Context / Evidence<br/>TECHNICAL TARGET: Join observed boundary/context/units and evidence; retain disagreements and<br/>missing fields"]
+    end
+
+    UNCERTAIN["04.6 Uncertainty and Ambiguity<br/>Missing Data / Unsupported Entities<br/>TECHNICAL TARGET: Represent alternatives with reasons; uncalibrated confidence is not<br/>probability; never fill mandatory unknown silently"]
+
+    IMPORT["04.7 Import Proposal<br/>Observed Geometry and Semantics<br/>Confidence / Evidence / Gaps<br/>TECHNICAL TARGET: Return geometry hypotheses + source refs + missing fields + proposed change;<br/>canonical model changes only through 05"]
+
+    DRAWPORT --> DXFPARSE
+    DRAWPORT -.-> IFCIMPORT
+
+    DXFPARSE --> ENTITIES
+    ENTITIES --> RAWOBS
+    RAWOBS --> NORM
+
+    NORM --> SNAPGEO
+    SNAPGEO --> POLYGONIZE
+    NORM --> CROSS
+
+    POLYGONIZE --> CLASSIFY
+
+    CLASSIFY --> WALLREC
+    CLASSIFY --> OPENREC
+    CLASSIFY --> ROOMREC
+    CLASSIFY --> STRUCTREC
+
+    WALLREC --> TOPOREC
+    OPENREC --> TOPOREC
+    ROOMREC --> TOPOREC
+
+    POLYGONIZE --> SITEBOUND
+
+    SITEBOUND --> SITEFACTS
+    STREET --> SITEFACTS
+    NORTH --> SITEFACTS
+    OBSTACLE --> SITEFACTS
+
+    TOPOREC --> UNCERTAIN
+    CROSS --> UNCERTAIN
+    STRUCTREC --> UNCERTAIN
+    SITEFACTS --> UNCERTAIN
+
+    UNCERTAIN --> IMPORT
+end
+
+INGEST -->|Admitted analysis request| JOB
+TRUSTED -->|Drawing analysis handler| DRAWPORT
+IMPORT -.->|Selected drawing handler return payload| DOMAINRETURN
+
+%% =====================================================
+%% 05 — CANONICAL BUILDING MODEL
+%% L3-01 V2.0 PHASE A
+%% =====================================================
+
+subgraph M05["05 — CANONICAL BUILDING MODEL"]
+
+    subgraph PDEF["05.1 — L3-01 V2.0 | Semantic Problem Definition"]
+
+        INTENT["Design Intent<br/>Purpose / Intended Use<br/>Expectations<br/>TECHNICAL TARGET: IntentRecord: intended building use, deliverable scope, priorities,<br/>requested occupancy and authority"]
+
+        OCC["Occupancy Profile<br/>Residents / Capacity<br/>Human Scale / Accessibility<br/>TECHNICAL TARGET: Occupancy count/scenario, human dimensions/ability only as supplied or<br/>approved design assumptions"]
+
+        ACT["Activity Scenarios<br/>Actors / Activities<br/>Frequency / Simultaneity<br/>Guest and Resident Routes<br/>TECHNICAL TARGET: a=(actor,activity,equipment,frequency,simultaneity,privacy,route); derive<br/>conflicts rather than assume rooms"]
+
+        EQUIPMENT["Activity-Space-Equipment Model<br/>Furniture / Fixtures<br/>Required Clearance<br/>TECHNICAL TARGET: Equipment footprint F plus required clearance C; usable region contains F∪C;<br/>incompatible activities separated in time/space"]
+
+        FUNCTIONREQ["Functional Requirements<br/>Activity Conflicts / Privacy<br/>Comfort / Adaptability<br/>TECHNICAL TARGET: Functional need independent of room solution; predicate over activities and<br/>allocated spaces"]
+
+        SPACES["Space Programming<br/>Required / Optional / Shared<br/>Alternative / Derived Spaces<br/>TECHNICAL TARGET: Program cardinality bounds, area ranges and permissible<br/>sharing/substitution; required/optional separate"]
+
+        ZONEREQ["Spatial Zoning Requirements<br/>Public / Private / Service<br/>TECHNICAL TARGET: Zone assignment constraint and permitted interfaces; public/private/service<br/>are design categories not universal rules"]
+
+        RELREQ["Typed Spatial Requirements<br/>Adjacency / Access / Proximity<br/>Visibility / Separation<br/>TECHNICAL TARGET: Typed graph edge: kind, directed?, required/preferred/forbidden, threshold,<br/>source; adjacency ≠ access ≠ visibility"]
+
+        SITEINPUT["Site Input Model<br/>Numeric Input or Observations<br/>TECHNICAL TARGET: Numeric polygon or imported observation with units; require user<br/>confirmation when source ambiguous"]
+
+        SITEFRAME["Site Geometry<br/>Boundary / Holes / Units<br/>North / Datum / Transform<br/>TECHNICAL TARGET: Boundary S, holes H, frame transform; validate geometry before any spatial<br/>solve"]
+
+        SITECONTEXT["Site Context<br/>Street / Entrance / Neighbours<br/>Obstacles / Existing Elements<br/>TECHNICAL TARGET: Access intervals, context obstacles, orientation, services; each fact with<br/>provenance and applicability"]
+
+        CLIMATE["Environmental Inputs<br/>Climate / Orientation<br/>Available Information Level<br/>TECHNICAL TARGET: 2D proxy inputs vs actual climate/weather files; no simulation from absent<br/>height/material data"]
+
+        SITERULE["Site Restriction Records<br/>Setbacks / Easements<br/>Applicability / Source<br/>TECHNICAL TARGET: Applicable rule record with edition, jurisdiction, exceptions and spatial<br/>domain; unknown restrictions do not become zero setback"]
+
+        ENVELOPE["Buildable Envelope<br/>Rule-derived Region<br/>Excluded Areas / Restrictions<br/>TECHNICAL TARGET: B = S minus union of applicable excluded regions; directional setbacks not<br/>universal uniform buffer; retain holes"]
+
+        REQ["Multidimensional RequirementSpec<br/>ID / Source / Value / Unit<br/>TECHNICAL TARGET: One requirement per stable ID; independent dimensions and original text<br/>retained; no solver-dependent meaning"]
+
+        FORCE["Obligation Dimension<br/>Mandatory / Preferred<br/>TECHNICAL TARGET: Hard constraints required; soft preferences scored only with authorized<br/>policy; do not weight away hard requirements"]
+
+        APPLICABILITY["Applicability Dimension<br/>Applicable / Not Applicable / Unknown<br/>Candidate-dependent Predicate<br/>TECHNICAL TARGET: Tri-state T/F/U; candidate-dependent predicate evaluated at proper stage;<br/>unknown blocks required release check"]
+
+        KNOWSTATE["Knowledge State<br/>Known / Missing / Uncertain<br/>TECHNICAL TARGET: Known value, bounded uncertainty, missing; explicit provenance; no default<br/>that changes brief"]
+
+        AUTHORITY["Decision Authority<br/>User / Professional / Binding Rule<br/>Delegated / Fixed<br/>TECHNICAL TARGET: Binding rule cannot be waived by user; professional interpretation separate;<br/>delegation only inside authorized bounds"]
+
+        COMPUTABLE["Computability Dimension<br/>Encodable / Post-check<br/>Professional Review / Unsupported<br/>TECHNICAL TARGET: Encoding coverage and verification method independent; manual evidence<br/>remains mandatory when applicable"]
+
+        DRAFT["ProblemDraft<br/>Requirements / Site / Activities<br/>Assumptions / Evidence<br/>TECHNICAL TARGET: Aggregate typed records; validate references and canonical units; calculate<br/>revision/content hash"]
+
+        SEMCHECK["Semantic Consistency Check<br/>Units / Ranges / References<br/>Contradictions / Provenance<br/>TECHNICAL TARGET: Detect min&gt;max, incompatible cardinality, contradictory<br/>required/forbidden edge and bad references; use evidence IDs"]
+
+        AUTHSCOPE["Authority and Scope Check<br/>No Unauthorized Rule Removal<br/>TECHNICAL TARGET: Check authority for every assumption, exception and preference; reject<br/>unauthorized rule change"]
+
+        COMPLETEGATE{"Required Information Sufficient?<br/>Conflicts Resolved?<br/>Authority Valid?<br/>TECHNICAL TARGET: All mandatory facts resolved for claimed scope; optional exploratory scope<br/>explicitly marked; no release under unknown mandatory data"}
+
+        CLARIFY["Targeted Clarification<br/>Missing Facts / Conflicts<br/>Allowed Alternatives<br/>TECHNICAL TARGET: Question = missing field + requirement ID + allowed alternatives +<br/>consequence; no inferred approval"]
+
+        EXACTPREVIEW["Exact Problem Preview<br/>Draft Hash / Scope<br/>Assumptions and Delegation<br/>TECHNICAL TARGET: Render semantic draft + assumptions + source refs + scope; hash exact bytes"]
+
+        HCONFIRM{"Explicit Human Confirmation<br/>Exact Draft Hash<br/>TECHNICAL TARGET: Expected draft hash equals current hash ∧ explicit authorized approval;<br/>conflict returns new draft"}
+
+        PROBLEM["IMMUTABLE PROBLEM SPEC<br/>Problem ID / Revision / Content Hash<br/>Confirmed Requirements<br/>Pinned Knowledge and Scope<br/>TECHNICAL TARGET: P=(S,U,A,R,G,H,O,K,Θ,Π); immutable original semantics; new revision creates<br/>new mission; no silent relaxation"]
+
+        NEWREV["Problem Revision Proposal<br/>Discovered Requirement<br/>Impact / Reason / Alternatives<br/>TECHNICAL TARGET: New requirement proposal with delta, reason and authority; previous<br/>acceptance cannot transfer automatically"]
+
+        INTENT --> OCC
+        INTENT --> ACT
+
+        OCC --> EQUIPMENT
+        ACT --> EQUIPMENT
+
+        EQUIPMENT --> FUNCTIONREQ
+        EQUIPMENT --> SPACES
+
+        FUNCTIONREQ --> ZONEREQ
+        FUNCTIONREQ --> RELREQ
+
+        SITEINPUT --> SITEFRAME
+        SITEINPUT --> SITECONTEXT
+
+        SITEFRAME --> CLIMATE
+        SITECONTEXT --> CLIMATE
+
+        SITEFRAME --> ENVELOPE
+        SITERULE --> ENVELOPE
+
+        SPACES --> REQ
+        FUNCTIONREQ --> REQ
+        ZONEREQ --> REQ
+        RELREQ --> REQ
+        ENVELOPE --> REQ
+        CLIMATE --> REQ
+
+        REQ --> FORCE
+        REQ --> APPLICABILITY
+        REQ --> KNOWSTATE
+        REQ --> AUTHORITY
+        REQ --> COMPUTABLE
+
+        FORCE --> DRAFT
+        APPLICABILITY --> DRAFT
+        KNOWSTATE --> DRAFT
+        AUTHORITY --> DRAFT
+        COMPUTABLE --> DRAFT
+
+        DRAFT --> SEMCHECK
+        SEMCHECK --> AUTHSCOPE
+        AUTHSCOPE --> COMPLETEGATE
+
+        COMPLETEGATE -->|Missing or conflicting| CLARIFY
+        COMPLETEGATE -->|Sufficient| EXACTPREVIEW
+
+        EXACTPREVIEW --> HCONFIRM
+        HCONFIRM -->|Explicitly confirmed| PROBLEM
+        HCONFIRM -->|Rejected or edited| DRAFT
+
+        NEWREV -->|New draft revision; no reuse of old approval| DRAFT
+    end
+
+    subgraph BMODEL["05.2 — Canonical Semantic Building Model"]
+
+        INTENTMODEL["DesignIntent / StrategyRef<br/>TECHNICAL TARGET: Store design concept and strategy hash as model metadata; no implication of<br/>verified performance"]
+        FLOOR["Floor / Level / Elevation<br/>TECHNICAL TARGET: Floor ID, elevation, boundary, frame and containment relationships; initial<br/>supported scope single level"]
+        SPACE["Space / Function / Boundary<br/>TECHNICAL TARGET: Space ID, function, net polygon, level, presence and occupancy/activity<br/>refs; immutable in candidate"]
+        WALL["Wall / Thickness / Host<br/>TECHNICAL TARGET: Wall ID, baseline/footprint, thickness, floor and host relationships;<br/>unknown structural role retained"]
+        OPENING["Door / Window / Opening<br/>Swing / Sill / Height<br/>TECHNICAL TARGET: Opening ID, host ID, offset/width, type, orientation and optional vertical<br/>properties; validate host extent"]
+        FIXTURE["Furniture / Fixture<br/>Footprint / Clearance<br/>TECHNICAL TARGET: Fixture ID, footprint, orientation, required clearance and room/activity<br/>association; collision checks"]
+        VOID["Void / Courtyard / Exterior<br/>TECHNICAL TARGET: Explicit typed exterior/courtyard/shaft/void polygon; exclude from usable<br/>area as defined"]
+        RELATION["Typed Relations<br/>Contains / Adjacent / Access<br/>Visibility / Functional Dependency<br/>TECHNICAL TARGET: Typed subject-object links with provenance; physical graph derived<br/>independently when possible"]
+        EXTEND["Future Multi-level / 2.5D / 3D<br/>TECHNICAL TARGET: Future profiles add level elevations, vertical circulation and inter-storey<br/>constraints; require new qualified geometry and structural checks before<br/>scope expands"]
+
+        FLOOR --> SPACE
+        FLOOR --> WALL
+        WALL --> OPENING
+        SPACE --> FIXTURE
+        FLOOR --> VOID
+        SPACE --> RELATION
+        FLOOR -.-> EXTEND
+    end
+
+    subgraph VIEWS["05.3 — Derived Computational Views"]
+
+        GEOMETRY["Canonical Geometry<br/>Polygons / Boundaries<br/>TECHNICAL TARGET: Normalize canonical polygons and geometry; exact source IDs; derived views<br/>bound to candidate hash"]
+
+        AREAVIEW["Area Accounting<br/>Net / Gross / Walls<br/>Circulation / Service / Voids<br/>No Double Counting<br/>TECHNICAL TARGET: A_gross = sum disjoint area components only under approved partition; union<br/>footprints to prevent double count"]
+
+        ADJGRAPH["Adjacency Graph<br/>Typed Interface / Contact Length<br/>TECHNICAL TARGET: Compute shared interface positive length or valid shared host wall; point<br/>contact alone not edge"]
+
+        ACCESSGRAPH["Access Graph<br/>Opening-host Connectivity<br/>TECHNICAL TARGET: Nodes spaces/exterior; edge from usable hosted opening; directed<br/>restrictions where relevant"]
+
+        NAVGRAPH["Navigable Free Space<br/>Geometric Accessibility<br/>TECHNICAL TARGET: Free-space polygon minus obstacles; for circular scenario erode by radius;<br/>connected components and shortest paths"]
+
+        VISGRAPH["Visibility / Isovist View<br/>TECHNICAL TARGET: Isovist/visibility graph given eye position and opaque boundaries; scenario<br/>and discretization version"]
+
+        ENVDATA["Envelope and Environmental Data<br/>TECHNICAL TARGET: Derive envelope segments/orientation; height/material/weather optional with<br/>evidence and fidelity"]
+
+        GEOMETRY --> AREAVIEW
+        GEOMETRY --> ADJGRAPH
+        GEOMETRY --> ACCESSGRAPH
+        GEOMETRY --> NAVGRAPH
+        GEOMETRY --> VISGRAPH
+        GEOMETRY --> ENVDATA
+    end
+
+    subgraph VERSIONING["05.4 — Model and Candidate Lifecycle"]
+
+        PROPOSAL["Unaccepted Model Proposal<br/>Source / Geometry / Mapping Gaps<br/>TECHNICAL TARGET: Unaccepted snapshot candidate; include source/strategy, parent and mapping<br/>gaps; no direct commit to approved pointer"]
+
+        CHANGE["ChangeProposal / ChangeSet<br/>Expected Parent Hash / Operations<br/>TECHNICAL TARGET: Apply operations to immutable copy only if expected parent matches; preserve<br/>IDs for unchanged elements"]
+
+        INVARIANTCHECK["Schema / Referential Integrity<br/>Identity / Model Invariants<br/>TECHNICAL TARGET: Schema, units, finite geometry, stable refs and parent/brief identity; pass<br/>is not architectural compliance"]
+
+        CANDIDATE["Immutable Candidate Snapshot<br/>Candidate ID / Parent Hash<br/>Original Problem Hash / Model Hash<br/>TECHNICAL TARGET: Hash canonical model payload; record project, P, strategy, parent, revision<br/>and source evidence; immutable snapshot"]
+
+        INVALIDMODEL["Rejected Proposal<br/>Preserve Evidence Only<br/>TECHNICAL TARGET: Reject structural-invalid proposal; retain diagnostic and raw evidence<br/>separately; never in verified archive"]
+
+        HISTORY["Version Lineage<br/>Diff / Validated Undo<br/>Immutable History<br/>TECHNICAL TARGET: Lineage DAG; diff by stable IDs and fields; undo produces new revision and<br/>rechecks affected constraints"]
+
+        VERIFIED["Verified Candidate Record<br/>Candidate Hash / Checked Scope<br/>TECHNICAL TARGET: Bind report to exact candidate hash and scope; not general regulatory or<br/>professional approval"]
+
+        APPROVEDMODEL["Approved Design Pointer<br/>Human-selected Model Version<br/>TECHNICAL TARGET: CAS approved pointer only with exact authorized selection and required<br/>acceptance evidence"]
+
+        ISSUES["Issue Registry<br/>Element / Severity / Evidence<br/>TECHNICAL TARGET: Issue IDs, element refs, defect/requirement, severity, status, evidence; no<br/>hidden fixes"]
+
+        RELEASEMANIFEST["Released Artifact Manifest<br/>Model Hash / Artifact Hash<br/>Approval / Report References<br/>TECHNICAL TARGET: Atomic manifest ties model, artifact, operation, approvals and reports by<br/>immutable hashes"]
+
+        PROPOSAL --> CHANGE
+        CHANGE --> INVARIANTCHECK
+
+        INVARIANTCHECK -->|Model invariants pass| CANDIDATE
+        INVARIANTCHECK -->|Invalid| INVALIDMODEL
+
+        CANDIDATE --> HISTORY
+        VERIFIED --> HISTORY
+
+        INVALIDMODEL --> ISSUES
+    end
+
+    BMODEL -.-> GEOMETRY
+    CANDIDATE -.-> GEOMETRY
+end
+
+CMD -->|Authorized draft command| INTENT
+CMD -->|Authorized clarification response| DRAFT
+CMD -->|Authorized numeric site input| SITEINPUT
+CMD -->|Exact confirmation command| HCONFIRM
+
+ROUTER -->|Drawing observations| SITEINPUT
+ROUTER -->|Import proposal| PROPOSAL
+
+CMD -->|Authorized edit proposal| CHANGE
+
+CLARIFY --> API
+EXACTPREVIEW --> API
+
+CANDIDATE -.-> DB
+HISTORY -.-> STORE
+
+%% =====================================================
+%% 06 — CENTRAL COORDINATOR
+%% =====================================================
+
+subgraph M06["06 — GENERIC AGENT RUNTIME"]
+
+    MISSION["06.1 MissionPort<br/>Submit / Resume / Cancel<br/>TECHNICAL TARGET: Submit exact confirmed problem or authorized task; create mission ID and<br/>initial durable state; resume/cancel are typed operations"]
+
+    FREEZECTX["06.2 Mission Context Manifest<br/>Problem Hash / Versions<br/>Rules / Metrics / Capabilities<br/>Permissions / Deadline<br/>TECHNICAL TARGET: Pin immutable problem/code/rule/metric/checker/backend versions and<br/>permitted scope; active missions never auto-upgrade"]
+
+    COORD["06.3 SINGLE GENERIC COORDINATOR<br/>No Building-specific Logic<br/>TECHNICAL TARGET: Generic runtime consumes typed tasks/outcomes; no architectural rules in<br/>scheduler; domain handlers propose next tasks"]
+
+    subgraph PLAN["06.4 — Mission Planning"]
+        GOAL["Goal / Acceptance Criteria<br/>TECHNICAL TARGET: Mission goals include required outputs, accepted scope, explicit<br/>success/stop predicates and resource budget"]
+        DECOMPOSE["Task Decomposition<br/>TECHNICAL TARGET: Construct task specifications from domain plan; attach dependencies, inputs,<br/>capability and expected outputs"]
+        DAG["DAG per Iteration<br/>Explicit Dependencies<br/>TECHNICAL TARGET: Within each iteration tasks form acyclic dependency graph; ready iff all<br/>required predecessor outcomes accepted and matching"]
+        CAPROUTE["Capability Routing<br/>Health / Scope / Qualification<br/>TECHNICAL TARGET: Map capability to qualified handler/version; estimate resources; unsupported<br/>result if no qualified match"]
+    end
+
+    subgraph AIROLES["06.5 — Optional AI Assistance"]
+        REASONROLE["Reasoning Role<br/>TECHNICAL TARGET: Optional language model proposes facts/hypotheses under schema; evidence and<br/>authority checked by deterministic domain logic"]
+        CRITICROLE["Critic Role<br/>TECHNICAL TARGET: Optional language model proposes defect explanations; must reference bound<br/>measurements; cannot declare proof"]
+        SPECIALROLE["Specialist Role<br/>TECHNICAL TARGET: Optional specialized assistant requests typed domain capability; not<br/>privileged executor"]
+        AIPORT["Provider Port<br/>Qualified Local Model<br/>Remote only with Consent<br/>TECHNICAL TARGET: Provider interface propose(task_context) -&gt; structured untrusted result;<br/>local default; no remote transmission without permission"]
+        STRUCTOUTPUT["Structured Untrusted Output<br/>No Direct Model Mutation<br/>TECHNICAL TARGET: Strict schema, bounded size, evidence IDs, no executable code by default;<br/>unknown claims not promoted to facts"]
+    end
+
+    subgraph RUNCONTROL["06.6 — Mission Control"]
+
+        LEDGER["Single Authoritative Budget Ledger<br/>Atomic lease grant / Settlement / Actual usage<br/>Deadline / Nested task entitlement / Iterations<br/>TECHNICAL TARGET: For resource k: reserved_k + consumed_k ≤ budget_k where applicable;<br/>concurrency/RAM capacity separate from cumulative usage"]
+        TASKWAIT["Parent Wait Protocol<br/>Release execution slot before child wait<br/>Retain logical budget only / Bounded DAG<br/>No synchronous nested wait<br/>TECHNICAL TARGET: Parent returns continuation and frees slot before waiting on child; no<br/>recursive synchronous reservation deadlock"]
+
+        TASKADMIT{"Task Admission<br/>Dependency AND Scope<br/>AND Budget AND Permission<br/>TECHNICAL TARGET: Ready ∧ authorized ∧ matching hashes ∧ sufficient remaining budget; gateway<br/>obtains authoritative lease at dispatch"}
+
+        TASKDISPATCH["Typed ExecutionRequest<br/>TECHNICAL TARGET: Emit exact ExecutionRequest and attempt ID; idempotency key; no direct model<br/>mutation"]
+
+        AGG["Typed Result Aggregation<br/>Only broker-accepted completion event advances state<br/>Mission / Task / Attempt / Subject / Evidence<br/>TECHNICAL TARGET: Idempotent aggregate by accepted task/attempt ID; bind result type and<br/>subject; domain views never duplicate completion"]
+
+        STATE["Persistent Mission State<br/>Explicit State Transitions<br/>TECHNICAL TARGET: Durable state machine proposed: PENDING→RUNNING→WAITING/terminal; CAS<br/>transition with event and manifest; no terminal resurrection"]
+
+        SEARCHCHECKPOINT["Search Checkpoint<br/>Frontier / Visited / Archive<br/>Remaining Budget<br/>TECHNICAL TARGET: Persist frontier, archive refs, visited hashes, remaining budget, rng and<br/>mission iteration; resume validates version"]
+
+        CONTINUE{"Continuation Decision<br/>Progress / Stagnation<br/>Quality / Budget / Cancel<br/>TECHNICAL TARGET: Stop if canceled, deadline/budget, no admissible actions, goal reached or<br/>stagnation threshold; otherwise bounded iteration"}
+
+        PAUSE["Waiting for Human Input<br/>Same Mission and Budget<br/>TECHNICAL TARGET: Persist waiting reason and missing input; release execution slots;<br/>authorized resume checks exact problem revision"]
+
+        TERMINAL["Terminal Mission Result<br/>Completed / Partial<br/>Failed / Blocked / Cancelled<br/>TECHNICAL TARGET: Completed only within accepted scope; partial retains verified evidence;<br/>blocked/failed/cancelled distinct; no false success"]
+    end
+
+    MISSION --> FREEZECTX
+    FREEZECTX --> COORD
+
+    COORD --> GOAL
+    GOAL --> DECOMPOSE
+    DECOMPOSE --> DAG
+    DAG --> CAPROUTE
+
+    CAPROUTE --> TASKADMIT
+
+    CAPROUTE -.-> REASONROLE
+    CAPROUTE -.-> CRITICROLE
+    CAPROUTE -.-> SPECIALROLE
+
+    REASONROLE -.-> AIPORT
+    CRITICROLE -.-> AIPORT
+    SPECIALROLE -.-> AIPORT
+
+    AIPORT --> TASKADMIT
+
+    LEDGER -.-> TASKADMIT
+    TASKADMIT -->|Admitted| TASKDISPATCH
+    TASKADMIT -->|Denied| STATE
+
+    STRUCTOUTPUT -.->|Same accepted result; no second completion| AGG
+    AGG --> STATE
+
+    STATE --> SEARCHCHECKPOINT
+    SEARCHCHECKPOINT --> CONTINUE
+
+    LEDGER -.-> CONTINUE
+
+    CONTINUE -->|Next bounded task after settlement| DAG
+    CONTINUE -->|Human input required| PAUSE
+    CONTINUE -->|Stop| TERMINAL
+
+    PAUSE -->|Authorized resume| STATE
+end
+
+CMD -->|Mission submission| MISSION
+
+PROBLEM -.-> FREEZECTX
+PROBLEM -.->|New revision starts new mission; old results not eligible| STATE
+APPROVEDMODEL -.-> FREEZECTX
+
+TASKDISPATCH --> JOB
+
+ROUTER --> AGG
+ROUTER -.->|Payload view of accepted AI result| STRUCTOUTPUT
+%% Denied requests do not bypass terminal attempt acceptance.
+
+AUDIT -.-> LEDGER
+LEDGER -.-> RESERVE
+LEASESETTLE --> LEDGER
+TASKWAIT -.-> LEDGER
+TASKWAIT -.-> DAG
+DAG -.->|Yield parent before scheduling dependent child| TASKWAIT
+
+STATE -.-> DB
+SEARCHCHECKPOINT -.-> DB
+RECOVER --> STATE
+
+PAUSE --> API
+TERMINAL --> API
+
+%% =====================================================
+%% 08 — SCIENTIFIC ARCHITECTURAL BRAIN
+%% =====================================================
+
+subgraph M08["08 — DESIGN FACTORY | ARCHITECTURAL BRAIN"]
+
+    DESIGNPORT["08.1 DesignTaskPort<br/>Problem / Strategy / Candidate<br/>Manifest / Budget / Task Type<br/>TECHNICAL TARGET: Typed DesignTaskPort: submit task kind, exact subject hashes, manifest and<br/>budget; return typed proposal, evaluation or failure through broker; no<br/>direct canonical mutation<br/>V8.4.3 CONTRACT: Dispatch typed abstract formulation handler only. No reasoning until broker accepts AbstractIR; pure references from ProblemSpec are inputs, not calls."]
+
+    %% -------------------------------------------------
+    %% L3-02 — ARCHITECTURAL KNOWLEDGE
+    %% -------------------------------------------------
+
+    subgraph KNOWLEDGE["08.2 — L3-02 | COMPUTABLE KNOWLEDGE"]
+
+        SOURCE["Knowledge Sources<br/>Reviewed References<br/>Official Regulations / Expert Cases<br/>TECHNICAL TARGET: Source register: official rule, research, approved expert case, heuristic;<br/>rights, edition, retrieval date and scope"]
+
+        RULE_REVIEW["Rule Review and Qualification<br/>Source / Rights / Edition<br/>Jurisdiction / Expert Interpretation<br/>TECHNICAL TARGET: Extract candidate rule then check authority, applicability, units,<br/>exceptions and contradictions; qualified review before publication"]
+
+        RULES["Approved Rule Registry<br/>Rule ID / Version / Clause<br/>Predicate / Exceptions<br/>TECHNICAL TARGET: Store predicates as typed records with jurisdiction and applicability;<br/>version immutable registry"]
+
+        PATTERNS["Design Pattern Library<br/>Zoning / Circulation<br/>Service / Furniture / Spatial Hierarchy<br/>TECHNICAL TARGET: Pattern=(context, forces, proposed transformation, contraindications,<br/>source, evaluation evidence); heuristic not binding rule"]
+
+        EXPERIENCE["Experience Memory<br/>Project Context / Strategy<br/>Success / Failure / Evidence<br/>TECHNICAL TARGET: Case memory: problem/profile/strategy, candidate hashes, metrics/failures<br/>and approved scope; only consented retained data"]
+
+        FEATUREINDEX["Feature Index<br/>Area / Shape / Graph<br/>Activity / Site / Function<br/>TECHNICAL TARGET: Index numeric areas/shape descriptors and typed graphs; feature version and<br/>scale; avoid project leakage"]
+
+        RETRIEVE["Knowledge Retrieval<br/>Relevant Rules / Similar Cases<br/>TECHNICAL TARGET: Candidate retrieval by exact rule scope and similarity; top-k cases only as<br/>evidence-bearing proposals; missing knowledge explicit"]
+
+        APPLICABLE["Applicability Resolver<br/>Binding Rule vs Heuristic<br/>Conflict / Exception / Unknown<br/>TECHNICAL TARGET: Apply rule scope, date, jurisdiction, use, exceptions; tri-state<br/>applicability; conflicting sources escalated"]
+
+        COMPUTABLEKNOW["Computable Knowledge<br/>Predicate / Constraint<br/>Metric / Design Operator<br/>TECHNICAL TARGET: Translate approved knowledge into predicate, operator or metric proposal<br/>with provenance; not arbitrary executable code"]
+
+        SOURCE --> RULE_REVIEW
+        RULE_REVIEW --> RULES
+        RULE_REVIEW --> PATTERNS
+
+        EXPERIENCE --> FEATUREINDEX
+        FEATUREINDEX --> RETRIEVE
+
+        RULES --> RETRIEVE
+        PATTERNS --> RETRIEVE
+        RETRIEVE --> APPLICABLE
+
+        APPLICABLE --> COMPUTABLEKNOW
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE B
+    %% SOLVER-INDEPENDENT FORMULATION
+    %% -------------------------------------------------
+
+    subgraph ABSTRACT["08.4A — L3-01 V2.0 | ABSTRACT FORMULATION"]
+
+        DESIGNDOMAIN["Abstract Design Domain<br/>Admissible Space Types<br/>Function / Site / Relations<br/>TECHNICAL TARGET: Define admissible floor/use/representation scopes and semantic variables<br/>without selecting solver"]
+
+        PREDICATES["Formal Requirement Predicates<br/>Original Meaning / Requirement IDs<br/>TECHNICAL TARGET: h_r(D,θ) in {true,false,unknown}; original requirement ID and applicability;<br/>independently interpretable predicate"]
+
+        HARDINV["Mandatory Invariants<br/>No Silent Relaxation<br/>TECHNICAL TARGET: F(P)={D : all applicable mandatory predicates true}; unknown ≠ satisfied"]
+
+        CONDPRED["Conditional Predicates<br/>Known or Candidate-dependent<br/>Unknown is not false<br/>TECHNICAL TARGET: If applicability true then require h_r; false needs evidence of N-A; unknown<br/>stays unresolved"]
+
+        OBJSEM["Architectural Objective Semantics<br/>Quality / Targets / Direction<br/>Preference Authority<br/>TECHNICAL TARGET: Objective vector f(D) with direction, meaningful units, preference<br/>authority; quality goal separated from computational surrogate"]
+
+        UNKNOWNMODEL["Uncertainty Model<br/>Parameters / Bounds<br/>Permitted Assumptions<br/>TECHNICAL TARGET: θ ranges/scenarios + source; robust feasibility only across explicitly<br/>covered uncertainty set; no invented probability"]
+
+        TRACEMAP["Requirement Traceability<br/>Source to Predicate<br/>Predicate to Independent Check<br/>TECHNICAL TARGET: Requirement → semantic predicate → encoding classification → independent<br/>check → evidence; record missing mappings"]
+
+        INDCHECKSPEC["Independent Verification Specification Reference<br/>Produced by module 10 from original requirements<br/>Scope / Applicability / Required evidence<br/>TECHNICAL TARGET: Check specification from module 10; independent implementation checks<br/>original semantics, not solver's asserted boolean"]
+
+        ABSCHECK["Abstract Necessary Tests<br/>Direct Contradictions<br/>Functional and Area Bounds<br/>TECHNICAL TARGET: For disjoint spaces: sum minimum areas ≤ usable B area is necessary only;<br/>check direct contradictions and mandatory functional allocation"]
+
+        ABSGATE{"Abstract Formulation Outcome<br/>AND pinned domain / predicates / objectives<br/>AND uncertainty / traceability<br/>Necessary tests only, not proof of feasibility<br/>TECHNICAL TARGET: Ready for reasoning ≠ feasible; missing or contradicted requirements produce<br/>scoped diagnostic"}
+
+        ABSIR["AbstractDesignProblem<br/>Solver-independent Predicates<br/>Objectives / Domain / Hash<br/>TECHNICAL TARGET: Abstract IR includes typed domains, predicates, objectives, unknowns and<br/>pinned check reference; no native solver variables yet"]
+
+        DESIGNDOMAIN --> ABSCHECK
+        PREDICATES --> HARDINV
+        PREDICATES --> CONDPRED
+
+        PREDICATES --> TRACEMAP
+        TRACEMAP -.->|Trace reference; not checker derivation| INDCHECKSPEC
+
+        HARDINV --> ABSCHECK
+        CONDPRED --> ABSCHECK
+        UNKNOWNMODEL --> ABSCHECK
+
+        ABSCHECK --> ABSGATE
+        ABSGATE -.->|All outcomes and scope| FORMREPORT
+
+        ABSGATE -->|Ready for reasoning| ABSIR
+
+        OBJSEM --> ABSGATE
+        TRACEMAP --> ABSGATE
+        DESIGNDOMAIN --> ABSGATE
+
+        subgraph V843_ABS["L3-01 — abstract task lifecycle and scope joins"]
+            ABS_REQUEST["AbstractTaskRequest<br/>Mission / task / exact ProblemSpec hash / rule snapshot / checker scope / budget"]
+            ABS_INPUT_JOIN{"Admitted input join<br/>Confirm immutable brief + rule manifest + required scope<br/>Missing or inconsistent ⇒ typed failure"}
+            ABS_PAYLOAD["Abstract handler outcome<br/>SUCCESS(AbstractIR, FormulationReport) or typed failure<br/>Only broker acceptance enables downstream reasoning"]
+            REASON_REQUEST["ReasonTaskRequest<br/>Accepted AbstractIR hash / original P hash / knowledge manifest / task budget"]
+            ABS_REQUEST -->|Request only| TASKADMIT
+            DESIGNPORT --> ABS_INPUT_JOIN
+            PROBLEM -.->|Pinned input| ABS_INPUT_JOIN
+            COMPUTABLEKNOW -.->|Pinned applicable knowledge| ABS_INPUT_JOIN
+            ABS_INPUT_JOIN -->|Qualified input| DESIGNDOMAIN
+            ABS_INPUT_JOIN -->|Qualified input| PREDICATES
+            ABS_INPUT_JOIN -->|Qualified input| OBJSEM
+            ABS_INPUT_JOIN -->|Qualified input| UNKNOWNMODEL
+            ABSIR -->|Success| ABS_PAYLOAD
+            ABSGATE -->|Nonready typed failure| ABS_PAYLOAD
+            ABS_PAYLOAD -.->|Handler return payload| DOMAINRETURN
+            ROUTER -->|Accepted matching AbstractIR success only| REASON_REQUEST
+            REASON_REQUEST -->|New reasoning attempt| TASKADMIT
+            TRUSTED -->|Admitted reasoning task| FACTS
+            MISSION -.->|Abstract task planned from confirmed brief| ABS_REQUEST
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-02 — ARCHITECTURAL REASONING
+    %% -------------------------------------------------
+
+    subgraph REASON["08.3 — L3-02 | ARCHITECTURAL REASONING"]
+
+        FACTS["Architectural Fact Builder<br/>Needs / Site / Activities<br/>Applicable Knowledge<br/>TECHNICAL TARGET: Assemble facts with subject, predicate, object/value, evidence and status;<br/>assumptions separately marked"]
+
+        INFER["Inference Engine<br/>Rule-based / Case-based<br/>Constraint Inference<br/>TECHNICAL TARGET: Proposed initial approach: bounded deterministic forward chaining over typed<br/>predicates; contradiction detection; case analogy suggests alternatives only"]
+
+        HYP["Competing Design Hypotheses<br/>Alternative Spatial Strategies<br/>TECHNICAL TARGET: Hypothesis=(strategy, predicted effects, supporting/opposing facts,<br/>unknowns); generate competing hypotheses rather than assert optimum"]
+
+        DESIGNRISK["Architectural Risk Analysis<br/>Functional / Spatial<br/>Context / Missing Information<br/>TECHNICAL TARGET: Evaluate potential conflicts and evidence gaps per hypothesis; risk ordinal<br/>unless calibrated probability available"]
+
+        RATIONALE["Decision Rationale<br/>Alternatives / Evidence<br/>Assumptions / Confidence<br/>TECHNICAL TARGET: Record why selected/rejected strategy, constraint implications and evidence<br/>refs; explanations do not prove feasibility"]
+
+        FACTS -.->|Dispatcher for proposed reasoning methods| INFER
+        INFER -.->|Qualified deductive method| DEDUCE
+        INFER -.->|Qualified analogy method| ANALOGY
+        HYP --> DESIGNRISK
+        DESIGNRISK --> RATIONALE
+
+        subgraph V843_REASON["L3-02 — proposed operational knowledge and reasoning specification"]
+            KNOW_TYPES["Typed knowledge record K=(id,version,kind,scope,antecedent,consequent,exceptions,authority,provenance)<br/>Kind: mandatory rule / empirical finding / heuristic / preference / case; confidence is not authority"]
+            KNOW_SCOPE["Applicability a_r(P,D)∈{T,F,U}; exceptions evaluated separately<br/>Applicable mandatory rule requires h_r=T; F applicability requires evidence; U unresolved<br/>Candidate-dependent rules deferred to candidate check; no silent default"]
+            KNOW_CONFLICT{"Conflict resolution<br/>Jurisdiction / edition / explicit precedence / exception scope<br/>No majority vote or heuristic overrides binding rule; unresolved mandatory conflict blocks affected scope"}
+            FACT_TMS["Fact record=(subject,predicate,value,truth,justifications,version)<br/>Maintain support dependency DAG; retract derived facts if supporting evidence changes<br/>T/F/U and contradiction explicit; frozen P never mutated"]
+            DEDUCE["Deductive agenda<br/>For each enabled finite-domain rule with all antecedents T and exceptions cleared, add supported consequence<br/>Semi-naive delta; dedup by fact+rule; bound instantiations and rounds; report incomplete on cap"]
+            ANALOGY["Analogical retrieval<br/>Distance d=Σ α_k d_k with fixed feature scales + graph descriptor distance; filter jurisdiction/use/site first<br/>Top-k cases propose strategy only; reject incompatible contexts; no inferred compliance"]
+            ABDUCT["Abductive hypotheses<br/>Explain observed defects using competing cause sets; rank evidence coverage, contradictions, intervention cost<br/>Do not infer causality from correlation; output testable prediction and uncertainty"]
+            SPATIAL_REASON["Spatial/constraint reasoning<br/>Access graph reachability O(V+E), positive interface, host and sightline relations; all geometry-derived facts tied to snapshot<br/>Necessary checks only; use qualified solver for feasibility"]
+            REASON_RESULT["ReasoningResult<br/>Supported facts / conflicting claims / missing inputs / ranked hypotheses / rationale DAG<br/>Provenance, confidence and exact manifest; no direct design mutation"]
+            REASON_TEST["Qualification proposal<br/>Synthetic contradictions, exception precedence, unknown facts, retraction, analogy out-of-scope and evidence ablation<br/>Compare rule-only vs hybrid under same budget; false inference and omission rates"]
+            RULES -.-> KNOW_TYPES
+            PATTERNS -.-> KNOW_TYPES
+            EXPERIENCE -.-> ANALOGY
+            APPLICABLE -.-> KNOW_SCOPE
+            KNOW_TYPES --> KNOW_SCOPE
+            KNOW_SCOPE --> KNOW_CONFLICT
+            KNOW_CONFLICT -->|Resolved applicable knowledge| FACT_TMS
+            KNOW_CONFLICT -->|Unresolved mandatory conflict| DIAGSTOP
+            FACTS --> FACT_TMS
+            FACT_TMS --> DEDUCE
+            FACT_TMS --> ANALOGY
+            FACT_TMS --> SPATIAL_REASON
+            DEDUCE -->|Bounded supported facts| ABDUCT
+            ANALOGY -->|Candidate hypotheses only| ABDUCT
+            SPATIAL_REASON -->|Scoped spatial evidence| ABDUCT
+            ABDUCT --> REASON_RESULT
+            DEDUCE -->|Closure or incomplete| REASON_RESULT
+            REASON_RESULT -->|Bounded hypotheses| HYP
+            RATIONALE -.->|Completed reasoning handler payload including rationale| DOMAINRETURN
+            REASON_TEST -.->|Proposed protocol| KNOWEXP
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-03 — CONCEPT AND TOPOLOGY
+    %% -------------------------------------------------
+
+    subgraph CONCEPTUAL["08.5A — L3-03 | CONCEPT AND CREATIVITY"]
+
+        CONCEPT["Architectural Concept<br/>Spatial Hierarchy / Human Experience<br/>Identity / Inside-Outside Relationship<br/>TECHNICAL TARGET: Formulate spatial intent: access hierarchy, separation, relation to site,<br/>sequence and organization; test multiple concepts"]
+
+        GRAMMAR["Architectural Design Grammar<br/>Rule / Preconditions<br/>Transformation / Result<br/>TECHNICAL TARGET: Rule=(graph pattern, precondition, rewrite, invariant preservation,<br/>evidence); reject invalid rewrite; bounded applications"]
+
+        STRATEGY["Design Strategy<br/>Central / Linear / Clustered<br/>Service Core / Zoning / Orientation<br/>TECHNICAL TARGET: Represent topology family and orientation; generate allowed alternatives,<br/>not arbitrary fixed room arrangements"]
+
+        ZONE["Functional Zone Assignment<br/>TECHNICAL TARGET: z_ik∈{0,1}; each present room assigned compatible zone; shared spaces<br/>require explicit policy"]
+
+        TOPOGRAPH["Typed Spatial Graph<br/>Nodes / Access / Adjacency<br/>Visibility / Functional Relations<br/>TECHNICAL TARGET: G=(V,E_access,E_adj,E_vis,E_func); edge types and direction independent;<br/>stable semantic space IDs"]
+
+        OPERATORS["Concept and Topology Operators<br/>Swap / Reconnect / Reorder<br/>Permitted Merge / Split<br/>TECHNICAL TARGET: Generate neighbor strategies by bounded swap/reconnect/split/merge where<br/>program permits; enforce preconditions and hash new strategy"]
+
+        TOPOLOGY["Topology Hypothesis<br/>Required / Forbidden Relations<br/>Alternative Family<br/>TECHNICAL TARGET: Record mandatory/forbidden edges and optional hypotheses separately; graph<br/>not yet geometry"]
+
+        TOPOCHECK{"Necessary Topology Checks<br/>Connectivity / Contradictions<br/>Representation-specific conditions<br/>TECHNICAL TARGET: Check required vs forbidden edges, entry reachability, cardinality and<br/>profile-specific necessary conditions; do not claim geometric realizability"}
+
+        SIGNATURE["Context-sensitive Signature<br/>Graph / Site / Valid Symmetries<br/>TECHNICAL TARGET: Canonical typed graph + site orientation/access + semantic role labels; only<br/>remove symmetry if problem invariant under it"]
+
+        CONCEPT --> GRAMMAR
+        GRAMMAR --> STRATEGY
+        STRATEGY --> ZONE
+
+        ZONE --> TOPOGRAPH
+        TOPOGRAPH --> OPERATORS
+        OPERATORS -.->|Bounded rewrite actions| GRAM_FRONTIER
+
+        TOPOLOGY --> TOPOCHECK
+        TOPOCHECK -->|Scoped necessary checks pass| SIGNATURE
+        TOPOCHECK -->|Proven topology conflict| GEOCONFLICT
+        TOPOCHECK -->|Unknown or unsupported| STATUS
+
+        subgraph V843_GRAMMAR["L3-03 — proposed graph grammar and strategy generation"]
+            GRAPH_TYPES["Typed graph G=(V,Eτ)<br/>Vertices: spaces/activities/entry/service anchors. Edges: adjacency symmetric, access directed, visibility directed, preference weighted<br/>Required, forbidden and hypothesized edges stored separately"]
+            GRAM_RULE["Rewrite rule r=(LHS pattern,RHS rewrite,precondition,forbidden effects,cost,provenance)<br/>Example: insert circulation hub with required entry; attach private cluster only through allowed threshold<br/>No merge/split of mandatory space without explicit authority"]
+            GRAM_FRONTIER["Bounded beam/frontier search<br/>Start from multiple seed families; enumerate admissible rewrites up to depth d and beam B<br/>Use necessary graph checks; rank novelty and lower-bound penalties; cap expansions"]
+            GRAM_VALID{"Topology necessary gate<br/>Reachability for required access, no forbidden relation, role multiplicity, known site anchors<br/>Reject proven violation; UNKNOWN/unsupported distinct; pass not geometry feasibility"}
+            GRAM_SIGNATURE["Canonical signature conditioned on labeled roles, orientation, entry and site obstacles<br/>Only quotient symmetries preserving all contextual facts; otherwise retain separate hypotheses"]
+            CONCEPT_REQUEST["ConceptTaskRequest: exact accepted reasoning result, P, manifest, strategy budget"]
+            GRAM_QUAL["Qualification: compare three baseline families vs graph rewrites<br/>Unique functional topology count, feasible rate, expert-rated diversity and time; same budget"]
+            TOPOGRAPH -.-> GRAPH_TYPES
+            GRAMMAR -.-> GRAM_RULE
+            GRAPH_TYPES --> GRAM_FRONTIER
+            GRAM_RULE --> GRAM_FRONTIER
+            GRAM_FRONTIER --> GRAM_VALID
+            GRAM_VALID -->|Necessary pass| GRAM_SIGNATURE
+            GRAM_VALID -->|Proven conflict| GEOCONFLICT
+            GRAM_VALID -->|Unknown or cap| DIAGSTOP
+            GRAM_SIGNATURE -->|Hypothesis| TOPOLOGY
+            GRAM_QUAL -.-> CONCEPTEXP
+            ROUTER -->|Accepted matching reasoning result only| CONCEPT_REQUEST
+            CONCEPT_REQUEST -->|New admitted concept task| TASKADMIT
+            TRUSTED -->|Admitted concept handler| CONCEPT
+            SIGNATURE -.->|Checked topology hypothesis payload| DOMAINRETURN
+            ROUTER -->|Accepted matching checked topology hypothesis only| FAMILY
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE C
+    %% STRATEGY-SPECIFIC COMPILATION
+    %% -------------------------------------------------
+
+    subgraph COMPILATION["08.4B — L3-01 V2.0 | MATHEMATICAL COMPILATION"]
+
+        FORMREQ["Admitted FormulationRequest<br/>Problem / AbstractIR / Checked strategy / Topology<br/>Profile / Backend / Manifest / Budget<br/>TECHNICAL TARGET: Request carries immutable abstract IR, checked strategy graph, profile,<br/>backend version, q, budget and input hashes"]
+        FORMJOIN{"Formulation Input Join<br/>AND all inputs present and hash-bound<br/>Original problem unchanged / Qualified backend<br/>TECHNICAL TARGET: Verify hashes/ownership/capability; all inputs joined before variable<br/>allocation; fail if profile cannot express strategy"}
+
+        PROFILE["RepresentationProfile<br/>Orthogonal Rectangles / Grid<br/>Future Rectilinear / Polygon<br/>TECHNICAL TARGET: Initial: orthogonal rectangular, single floor, integer grid; no claim of<br/>completeness for irregular or multi-floor architecture"]
+
+        SETS["Mathematical Sets<br/>Spaces / Zones / Relations<br/>Elements / Activities<br/>TECHNICAL TARGET: I spaces, Z zones, E typed relation pairs, W walls, O openings, Q equipment;<br/>optional presence b_i"]
+
+        PARAM["Fixed Parameters<br/>Site / Bounds / Dimensions<br/>Thickness / Clearances<br/>TECHNICAL TARGET: Site B, area bounds, dimensions, thickness, access thresholds and authorized<br/>tolerances; pin provenance"]
+
+        TOPOVAR["Topological Variables<br/>Assignment / Relation<br/>Adjacency / Access<br/>TECHNICAL TARGET: z_ik binary zone allocation; a_ij adjacency; d_ij directed access; b_i<br/>presence; exact equivalences where needed"]
+
+        GEOVAR["Geometric Variables<br/>x / y / Width / Height<br/>Opening / Equipment Position<br/>TECHNICAL TARGET: X_i,Y_i,W_i,H_i integer grid; decoded x=qX etc; door host/offset/width;<br/>furniture position/orientation if supported"]
+
+        DOMAINS["Variable Domains<br/>Integer / Boolean<br/>Supported Continuous Parameters<br/>TECHNICAL TARGET: Finite lower/upper bounds; positive W,H when present; optional intervals;<br/>avoid unbounded products and excessive pair variables"]
+
+        DEPEND["Variable Dependencies<br/>Space-Wall-Opening<br/>Equipment-Clearance-Access<br/>TECHNICAL TARGET: Space placement ↔ walls ↔ openings ↔ clearances; dependency graph identifies<br/>affected constraints after revision"]
+
+        NUMERIC["Numerical Representation<br/>Grid / Integer Scaling<br/>Quantization / Overflow Bounds<br/>TECHNICAL TARGET: For bound l≤x≤u: ceil(l/q)≤X≤floor(u/q); product scale q²; int64 overflow<br/>check; finer grid may recover excluded feasible values"]
+
+        subgraph HARDENC["Mandatory Constraint Encoding"]
+
+            DOMAINENC["Positive Dimensions<br/>Valid Domains<br/>TECHNICAL TARGET: W_i,H_i ≥ 1 when present; x/y within finite site bounds; optional space<br/>implications explicitly encoded"]
+
+            CONTAIN["Containment<br/>Buildable Envelope<br/>Wall and Space Footprints<br/>TECHNICAL TARGET: Rectangular B: 0≤X_i, X_i+W_i≤B_x etc; irregular B needs qualified<br/>geometry/encoding; include wall footprints"]
+
+            NONOVERLAP["Non-overlap<br/>Valid Interior Disjointness<br/>TECHNICAL TARGET: For present i,j: at least one separation X_i+W_i≤X_j or converse or Y<br/>separation; CP-SAT NoOverlap2D for supported rects"]
+
+            AREAENC["Area Constraints<br/>Net and Gross Accounting<br/>Integer Product Encoding<br/>TECHNICAL TARGET: Agrid_i=W_i×H_i using AddMultiplicationEquality; A_min/q² rounded up,<br/>A_max/q² down; net/gross definitions separate"]
+
+            DIMENC["Width / Length / Aspect<br/>Conservative Rounding<br/>TECHNICAL TARGET: W_i≥ceil(w_min/q), H_i≥ceil(h_min/q); aspect: W_i≤r H_i and H_i≤r W_i using<br/>integer rational scaling"]
+
+            ADJENC["Adjacency Constraints<br/>Interface / Contact Length<br/>TECHNICAL TARGET: For required adjacency: shared interface length L_ij≥L_min&gt;0; face<br/>coincidence plus overlap length; host wall interface for thick walls"]
+
+            ACCESSENC["Access and Connectivity<br/>Hosted Openings<br/>Physical Passage<br/>TECHNICAL TARGET: d_ij implies supported hosted passage; graph reachability from entry via<br/>BFS/flow; independent geometric free-space path still required"]
+
+            ELEMENTENC["Wall / Opening / Host<br/>Swing / Thickness / Clearance<br/>TECHNICAL TARGET: Wall polygon inside B; opening interval within host, sufficient clear width;<br/>door sweep and clearance tested against obstacles"]
+
+            ACTENC["Activity and Furniture Constraints<br/>Fit / Collision / Free Space<br/>TECHNICAL TARGET: Furniture F inside usable region, prohibited interior intersections,<br/>required clearance; sharing allowed only for compatible activity scenarios"]
+
+            RULEENC["Applicable Rule Encoding<br/>Conditional Binding<br/>TECHNICAL TARGET: Reify applicable supported predicates; unknown applicability cannot be<br/>encoded as false; manual/post-check evidence mandatory if applicable"]
+        end
+
+        ENCODING["Constraint Encoding Records<br/>Constraint ID / Requirement ID<br/>Formal Predicate / Solver Expression<br/>TECHNICAL TARGET: For each req: expression, variable IDs, backend function, assumptions,<br/>approximation direction, post-check ID"]
+
+        APPROX["Encoding Classification<br/>Exact / Inner Approximation<br/>Outer Approximation / Post-check<br/>Unsupported<br/>TECHNICAL TARGET: Exact equivalence in declared scope; inner implies original, outer implied<br/>by original; post-check and unsupported not proof of satisfaction"]
+
+        PRESERVE["Semantic Preservation Analysis<br/>Implication Direction<br/>Scope / Approximation Error<br/>TECHNICAL TARGET: Prove F_inner⊆F_true⊆F_outer only for demonstrated relations; inner UNSAT<br/>not global UNSAT; outer UNSAT scoped to coverage"]
+
+        subgraph OBJECTIVES["Objective Formulation"]
+
+            VALIDMETRIC["Approved Metric Applicability<br/>Inputs / Scientific Validity<br/>TECHNICAL TARGET: Admit only method with construct, applicability and input coverage;<br/>unvalidated proxy cannot establish architectural quality"]
+
+            SOLVEROBJ["Solver Objectives<br/>Encodable Objective Terms<br/>TECHNICAL TARGET: Example min Σ_i |A_i−A_target_i| via auxiliary absolute deviations; integer<br/>scaling and fixed weights; not full architectural quality"]
+
+            SEARCHOBJ["Search Objectives<br/>Diversity / Expected Gain<br/>TECHNICAL TARGET: Choose diverse topology/geometry and expected improvement per cost; evaluate<br/>under shared comparable methods"]
+
+            EVALOBJ["Evaluation Objectives<br/>External and Professional Metrics<br/>TECHNICAL TARGET: Metrics not encodable evaluated externally; expert assessment kept separate<br/>from surrogate objective"]
+
+            OBJSCALE["Objective Scaling<br/>Fixed Reference / Units<br/>Meaningful Difference<br/>TECHNICAL TARGET: f_norm=(f−reference)/scale with fixed positive scale; direction consistent;<br/>no normalization against changing candidate pool"]
+
+            PREFSPEC["Preference Specification<br/>Weights / Targets / Priorities<br/>Authorized Trade-offs<br/>TECHNICAL TARGET: Authorized weights/lexicographic priority/epsilon targets; hard constraints<br/>excluded from trade-off; preference version pinned"]
+        end
+
+        COVERAGE{"Mandatory Requirement Coverage<br/>Encoded or independent post-check path required<br/>Unknown mandatory evidence blocks release<br/>Exploration scope explicitly restricted<br/>TECHNICAL TARGET: All mandatory req IDs have exact/approximate encoding and required<br/>independent check or explicit manual check; unsupported scope marked"}
+
+        NUMCHECK["Numerical Safety Analysis<br/>Rounding / Overflow<br/>Topology Preservation<br/>TECHNICAL TARGET: Check empty discrete domains, overflow, ring collapse, area change and<br/>component/connectivity changes; tolerance version pinned"]
+
+        NECESSARY["Representation-specific Tests<br/>Area / Dimension / Packing Bounds<br/>Graph and Domain Consistency<br/>TECHNICAL TARGET: Area bound, positive domains, minimum widths and graph contradictions;<br/>scoped necessary tests only; report proof assumptions"]
+
+        COMPGATE{"Compilation Outcome<br/>AND coverage / encoding / objectives<br/>AND independent check reference / Numerical safety<br/>AND backend capability / Bound hashes<br/>TECHNICAL TARGET: Join package components by hashes; any invalid/missing mandatory component<br/>blocks corresponding solve scope"}
+
+        PACKAGE["CompiledDesignProblem Package<br/>Problem / Strategy / Profile Hash<br/>Encoding / Coverage / Objectives<br/>CheckSpec Reference / Manifest<br/>TECHNICAL TARGET: Atomic typed record: manifest, original problem, strategy, profile, variable<br/>domains, constraints, objectives, trace and check ref"]
+
+        FORMREPORT["FormulationReport<br/>Limitations / Unsupported Features<br/>Approximation / Proof Scope<br/>TECHNICAL TARGET: Always emit stage/status, diagnostics, unsupported req IDs, proof scope, q,<br/>approximation class and recovery alternatives"]
+
+        FORMREQ --> FORMJOIN
+        FORMJOIN -->|Valid| PROFILE
+        FORMJOIN -->|Missing or mismatched| STATUS
+        FORMJOIN -.->|Failure report| FORMREPORT
+        PROFILE --> SETS
+        PROFILE --> PARAM
+
+        SETS --> TOPOVAR
+        SETS --> GEOVAR
+
+        PARAM --> DOMAINS
+        TOPOVAR --> DOMAINS
+        GEOVAR --> DOMAINS
+
+        TOPOVAR --> DEPEND
+        GEOVAR --> DEPEND
+
+        DOMAINS --> NUMERIC
+
+        NUMERIC --> DOMAINENC
+        NUMERIC --> AREAENC
+        NUMERIC --> DIMENC
+
+        PROFILE --> CONTAIN
+        PROFILE --> NONOVERLAP
+
+        DEPEND --> ADJENC
+        DEPEND --> ACCESSENC
+        DEPEND --> ELEMENTENC
+        DEPEND --> ACTENC
+        DEPEND -.-> RULEENC
+
+        DOMAINENC --> ENCODING
+        CONTAIN --> ENCODING
+        NONOVERLAP --> ENCODING
+        AREAENC --> ENCODING
+        DIMENC --> ENCODING
+        ADJENC --> ENCODING
+        ACCESSENC --> ENCODING
+        ELEMENTENC --> ENCODING
+        ACTENC --> ENCODING
+        RULEENC --> ENCODING
+
+        ENCODING --> APPROX
+        APPROX --> PRESERVE
+
+        VALIDMETRIC --> SOLVEROBJ
+        VALIDMETRIC --> SEARCHOBJ
+        VALIDMETRIC --> EVALOBJ
+
+        SOLVEROBJ --> OBJSCALE
+        SEARCHOBJ --> OBJSCALE
+        EVALOBJ --> OBJSCALE
+
+        OBJSCALE --> PREFSPEC
+
+        PRESERVE --> COVERAGE
+
+        COVERAGE -->|Coverage established| NUMCHECK
+        NUMCHECK --> NECESSARY
+        NECESSARY --> COMPGATE
+
+        COMPGATE -->|Ready for bounded search| PACKAGE
+        COMPGATE -.->|Every outcome including failure| FORMREPORT
+        PACKAGE -.->|Successful package reference| FORMREPORT
+
+        PREFSPEC --> COMPGATE
+        ENCODING --> COMPGATE
+        COVERAGE -.->|Coverage record| COMPGATE
+    end
+
+    %% -------------------------------------------------
+    %% L3-01 V2.0 — PHASE D
+    %% DIAGNOSTICS AND REFORMULATION
+    %% -------------------------------------------------
+
+    subgraph FORMFAIL["08.4C — L3-01 V2.0 | DIAGNOSTICS"]
+
+        STATUS["Typed Outcome Classifier<br/>Requirement / Representation / Compilation / Solver / Runtime / Verification<br/>Preserve origin, evidence and proof scope<br/>TECHNICAL TARGET: Separate stage-specific code sets; do not coerce an engine failure into<br/>semantic contradiction"]
+
+        MISSING["NEEDS_INPUT<br/>Missing Required Facts<br/>TECHNICAL TARGET: List required missing facts and affected scope; route to human clarification<br/>without changing current brief"]
+
+        UNSUPPORTED["UNSUPPORTED<br/>Representation or Capability Limit<br/>TECHNICAL TARGET: Report capability/profile gap and original predicates not represented; not<br/>proof of infeasibility"]
+
+        INVALID["INVALID_ENCODING<br/>Compiler or Model Error<br/>TECHNICAL TARGET: Pin malformed model/encoding evidence; fix compiler or block; never relax<br/>design to conceal defect"]
+
+        INFEASIBLE["INFEASIBLE_IN_SCOPE<br/>Encoded model / Profile / Assumptions / Proof<br/>Inner approximation UNSAT is not global UNSAT<br/>TECHNICAL TARGET: CP-SAT proves no solution in encoded model only; report q, assumptions and<br/>representation; generalize only with proof of coverage"]
+
+        UNKNOWN["UNKNOWN<br/>No conclusive solve result<br/>Timeout or budget exhaustion is not contradiction<br/>TECHNICAL TARGET: No conclusion if timed out or interrupted without proof; retain feasible<br/>incumbents if valid and label search incomplete"]
+
+        CORE["Conflict Extraction<br/>Direct Contradiction<br/>Assumption-based Sufficient Core<br/>TECHNICAL TARGET: Map assumption literals to req IDs; sufficient conflict set not necessarily<br/>minimal; independently verify direct contradictions"]
+
+        EXPLAIN["Evidence-based Diagnosis<br/>Constraint IDs / Requirement IDs<br/>Proof Scope / Uncertainty<br/>TECHNICAL TARGET: Separate evidence-supported facts from possible causes; no unsupported<br/>explanation as proof"]
+
+        REFORM["Equivalent Reformulation<br/>Finer Grid / Alternative Encoding<br/>Different Supported Profile<br/>TECHNICAL TARGET: Try alternative q, equivalent encoding or supported representation within<br/>remaining budget; preserve problem hash"]
+
+        SEMGATE{"Original Problem Preserved?<br/>Evidence of Semantic Preservation<br/>TECHNICAL TARGET: Prove semantic equivalence or explicitly scoped approximation; no change to<br/>mandatory meaning without authorized new brief"}
+
+        RECOMP["Bounded Recompilation Request<br/>TECHNICAL TARGET: New attempt/encoding hash; same original P and approved scope; bounded<br/>retries"]
+
+        REQUIRECHANGE["Explicit Requirement Revision Proposal<br/>TECHNICAL TARGET: Propose explicit new revision, reason and affected requirements; never<br/>accept automatically"]
+        DIAGSTOP["Typed Diagnostic Stop<br/>Partial / Blocked / Unknown<br/>Evidence / Scope / Remaining budget<br/>TECHNICAL TARGET: Return precise terminal or partial result, verified candidates if any,<br/>residual uncertainty and exhausted resources"]
+
+        STATUS --> MISSING
+        STATUS --> UNSUPPORTED
+        STATUS --> INVALID
+        STATUS --> INFEASIBLE
+        STATUS --> UNKNOWN
+
+        INFEASIBLE --> CORE
+        CORE --> EXPLAIN
+
+        UNSUPPORTED --> EXPLAIN
+        INVALID -->|Compiler defect; no design relaxation| EXPLAIN
+        UNKNOWN -->|Inconclusive; retry only within budget| EXPLAIN
+
+        EXPLAIN -->|Representation or encoding issue only| REFORM
+        EXPLAIN -->|Proven original conflict or proposed new requirement| REQUIRECHANGE
+        EXPLAIN -->|Unresolved or exhausted budget| DIAGSTOP
+        REFORM --> SEMGATE
+
+        SEMGATE -->|Yes| RECOMP
+        SEMGATE -->|Problem change necessary| REQUIRECHANGE
+    end
+
+    %% -------------------------------------------------
+    %% L3-07 — SEARCH POLICY
+    %% -------------------------------------------------
+
+    subgraph SEARCH["08.5B — L3-07 | DESIGN SEARCH"]
+
+        FAMILY["Design Family Manager<br/>Alternative Topologies<br/>Representation Scope<br/>TECHNICAL TARGET: Maintain baseline and generated topology families with explicit scope,<br/>strategy hash, frontier and budget"]
+
+        BASESEARCH["Existing Baseline<br/>Three Fixed Families / CP-SAT<br/>TECHNICAL TARGET: Existing narrow six-space rectangular baseline: three fixed families;<br/>area-deviation objective; separate actual implementation from target"]
+
+        GREEDY["Greedy Construction<br/>TECHNICAL TARGET: Proposed construction: rank constrained spaces, place feasible options<br/>incrementally; backtrack or return failure when stuck"]
+
+        LOCAL["Local Search<br/>Bounded Neighbourhood<br/>TECHNICAL TARGET: Evaluate bounded neighbors of parent via accepted operators and same hard<br/>checks; record visited signatures"]
+
+        LNS["Conditional LNS / Simulated Annealing<br/>TECHNICAL TARGET: Proposed experiment: freeze unaffected variables, relax selected<br/>neighborhood, re-solve under short budget; SA acceptance exp(−Δ/T) only for<br/>comparable scalar score"]
+
+        ADVANCED["Experimental NSGA-II / MAP-Elites<br/>TECHNICAL TARGET: Research candidates: NSGA-II non-dominated sorting/crowding; MAP-Elites bins<br/>by validated descriptors; benchmark before adoption"]
+
+        DEDUP["Duplicate Detection<br/>Context-sensitive Equivalence<br/>TECHNICAL TARGET: Use exact candidate hash then semantic equivalence only under approved<br/>symmetries; retain distinct context-sensitive layouts"]
+
+        SEARCHPOL["Adaptive Search Policy<br/>Expected Gain / Cost<br/>Exploration / Exploitation<br/>TECHNICAL TARGET: Select next action from frontier by estimated gain/cost, novelty and<br/>remaining budget; stop on no admissible task or explicit limit"]
+
+        DESIGNTASK["Next Formulation or Solve Request<br/>Strategy / Seed / Budget<br/>TECHNICAL TARGET: Emit typed strategy/formulation/solve request with parent, seed and budget;<br/>Coordinator decides admission"]
+
+        FAMILY --> BASESEARCH
+        FAMILY --> GREEDY
+        FAMILY --> LOCAL
+        FAMILY -.-> LNS
+        FAMILY -.-> ADVANCED
+
+        BASESEARCH --> DEDUP
+        GREEDY --> DEDUP
+        LOCAL --> DEDUP
+        LNS -.-> DEDUP
+        ADVANCED -.-> DEDUP
+
+        DEDUP --> SEARCHPOL
+        SEARCHPOL --> DESIGNTASK
+    end
+
+    %% -------------------------------------------------
+    %% L3-04 — GEOMETRIC GENERATION
+    %% -------------------------------------------------
+
+    subgraph GENERATION["08.6 — L3-04 | HYBRID GEOMETRIC GENERATION"]
+
+        CATALOG["Engine Capability Catalog<br/>Version / License / Runtime<br/>Qualification / Blockers<br/>TECHNICAL TARGET: Record actual qualified versions, license, installation, scope, protocols,<br/>resource measurements; sample connection ≠ product qualification"]
+
+        ENGINESELECT["Qualified Engine Selection<br/>Must match pinned compiled backend and profile<br/>Different backend requires recompilation<br/>TECHNICAL TARGET: Choose only qualified backend matching compiled profile; if not, return<br/>unsupported/recompile request; no silent fallback"]
+
+        CPBUILD["CP-SAT Backend Materialization<br/>Validated encoding / IntVar / BoolVar / Products<br/>Intervals / NoOverlap2D / Native model validation<br/>TECHNICAL TARGET: OR-Tools CpModel IntVar/BoolVar; add interval vars and NoOverlap2D; reify<br/>constraints; native validate exact pinned encoding; no Solve call<br/>V8.4.3 CONTRACT: Materialize only; do not invoke Solve. Return native model bytes/hash and validation report; solver execution is separate admitted task."]
+        BACKENDGATE{"Backend Validation<br/>Native model matches package and profile<br/>Integer safety / Native validation<br/>TECHNICAL TARGET: Native model validity, integer limits, expected variable and constraint<br/>inventory, package hash and backend version must match"}
+
+        SOLVEREQ["Typed Solve Request<br/>Compiled Problem Hash<br/>Seed / Deadline / Limits<br/>TECHNICAL TARGET: Request contains native encoded model reference, compiled hash, seed, search<br/>workers, time and resource cap"]
+
+        NEURALREQ["Optional Neural Proposal Request<br/>TECHNICAL TARGET: Optional opt-in experiment, bounded model inputs, required adapter and<br/>rights; no replacement of hard constraints"]
+
+        NEURAL["Research Neural Proposal<br/>Not a Validated Building Model<br/>TECHNICAL TARGET: Text2Floorplan or another qualified model yields untrusted proposed<br/>geometry/graph; not a complete model or compliance claim"]
+
+        NEURADAPTER["Proposal Adapter<br/>Units / Semantics / Geometry<br/>Missing Data / Mapping Loss<br/>TECHNICAL TARGET: Map proposal IDs, units, polygons and relations; report missing<br/>walls/voids/openings and mapping loss; reject unusable proposals"]
+
+        HYBRID["Hybrid Integration<br/>Topology Hints / Partial Layout<br/>Constraint-based Repair<br/>TECHNICAL TARGET: Use neural output as optional CP-SAT hints or bounded partial proposal;<br/>solve and independently check same original P"]
+
+        SOLVEOUT["Solver Result<br/>OPTIMAL / FEASIBLE<br/>INFEASIBLE / UNKNOWN / MODEL_INVALID<br/>TECHNICAL TARGET: Status, incumbent assignment if any, objective value/bound if available,<br/>wall time, seed, encoding hash and evidence"]
+
+        SOLVEGATE{"Solver Outcome and Scope<br/>TECHNICAL TARGET: Only FEASIBLE/OPTIMAL with complete valid assignment enter reconstruction;<br/>all other statuses routed distinctly"}
+
+        RECONSTRUCT["Geometry Reconstruction<br/>Shapely / Polygon Operations<br/>Wall and Boundary Geometry<br/>TECHNICAL TARGET: Decode grid coordinates to SI; build geometry and hosted element candidates;<br/>validate rings, containment and topology after operations"]
+
+        CODESIGN["Architectural Co-design<br/>Spaces / Walls / Openings<br/>Furniture / Equipment / Clearance<br/>TECHNICAL TARGET: Joint solve where supported; otherwise bounded loop: rooms → walls/openings<br/>→ equipment → free-space check → constraint feedback/recompile<br/>V8.4.3 CONTRACT: Use bounded master/subproblem decomposition by default; joint solve only if qualified profile supports it. Every continuation is a new admitted task, not nested blocking execution."]
+
+        FITGATE{"Required Elements and Physical Fit<br/>TECHNICAL TARGET: All required model elements and geometric fits for current candidate scope;<br/>unknown mandatory fit blocks release, not guessed success<br/>V8.4.3 CONTRACT: PASS only if required physical checks have bound outcomes; proven conflict, missing/unknown, unsupported and invalid distinct. Return evidence, never infer infeasibility of original problem."}
+
+        GEOCONFLICT["Geometry-Topology Conflict<br/>Evidence / Affected Constraints<br/>TECHNICAL TARGET: Record failed predicate, element IDs and measured discrepancy; propose<br/>targeted alternative via search policy; not all solver failures are<br/>geometric"]
+
+        SNAPREQ["Candidate Snapshot Proposal<br/>Original Problem Hash<br/>Parent / Strategy / Geometry<br/>Execution Evidence<br/>TECHNICAL TARGET: Create new proposal with exact original problem, strategy and parent hash;<br/>candidate immutable only after 05 invariants"]
+
+        CATALOG --> ENGINESELECT
+
+        ENGINESELECT -->|Deterministic backend| CPBUILD
+        ENGINESELECT -->|Qualified neural experiment| NEURALREQ
+
+        CPBUILD --> BACKENDGATE
+        BACKENDGATE -->|Valid| SOLVEREQ
+        BACKENDGATE -->|Invalid encoding| INVALID
+
+        NEURAL --> NEURADAPTER
+        NEURADAPTER --> HYBRID
+
+        SOLVEOUT --> SOLVEGATE
+
+        SOLVEGATE -->|Feasible or optimal in model| RECONSTRUCT
+        SOLVEGATE -->|INFEASIBLE in encoded scope| INFEASIBLE
+        SOLVEGATE -->|UNKNOWN or timeout| UNKNOWN
+        SOLVEGATE -->|MODEL_INVALID| INVALID
+        SOLVEGATE -->|Runtime or capability failure| STATUS
+
+        RECONSTRUCT -.->|Geometry input reference only| CODESIGN
+        CODESIGN -.->|Direct route only for already qualified joint assignment with complete checks| FITGATE
+
+        FITGATE -->|Initial candidate: complete physical PASS only| SNAPREQ
+        FITGATE -->|Proven scoped conflict| GEOCONFLICT
+        FITGATE -->|Unknown mandatory physical fit| UNKNOWN
+        FITGATE -->|Unsupported feature| UNSUPPORTED
+        FITGATE -->|Invalid realization| INVALID
+
+        subgraph V843_PHYSICAL["L3-04 — physical co-design and bounded decomposition | proposed rectangle profile"]
+            PHY_PROFILE["Profile PHY-RECT-01 proposal: single story orthogonal envelope, grid q, fixed wall thickness by class; supported rectangular furniture and door hosts<br/>Other geometry, code-specific details and dynamic clearance only via qualified extensions; report UNSUPPORTED otherwise"]
+            PHY_VARIABLES["Joint variables: presence p_i; clear space X_i,Y_i,W_i,H_i; activity assignment a_ki; wall segment b_e and thickness t_e; opening presence o_j, host h_j, offset s_j, width u_j, swing d_j; fixture placement X_f,Y_f and orientation r_f<br/>All coordinates bounded integers on q grid; optional intervals tied to presence"]
+            PHY_PARTITION["Physical accounting: G=disjoint union of room/circulation clear polygons, wall-solid W, threshold/transfer T, shafts S and voids V within declared envelope<br/>A_gross=Σ A_clear+A_wall+A_transfer+A_shaft+A_void; wall polygons union once, no double-count at junctions<br/>Gross floor area definition jurisdiction-dependent; this is geometric envelope accounting"]
+            PHY_WALL["Wall realization: host centerline/face polygon + thickness; valid intersections via polygon union<br/>Clear room interiors separated by required wall gap where boundary is solid; openings subtract cutout from solid footprint; host remains stable ID<br/>Exterior envelope and clear dimensions checked independently"]
+            PHY_DOOR["Hosted opening: 0≤s_j, s_j+u_j≤length(host) minus end offsets; no overlapping hosted intervals; clear opening width separate from nominal leaf width<br/>Door swing swept polygon checked against required free space and fixtures; no wall-host ambiguity; missing swing input remains unknown"]
+            PHY_ACTIVITY["Activity assignment: Σ_i a_ki=1 for each required activity unless explicitly shared/alternative; a_ki≤p_i; enforce allowed role and concurrency<br/>Fixture rectangle plus orientation-dependent clearance; nonoverlap with solids and incompatible occupied zones; simultaneous-use scenario-specific"]
+            PHY_NAV["Physical navigation: free region F_s = walkable floor minus solids and scenario obstacles; erode by body clearance footprint B_s; use connected components/path graph through qualified portals<br/>Boundary tangency is not pass; turn/swing/vertical transitions require appropriate qualified methods; 2D disk proxy not regulatory accessibility"]
+            PHY_MASTER["Master solve: decide strategy, topology, p_i, room clear rectangles and required wall-gap representation<br/>Native CP-SAT only after admission; exact integer multiplication and optional NoOverlap2D; outer/inner encoding scope recorded"]
+            PHY_SUB["Subproblem solve/check: fixed master variables; choose hosts, opening offsets and fixture poses; compute wall union and free space<br/>Return PASS / proven scoped conflict / UNKNOWN / UNSUPPORTED / INVALID with affected IDs, method and evidence"]
+            PHY_CONFLICT{"Conflict classification<br/>Proven subproblem impossibility for exact assignment ⇒ no-good for that assignment only<br/>Generalized cut requires sound implication proof; heuristic/timeout never a hard cut"}
+            PHY_FEEDBACK["Scoped feedback: forbid exact tuple via reified disjunction or validated generalized cut; otherwise retry with bounded alternate settings<br/>Do not change original P, constraints, or silently widen grid. Record cut proof scope, parent, released variables and remaining budget"]
+            PHY_NEXT["Continuation request: recompile/re-solve affected components with pinned P, fixed/free variable sets and parent/action ID<br/>Return request to Coordinator; release current execution lease before child admission"]
+            PHY_QUAL["Qualification: wall junctions, door host offsets, swing/fixture collisions, passage disconnect, net/gross union, optional presence, timeout without cuts<br/>Compare joint vs decomposed solve at equal budget; report verified feasibility and peak RAM/time"]
+            PACKAGE -.->|Pinned qualified profile| PHY_PROFILE
+            PHY_PROFILE --> PHY_VARIABLES
+            PHY_VARIABLES --> PHY_PARTITION
+            PHY_PARTITION --> PHY_WALL
+            PHY_WALL --> PHY_DOOR
+            PHY_DOOR --> PHY_ACTIVITY
+            PHY_ACTIVITY --> PHY_NAV
+            PHY_VARIABLES -.->|Encoded variable declarations| PHY_MASTER
+            SOLVEOUT -.->|Accepted assignment reference| PHY_MASTER
+            CODESIGN -->|Admitted realization task| PHY_SUB
+            PHY_PARTITION -.->|Required model/check input| PHY_SUB
+            PHY_WALL -.->|Required model/check input| PHY_SUB
+            PHY_DOOR -.->|Required model/check input| PHY_SUB
+            PHY_ACTIVITY -.->|Required model/check input| PHY_SUB
+            PHY_NAV -.->|Required model/check input| PHY_SUB
+            PHY_SUB -->|Bound outcome| FITGATE
+            PHY_SUB -->|Proven or unresolved failure classification| PHY_CONFLICT
+            PHY_CONFLICT -->|Only sound cut or bounded retry| PHY_FEEDBACK
+            PHY_CONFLICT -->|Unsupported, invalid, or exhausted| DIAGSTOP
+            PHY_FEEDBACK --> PHY_NEXT
+            PHY_NEXT -.->|Continuation payload; no nested execution| DOMAINRETURN
+            ROUTER -.->|Accepted matching continuation only| PHY_NEXT
+            PHY_QUAL -.-> SOLVEREXP
+        end
+
+
+        subgraph V843_CONT["L3-04 — task boundaries and physical result routing"]
+            REALIZE_REQ["RealizationTaskRequest: exact accepted solver assignment / model hash / P / profile / parent/action / budget"]
+            REALIZE_OUT["Realization outcome: PASS physical proposal / scoped conflict / unknown / unsupported / invalid / continuation request<br/>Every attempt returns one terminal envelope"]
+            RESOLVE_REQ["Next admitted domain task request<br/>Dispatch by typed continuation kind: formulation, solve, topology, realization or evaluation<br/>Never execute from a dotted reference"]
+            RECONSTRUCT -->|Materialize reconstruction input| REALIZE_REQ
+            REALIZE_REQ -->|New realization attempt| TASKADMIT
+            TRUSTED -->|Admitted realization task| CODESIGN
+            FITGATE -->|Non-PASS terminal outcome| REALIZE_OUT
+            SNAPREQ -.->|PASS proposal payload reference| REALIZE_OUT
+            PHY_NEXT -->|Continuation outcome| REALIZE_OUT
+            REALIZE_OUT -.->|Actual realization handler payload| DOMAINRETURN
+            ROUTER -->|Accepted matching continuation only| RESOLVE_REQ
+            RESOLVE_REQ -->|New task, dependency and budget gate| TASKADMIT
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-05 — ARCHITECTURAL QUALITY SCIENCE
+    %% -------------------------------------------------
+
+    subgraph EVALUATION["08.7 — L3-05 | ARCHITECTURAL QUALITY EVALUATOR"]
+
+        METRICREG["Versioned Metric Registry<br/>Construct / Formula / Unit<br/>Applicability / Required Inputs<br/>Uncertainty / Validity Evidence<br/>TECHNICAL TARGET: Pin construct, method, unit, sign, fidelity, validation, uncertainty and<br/>comparable scenarios; no arbitrary quality weights"]
+
+        EVALREQ["Evaluation Request<br/>Candidate Hash / Metric Version<br/>Scenario / Fidelity / Required Coverage<br/>TECHNICAL TARGET: Candidate hash, selected metrics, scenario set, method versions, required<br/>coverage and allowed optional work"]
+        EVALPLAN["Metric Execution Plan<br/>Required IDs / Applicability / Fidelity<br/>Fixed methods / Optional metrics distinguished<br/>TECHNICAL TARGET: Resolve required metric IDs and inputs; mark unsupported or N-A explicitly;<br/>fidelity chosen before comparison"]
+
+        SCREEN{"Preliminary Hard Screening<br/>TECHNICAL TARGET: Evaluate necessary hard pre-screen; FAIL only on evidence; unresolved<br/>mandatory check blocks acceptance"}
+
+        subgraph FASTMET["Level 1 — Geometric and Spatial Metrics"]
+            AREAMET["Area Target Deviation<br/>TECHNICAL TARGET: Example area loss Σ_i |A_i−A*_i| / Σ_i A*_i for fixed matched required<br/>spaces; denominator positive; units dimensionless"]
+            EFFMET["Usable Area Efficiency<br/>TECHNICAL TARGET: η=A_usable/A_gross under same approved area definitions; separate from<br/>circulation loss; no double count"]
+            ASPECTMET["Spatial Proportion<br/>TECHNICAL TARGET: For rectangles r=max(w/h,h/w); penalty outside function-specific approved<br/>band; nonrectangular metric requires separate validation"]
+            ADJMET["Required and Preferred Relations<br/>TECHNICAL TARGET: Count required relation violations as hard; optional weighted preferences<br/>separately; only use applicable edges"]
+            CIRCMET["Circulation Ratio<br/>Target Band not Blind Minimization<br/>TECHNICAL TARGET: c=A_circ/A_gross; compare to context-specific target band; lower is not<br/>automatically better"]
+        end
+
+        FASTSHORT["Fast Screening Result<br/>Join required fast metric IDs<br/>Retain diverse candidates; missing stays unknown<br/>TECHNICAL TARGET: Join all required fast metric records; keep diversity; report<br/>incomplete/unknown rather than substituting zero"]
+
+        subgraph HUMANMET["Level 2 — Functional and Human Evaluation"]
+            PATHMET["Navigation Analysis<br/>Graph Path / Free-space Erosion<br/>TECHNICAL TARGET: Compute shortest path on qualified free-space graph; distance in metres;<br/>unreachable distinct from missing geometry"]
+            ACCESSMET["Functional Accessibility<br/>Defined Human Scenarios<br/>TECHNICAL TARGET: For scenario radius r, erode walkable region by r and test connectivity;<br/>only circular clearance proxy, not full accessibility/code proof"]
+            PRIVACY["Privacy Analysis<br/>Guest Routes / Private Zones<br/>TECHNICAL TARGET: Proposed measure: guest path traverses private zones or visibility exposes<br/>private activities; scenario-specific weighted violations; validate with<br/>experts"]
+            VISIBILITY["Visibility / Isovist / Spatial Depth<br/>TECHNICAL TARGET: Sample isovist polygon from observer and opaque barriers; visible<br/>area/occlusion/graph depth; resolution and assumptions pinned"]
+            FURNMET["Furniture Fit<br/>Packing / Clearance / Collision<br/>TECHNICAL TARGET: Fixture footprint inside usable room, no forbidden overlap, clear access and<br/>maneuvering region; missing dimensions blocks required check"]
+            FUNCTIONMET["Activity and Functional Quality<br/>Kitchen / Bath / Bedroom<br/>TECHNICAL TARGET: Evaluate activities against fit, sequence, conflict, simultaneous use and<br/>clearance; report each activity separately"]
+            OPENMET["Door and Window Function<br/>Swing / Host / Clear Passage<br/>TECHNICAL TARGET: Check host, usable clear width, swing and collision; window dimensions and<br/>sill/height only if data available"]
+        end
+
+        subgraph ENVMET["Level 3 — Environmental Performance"]
+            PROXY["2D Environmental Proxy<br/>Facade Contact / Orientation<br/>TECHNICAL TARGET: 2D facade contact length, direction and obstruction hints; explicitly label<br/>proxy; cannot claim illuminance or ventilation rate"]
+            MODEL25["2.5D Input Qualification<br/>Height / Glazing / Obstructions<br/>TECHNICAL TARGET: Require height, glazing/optical data, orientation, climate and obstruction<br/>geometry for relevant simulations; missing data blocks"]
+            DAYLIGHT["Qualified Daylight Simulation<br/>TECHNICAL TARGET: Qualified simulation candidate: Radiance; input geometry, materials,<br/>sky/weather, sensors; report method, uncertainty and units (lux)"]
+            SOLAR["Solar and Shadow Analysis<br/>TECHNICAL TARGET: Geometry + sun position/time + orientation → direct exposure/shadow; actual<br/>solar gain needs material/weather data"]
+            VENT["Ventilation Assessment<br/>TECHNICAL TARGET: Airflow assessment needs opening properties, pressure/temperature and<br/>scenario; 2D opening proxy not physical airflow"]
+            ENERGY["Future Energy Simulation<br/>TECHNICAL TARGET: Future EnergyPlus model with thermal zones, constructions, schedules,<br/>HVAC/weather; calibrate independently"]
+        end
+
+        BUILDABILITY["Constructability Proxy<br/>Wall Length / Shape Complexity<br/>Service Concentration<br/>TECHNICAL TARGET: Proxy wall length, corners and service routing distance; no actual cost<br/>claim without quantities and local rates"]
+
+        ROBUST["Sensitivity and Robustness<br/>Scenario Variation<br/>Perturbation / Stability<br/>TECHNICAL TARGET: Repeat metric evaluation over declared perturbations/scenarios; report<br/>range/variance and hard violations; no probability unless calibrated"]
+
+        EXPERT["Level 4 — Expert Architectural Assessment<br/>Experience / Context / Aesthetics<br/>Professional Judgment<br/>TECHNICAL TARGET: Blind review against fixed rubric and multiple reference solutions; record<br/>disagreement and scope, not unsupported aesthetic certainty"]
+
+        METRICVECTOR["MetricVector<br/>Value / Direction / Unit<br/>Method / Fidelity / Evidence<br/>Uncertainty / Status<br/>TECHNICAL TARGET: One bound record per metric/scenario; values and uncertainty intervals,<br/>status and fidelity; no missing=zero"]
+
+        EVALGATE{"Required Coverage and Comparability<br/>AND applicable required metric IDs and inputs<br/>Same problem / Methods / Scenario / Fidelity<br/>Unknown is not zero / Proxy is not simulation<br/>TECHNICAL TARGET: Required applicable metric IDs complete and comparable; incomplete stays<br/>blocked; hard FAIL not outweighed by quality"}
+
+        EVALRESULT["Comparable Evaluation Record<br/>Candidate Hash / Scenario / Scope<br/>TECHNICAL TARGET: Return comparable objective vector with exact candidate, problem, method and<br/>scenario hashes; not independent compliance approval"]
+
+        EVALBLOCK["Incomplete or Incomparable<br/>Missing Data / Fidelity Mismatch<br/>TECHNICAL TARGET: Return missing/noncomparable IDs and reason; no ranking against fully<br/>evaluated options as if equal"]
+
+        EVALREQ --> EVALPLAN
+        EVALPLAN --> SCREEN
+        EVALPLAN -.-> METRICVECTOR
+
+        SCREEN -->|Preliminary pass| AREAMET
+        SCREEN -->|Preliminary pass| EFFMET
+        SCREEN -->|Preliminary pass| ASPECTMET
+        SCREEN -->|Preliminary pass| ADJMET
+        SCREEN -->|Preliminary pass| CIRCMET
+        SCREEN -->|Missing evidence or non-repairable failure| EVALBLOCK
+        AREAMET --> FASTSHORT
+        EFFMET --> FASTSHORT
+        ASPECTMET --> FASTSHORT
+        ADJMET --> FASTSHORT
+        CIRCMET --> FASTSHORT
+
+        FASTSHORT -->|Applicable metric| PATHMET
+        FASTSHORT -->|Applicable metric| ACCESSMET
+        FASTSHORT -->|Applicable metric| PRIVACY
+        FASTSHORT -->|Applicable metric| VISIBILITY
+        FASTSHORT -->|Applicable metric| FURNMET
+        FASTSHORT -->|Applicable metric| FUNCTIONMET
+        FASTSHORT -->|Applicable metric| OPENMET
+        FASTSHORT --> BUILDABILITY
+
+        FASTSHORT -.->|If requested and qualified| PROXY
+        FASTSHORT -.->|If requested| EXPERT
+        FASTSHORT -.->|If requested| ROBUST
+
+        PROXY -.-> MODEL25
+        MODEL25 -.-> DAYLIGHT
+        MODEL25 -.-> SOLAR
+        MODEL25 -.-> VENT
+        MODEL25 -.-> ENERGY
+
+        FASTSHORT -->|Bound fast metric records| METRICVECTOR
+        PATHMET --> METRICVECTOR
+        ACCESSMET --> METRICVECTOR
+        PRIVACY --> METRICVECTOR
+        VISIBILITY --> METRICVECTOR
+        FURNMET --> METRICVECTOR
+        FUNCTIONMET --> METRICVECTOR
+        OPENMET --> METRICVECTOR
+        PROXY --> METRICVECTOR
+        DAYLIGHT --> METRICVECTOR
+        SOLAR --> METRICVECTOR
+        VENT --> METRICVECTOR
+        ENERGY --> METRICVECTOR
+
+        BUILDABILITY --> METRICVECTOR
+        ROBUST --> METRICVECTOR
+        EXPERT --> METRICVECTOR
+
+        METRICVECTOR --> EVALGATE
+
+        EVALGATE -->|Required checks complete| EVALRESULT
+        EVALGATE -->|Incomplete or incomparable| EVALBLOCK
+
+        METRICREG -.-> EVALREQ
+        METRICREG -.-> FASTMET
+        METRICREG -.-> HUMANMET
+        METRICREG -.-> ENVMET
+
+        subgraph V843_METRICS["L3-05 — operational metric contracts | formulas provisional until calibration"]
+            MET_CONTRACT["MetricSpec=(construct,formula,unit,direction,target band,applicability,inputs,method/fidelity,uncertainty,validity evidence,version)<br/>Output status: VALID / N-A with proof / UNKNOWN / INVALID. Mandatory checks remain separate from soft quality metrics"]
+            MET_AREA["Area deviation f_A=Σ_i w_i abs(A_clear,i−A_target,i)/s_i; fixed positive scales s_i and nonnegative declared weights<br/>Efficiency η=Σ useful clear area/A_envelope; denominator and use classes pinned; report wall and circulation separately"]
+            MET_CIRC["Circulation c=A_circulation/A_envelope; band loss max(0,l−c,c−u) for calibrated context l,u<br/>Path cost f_path=Σ_s p_sΣ_od f_od d_free(o,d), with declared frequencies and scenario weights; unreachable mandatory route is hard failure, not finite penalty"]
+            MET_PRIV["Privacy proxy: weighted exposure of private portals/areas along declared guest routes; visibility intersections or route crossing indicator<br/>Normalize by scenario exposure opportunity; zero opportunities ⇒ N-A/UNKNOWN as appropriate; no universal privacy score"]
+            MET_FUNC["Function: weighted coverage of required activity/equipment/clearance scenarios; each scenario check traceable to predicate and geometric evidence<br/>Mandatory scenario fails independently; optional utility aggregated only with declared weights"]
+            MET_ENV["2D proxy: facade contact/orientation/obstruction descriptor only; no daylight or energy equivalence<br/>Qualified simulation requires height, glazing, material and weather data + method validation; missing inputs ⇒ UNKNOWN"]
+            MET_INTERVAL["Uncertainty: record [lower,upper] only from declared bounds/method; otherwise unknown interval<br/>Compare same P, fidelity, scenario, metric versions. Robust improvement for minimization only if child_upper + δ ≤ parent_lower; overlapping intervals inconclusive"]
+            MET_CAL["Calibration proposal: independently rated plans, explicit rubric and blinded reviewers; assess inter-rater reliability, false accept/reject, construct validity and sensitivity<br/>Check gaming counterexamples; freeze threshold/scale on validation, never on release holdout"]
+            MET_QUAL_GATE{"Metric-use gate<br/>Qualified for scoring only in validated scope and fidelity; unqualified proxy may be reported as diagnostic only<br/>Missing required quality evidence blocks claimed quality scope"}
+            METRICREG -.-> MET_CONTRACT
+            MET_CONTRACT --> MET_AREA
+            MET_CONTRACT --> MET_CIRC
+            MET_CONTRACT --> MET_PRIV
+            MET_CONTRACT --> MET_FUNC
+            MET_CONTRACT --> MET_ENV
+            MET_CONTRACT --> MET_INTERVAL
+            MET_CAL -->|Qualification evidence| MET_QUAL_GATE
+            MET_CONTRACT -.->|Method contract| MET_QUAL_GATE
+            MET_QUAL_GATE -.->|Only qualified score records| METRICVECTOR
+            MET_QUAL_GATE -.->|Required quality evidence absent| EVALBLOCK
+            MET_AREA -.-> AREAMET
+            MET_CIRC -.-> CIRCMET
+            MET_PRIV -.-> PRIVACY
+            MET_FUNC -.-> FUNCTIONMET
+            MET_ENV -.-> PROXY
+            MET_INTERVAL -.->|Comparability requirements| EVALGATE
+            MET_CAL -.-> CALIBRATE
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-06 — CRITICAL REASONING
+    %% -------------------------------------------------
+
+    subgraph CRITIC["08.8 — L3-06 | CRITIC AND CAUSAL DIAGNOSIS"]
+
+        CRITICPORT["Critic Request<br/>Candidate / Metrics / Rationale<br/>TECHNICAL TARGET: Input original P + candidate + bound metric records + defects + rationale;<br/>emit hypotheses and requested experiment, not geometry writes"]
+
+        DEFECT["Structured Defect<br/>Type / Severity / Location<br/>Element IDs / Evidence<br/>TECHNICAL TARGET: Record exact req/metric, observed vs expected, affected elements, severity<br/>and evidence; separate hard violation from quality preference"]
+
+        DEPGRAPH["Dependency Analysis<br/>Element-to-Metric Mapping<br/>Geometry / Topology / Function<br/>TECHNICAL TARGET: Map changes to affected geometry, requirements and metrics; transitive<br/>invalidation closure; compare affected and unchanged controls"]
+
+        CAUSE["Competing Cause Hypotheses<br/>Expected Effects / Confidence<br/>TECHNICAL TARGET: Generate alternative hypotheses: e.g. guest privacy failure due to entry<br/>position, route or door; expected effect and confounders"]
+        FACTORSELECT{"Select Bounded Intervention<br/>Declared factor or explicit experimental design<br/>Fixed problem / Parent hash / Expected effect / Cost<br/>TECHNICAL TARGET: Choose one admissible factor change or declared factorial design; pin<br/>parent, P, methods, budget and other conditions"}
+        INTERVENTIONJOIN{"Matched Intervention Evidence<br/>Parent and child hashes / Same methods and scenarios<br/>Actual factor change / Side effects / Confounders<br/>TECHNICAL TARGET: Require exact matching action/parent/child IDs and scope; incomplete or<br/>confounded evidence marked unknown"}
+
+        INTERVENTION["Controlled Intervention Request<br/>Selected Factor / Fixed Brief<br/>Parent Hash / Budget<br/>TECHNICAL TARGET: Experiment request includes action ID, before hash, controlled factors,<br/>predictions and evaluation protocol"]
+
+        CAUSEEVIDENCE["Measured Intervention Evidence<br/>Actual Parent and Child Metrics<br/>Side Effects / Confounders<br/>TECHNICAL TARGET: Compare actual parent/child geometry and metrics under same method/scenario;<br/>record side effects and deviations"]
+
+        CAUSEREPORT["Cause Assessment<br/>Supported / Refuted / Unknown<br/>TECHNICAL TARGET: Support/refute only tested intervention within scope; do not infer universal<br/>causality from one layout"]
+
+        CRITICPORT --> DEFECT
+        DEFECT --> DEPGRAPH
+        DEPGRAPH --> CAUSE
+        CAUSE --> FACTORSELECT
+        FACTORSELECT -->|Admissible experiment| INTERVENTION
+        FACTORSELECT -->|No justified experiment or exhausted budget| DIAGSTOP
+
+        CAUSEEVIDENCE --> INTERVENTIONJOIN
+        INTERVENTIONJOIN -->|Matched| CAUSEREPORT
+        INTERVENTIONJOIN -->|Missing or unmatched| DIAGSTOP
+    end
+
+    %% -------------------------------------------------
+    %% L3-06 — REPAIR
+    %% -------------------------------------------------
+
+    subgraph REPAIR["08.9 — L3-06 | EXECUTABLE REPAIR"]
+
+        GEOMOPS["Geometry Operators<br/>Move / Resize / Reshape / Offset<br/>TECHNICAL TARGET: Move/resize with bounded δ and retained element identity; re-solve affected<br/>constraints; reject overlap/containment violation"]
+
+        TOPOOPS["Topology Operators<br/>Swap / Reconnect / Reorder<br/>TECHNICAL TARGET: Swap/reconnect/merge/split only when original program permits; recompile<br/>affected graph and geometry"]
+
+        OPENOPS["Opening Operators<br/>Relocate / Adjust Swing<br/>Improve Clearance<br/>TECHNICAL TARGET: Relocate host interval or change swing; check width, collisions,<br/>connectivity and impact on privacy"]
+
+        FUNCOPS["Functional Operators<br/>Furniture / Equipment<br/>Activity-Space Reassignment<br/>TECHNICAL TARGET: Rearrange equipment or permitted activity allocation; respect clearances,<br/>compatibility and original function"]
+
+        STRATOPS["Strategy Operators<br/>Change Zoning / Circulation<br/>Regenerate Family<br/>TECHNICAL TARGET: Select alternative zoning/circulation topology within same P; new strategy<br/>hash and recompilation"]
+
+        REPAIRSPEC["RepairAction<br/>Target IDs / Preconditions<br/>Parameters / Expected Improvement<br/>TECHNICAL TARGET: action=(operator,target_ids,params,preconditions,parent_hash,predicted_delta,budget);<br/>never direct mutation"]
+        OPSELECT{"Select Repair Operator<br/>Supported cause or declared exploratory action<br/>Exact parent / Scope / Preconditions / Cost<br/>TECHNICAL TARGET: Select only justified repair or explicitly exploratory action with exact<br/>target/parent and remaining budget"}
+
+        IMPACT["Impact Analysis<br/>Affected Constraints / Metrics<br/>Side Effects / Cost<br/>TECHNICAL TARGET: Compute dependency closure, expected benefit and hard constraint risk;<br/>invalidate affected evidence; cost estimate not proof"]
+
+        REPAIRGATE{"Applicable Repair?<br/>Original Brief Preserved<br/>TECHNICAL TARGET: Authority ∧ preconditions ∧ same P ∧ admissible scope/budget; reject<br/>unauthorized change"}
+
+        REVREQ["Revision Request<br/>Parent Snapshot / RepairAction<br/>Problem Hash / Budget<br/>TECHNICAL TARGET: Typed child-generation task; exact parent and action; new attempt and<br/>immutable child ID"]
+
+        REGENERATE["Execute Authorized Repair<br/>Create New Child Proposal<br/>TECHNICAL TARGET: Apply action to copy, recompile/re-solve if needed; invariant checks; emit<br/>child proposal or typed failure<br/>V8.4.3 CONTRACT: Return typed repair plan; local pure edit or next FormulationRequest. Never directly emit a candidate before fit checks; preserve parent and original ProblemSpec hashes."]
+
+        GEOMOPS --> REPAIRSPEC
+        TOPOOPS --> REPAIRSPEC
+        OPENOPS --> REPAIRSPEC
+        FUNCOPS --> REPAIRSPEC
+        STRATOPS --> REPAIRSPEC
+
+        REPAIRSPEC --> IMPACT
+        IMPACT --> REPAIRGATE
+
+        REPAIRGATE -->|Allowed| REVREQ
+        REPAIRGATE -->|Rejected or unsupported| DIAGSTOP
+
+        subgraph V843_REPAIR["L3-06 — bounded repair planning and execution contracts"]
+            REPAIR_PLAN["RepairPlan=(P hash,parent hash,action ID,affected closure,fixed vars,free vars,preconditions,cost,method,expected metric delta)<br/>Compute dependency closure from host/geometry/topology/metric graph; no mutation of approved pointer"]
+            REPAIR_ROUTE{"Classify repair<br/>Pure local geometry edit / affected local re-solve / topology or strategy recompile / cannot represent<br/>Never relax mandatory requirement; all changes create child lineage"}
+            LOCAL_EDIT["Apply pure edit on isolated immutable copy; validate host references and geometry; return physical-fit request with action ID"]
+            REPAIR_CONT["Continuation proposal with parent/action correlation and exact fixed/free sets<br/>Topology change returns to checked graph generation; geometric change returns to formulation; Coordinator admits each task after current attempt settled"]
+            REPAIR_RESULT_JOIN{"Join repair result<br/>Matching parent/action/P hashes + all affected constraints + physical fit result<br/>No child on failure; unknown kept separate"}
+            INTERVENTION_PROTOCOL["Intervention design: declare factor, baseline, expected metric direction and minimum practical effect; same scenario, metric versions and budget; report all other changes<br/>If changes confounded, evidence is exploratory not causal proof"]
+            REPAIR_STOP["Stop on budget/deadline/cancel, repeated signature, no legal action, stagnation or unresolved required scope; preserve last verified parent and typed failure"]
+            REGENERATE --> REPAIR_PLAN
+            REPAIR_PLAN --> REPAIR_ROUTE
+            REPAIR_ROUTE -->|Pure local edit| LOCAL_EDIT
+            REPAIR_ROUTE -->|Local solve or topology recompile| REPAIR_CONT
+            REPAIR_ROUTE -->|Unsupported or exhausted| REPAIR_STOP
+            LOCAL_EDIT -.->|Proposed local child evidence reference| REPAIR_RESULT_JOIN
+            LOCAL_EDIT -->|Submit physical realization continuation| REPAIR_CONT
+            REPAIR_CONT -.->|Continuation payload only| DOMAINRETURN
+            ROUTER -.->|Accepted continuation proposal| REPAIR_CONT
+            REPAIR_CONT -.->|New pinned formulation input only| FORMREQ
+            REPAIR_CONT -.->|Topology request input only| GRAM_FRONTIER
+            FITGATE -->|Matching physical PASS for repair candidate| REPAIR_RESULT_JOIN
+            REPAIR_RESULT_JOIN -->|Local child only after fit and invariant checks| SNAPREQ
+            REPAIR_RESULT_JOIN -->|Failed, missing or mismatched| REPAIR_STOP
+            FACTORSELECT -.-> INTERVENTION_PROTOCOL
+            INTERVENTION_PROTOCOL -.->|Qualified experiment plan| INTERVENTION
+            REPAIR_STOP --> DIAGSTOP
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% L3-07 — OPTIMIZATION AND REFINEMENT
+    %% -------------------------------------------------
+
+    subgraph REFINE["08.10 — L3-07 | REFINEMENT AND OPTIMIZATION"]
+
+        OBJECTIVECOMP["Multi-objective Comparison<br/>Pareto / Lexicographic<br/>Epsilon-constraint / Authorized Weights<br/>TECHNICAL TARGET: Pareto: A dominates B iff all comparable minimization costs A_i≤B_i and at<br/>least one strict; uncertain comparisons marked unresolved"]
+
+        REVRESULT["Revision Evaluation Record<br/>Parent and child hashes / Action ID / Problem hash<br/>Matched metric and scenario versions<br/>TECHNICAL TARGET: Bind parent/child/action/method/scenario hashes; evaluate both under<br/>comparable conditions before delta"]
+
+        DELTA["Before-After Comparison<br/>Metric Changes / Uncertainty<br/>Hard Constraint Regression<br/>TECHNICAL TARGET: Δ_i=f_i(child)−f_i(parent); account uncertainty/meaningful difference; any<br/>new mandatory violation is regression"]
+
+        KEEP{"Retention Decision<br/>Improvement / Useful Trade-off<br/>Regression / Incomparable<br/>TECHNICAL TARGET: Reject hard regression; retain provisionally evaluated improvement or authorized<br/>nondominated trade-off; unknown/incomparable not falsely better<br/>V8.4.3 CONTRACT: Retention here is provisional EVALUATED only. Promotion to VERIFIED requires independently accepted PASS and matching evaluation; compare same metric versions."}
+
+        ARCHIVE["Bounded Candidate Archive<br/>Separate proposed / Evaluated / Verified states<br/>Pareto / Best-so-far / Diversity<br/>No release or compliance claim<br/>TECHNICAL TARGET: Bounded archive stores distinct proposed/evaluated/verified states;<br/>Pareto/diversity only among comparable valid records; verified scope<br/>explicit<br/>V8.4.3 CONTRACT: Key=(problem hash,candidate hash,scope,metric manifest,checker manifest). State transitions PROPOSED→EVALUATED→VERIFIED only with matching evidence. Invalid or stale excluded from release."]
+
+        VISITED["Visited Signatures<br/>Problem / Strategy / Candidate<br/>TECHNICAL TARGET: Key includes P, strategy, geometry and method versions; prevent cycles<br/>without dropping meaningful alternatives"]
+
+        PROGRESS["Measured Search Progress<br/>Quality Gain / Stagnation<br/>Unresolved Defects<br/>TECHNICAL TARGET: Track gain over reference, valid unique candidates, unresolved defects,<br/>budget and stagnation; thresholds predeclared"]
+
+        NEXT["Next Task Proposal or Stop<br/>Expected Benefit / Resource Cost<br/>TECHNICAL TARGET: Return next bounded task or stop reason; no endless self-improvement loop;<br/>best known candidate may be partial"]
+
+        OBJECTIVECOMP -->|Comparable eligible record| ARCHIVE
+
+        REVRESULT --> DELTA
+        DELTA --> KEEP
+
+        KEEP -->|Comparable improvement or authorized trade-off| ARCHIVE
+        KEEP -->|Hard regression / Incomparable / No gain| PROGRESS
+
+        ARCHIVE --> VISITED
+        VISITED --> PROGRESS
+        PROGRESS --> NEXT
+
+        subgraph V843_OPT["L3-07 — multiobjective search and verified archive lifecycle"]
+            OPT_VECTOR["Minimize vector f=(area deviation, circulation band loss, path cost, privacy exposure, functional penalty, qualified environmental/cost terms)<br/>Hard predicates are feasibility gates, never traded for score. Unknown required metric excludes comparable quality claim"]
+            OPT_DOM["Pareto: a dominates b iff all same-scope comparable f_i(a)≤f_i(b) and at least one strict improvement; with uncertainty use conservative interval dominance<br/>No dominance asserted for missing/incomparable dimensions"]
+            OPT_POLICY["Selection policy: first hard validity and required coverage; then authorized lexicographic priorities or epsilon constraints; weighted score only with fixed normalized scales and explicit weights<br/>Keep nondominated alternatives and show trade-offs; no automatic arbitrary winner"]
+            OPT_LOOP["Bounded search: initialize qualified baseline families, pop frontier by expected gain/cost and novelty; submit task; record result; add admissible local/strategy actions<br/>Archive cap, visited key, deadline, stagnation, deterministic seed; checkpoint after accepted results"]
+            ARCHIVE_VERIFY_READY{"Provisional evaluated candidate eligible for verification?<br/>Exact P/candidate/evaluation scope, no known mandatory failure; dedup attempt by hash and checker manifest"}
+            VERIFIED_JOIN{"Verified-quality promotion join<br/>AND accepted independent PASS + exact accepted comparable evaluation + same P, candidate, scope, versions<br/>Technical-only PASS may be displayed separately; never call it comparable architectural quality"}
+            VERIFIED_ARCHIVE["Verified candidate archive<br/>Immutable joined evidence, verified scope and metric limitations; retain nondominated set per comparison context; no professional/release claim"]
+            OPT_QUAL["Compare baseline CP-SAT families, bounded local search and qualified LNS/other methods at matched resources<br/>Measure verified feasible fraction, nondominated coverage, diversity, time/RAM and failure distribution"]
+            OBJECTIVECOMP -.->|Comparison contract| OPT_VECTOR
+            OPT_VECTOR --> OPT_DOM
+            OPT_DOM --> OPT_POLICY
+            OPT_POLICY --> OPT_LOOP
+            OPT_LOOP -.->|Proposed policy| SEARCHPOL
+            ARCHIVE --> ARCHIVE_VERIFY_READY
+            ARCHIVE_VERIFY_READY -->|Eligible new candidate| VERIFYTASK
+            ARCHIVE_VERIFY_READY -->|Ineligible, already checked or budget exhausted| PROGRESS
+            VERIFIED -->|Accepted independent PASS| VERIFIED_JOIN
+            EVALRESULT -.->|Accepted matching comparable evaluation reference| VERIFIED_JOIN
+            ROUTER -.->|Accepted matching evidence identity| VERIFIED_JOIN
+            VERIFIED_JOIN -->|All required evidence matches| VERIFIED_ARCHIVE
+            VERIFIED_JOIN -->|Missing or incomparable quality evidence| EVALBLOCK
+            VERIFIED_ARCHIVE -->|Quality-scoped verified options| SHORTLIST
+            OPT_QUAL -.-> SEARCH_EXP
+        end
+
+    end
+
+    %% -------------------------------------------------
+    %% CAD AND BIM ADAPTERS
+    %% -------------------------------------------------
+
+    subgraph CAD["08.11 — CAD / BIM DOMAIN ADAPTERS"]
+
+        CADPORT["CADBIMPort<br/>Exact Model / Destination<br/>Approved Operation<br/>TECHNICAL TARGET: prepare_mapping(model_hash,target_state,format,scope) -&gt; read-only<br/>mapping and loss proposal; execution separate"]
+
+        MAPMODEL["Model Mapping<br/>Stable IDs / Units / Coordinates<br/>Elements / Properties<br/>TECHNICAL TARGET: Map SI/frame, stable IDs, spaces/walls/openings, layer/properties to target<br/>schema; report every required unsupported mapping"]
+
+        DXFOUT["DXF / SVG / JSON Exporters<br/>ezdxf<br/>TECHNICAL TARGET: DXF: layers/entities/units/stable IDs; SVG visual preview, JSON canonical<br/>interchange; generate only in authorized execution task"]
+
+        ACAD["AutoCAD Adapter<br/>Native DWG / COM / XData<br/>TECHNICAL TARGET: DWG via qualified Windows COM bridge; target document identity, XData IDs,<br/>read-back and uncertainty reconciliation"]
+
+        REVIT["Future Revit 2024 Adapter<br/>Native Elements / Transactions<br/>TECHNICAL TARGET: Future native Revit elements; levels/wall types/hosted openings;<br/>transactions and mapping qualification required"]
+
+        IFC["Future IFC Adapter<br/>IfcOpenShell / Spatial Structure<br/>TECHNICAL TARGET: Future IFC mapping: site/building/storey/spaces/elements, placements,<br/>relationships; IDS verifies information requirements, not all geometry"]
+
+        LOSS["Mapping Loss Report<br/>Unsupported Elements<br/>Missing Semantics<br/>TECHNICAL TARGET: Per required field/element mapping status exact/approximate/missing/unknown;<br/>required loss blocks, optional loss disclosed"]
+
+        CADREQ["Typed Artifact Operation<br/>Model Hash / Destination<br/>Operation / Approval / Idempotency<br/>TECHNICAL TARGET: Operation ID, exact plan/preview/model hash, destination state, approval,<br/>idempotency and permitted format; no stale execution"]
+
+        CADPORT -->|Read-only mapping preparation| MAPMODEL
+
+        MAPMODEL -.->|Read-only adapter capability and mapping analysis| DXFOUT
+        MAPMODEL -.->|Read-only adapter capability and mapping analysis| ACAD
+        MAPMODEL -.-> REVIT
+        MAPMODEL -.-> IFC
+
+        MAPMODEL --> LOSS
+
+        DXFOUT -.->|Capability mapping reference only| MAPMODEL
+        ACAD -.->|Capability mapping reference only| MAPMODEL
+        REVIT -.->|Conditional mapping capability reference| MAPMODEL
+        IFC -.->|Conditional mapping capability reference| MAPMODEL
+    end
+
+    %% -------------------------------------------------
+    %% DOMAIN DATAFLOW
+    %% -------------------------------------------------
+
+    DESIGNPORT -.->|No direct invocation; contract reference| FACTS
+
+    COMPUTABLEKNOW -.->|Only pinned applicable knowledge; no change to frozen problem| PREDICATES
+    COMPUTABLEKNOW -.->|Versioned knowledge input| FACTS
+
+    ABSIR -.->|Accepted immutable input reference only| FACTS
+
+    RATIONALE -.->|Accepted reasoning input reference only| CONCEPT
+
+    SIGNATURE -.->|Accepted topology input reference only| FAMILY
+
+    DESIGNTASK -.->|Requested profile and strategy reference; not execution| FORMREQ
+
+    HARDINV -.->|Original predicates for typed compilation| FORMJOIN
+    CONDPRED -.->|Applicable conditional predicates| FORMJOIN
+
+    OBJSEM --> VALIDMETRIC
+    METRICREG -.-> VALIDMETRIC
+
+    ABSIR -.->|Pinned abstract problem| FORMJOIN
+    SIGNATURE -.->|Exact checked strategy and topology reference| FORMJOIN
+    STRATEGY -.->|Pinned strategy input| FORMJOIN
+    TOPOLOGY -.->|Pinned topology hypothesis| FORMJOIN
+    TRACEMAP -.-> COVERAGE
+    INDCHECKSPEC --> COMPGATE
+
+    ABSGATE -->|Not ready| STATUS
+    COVERAGE -->|Insufficient coverage| STATUS
+    COVERAGE -.->|Blocked coverage evidence| FORMREPORT
+    COMPGATE -->|Not ready| STATUS
+
+    PACKAGE --> ENGINESELECT
+
+    GEOCONFLICT --> STATUS
+    DIAGSTOP -.->|Typed partial or terminal outcome| AGG
+
+    PREFSPEC --> OBJECTIVECOMP
+
+    EVALRESULT -->|Initial candidate| OBJECTIVECOMP
+    EVALRESULT -->|Revision candidate| REVRESULT
+    REVRESULT -.->|If bound to declared intervention| CAUSEEVIDENCE
+
+    EVALRESULT --> CRITICPORT
+    CAUSEREPORT --> OPSELECT
+    OPSELECT -->|No justified action| DIAGSTOP
+
+    SCREEN -->|Proven repairable defect| DEFECT
+
+    OPSELECT -->|Selected operator| GEOMOPS
+    OPSELECT -->|Selected operator| TOPOOPS
+    OPSELECT -->|Selected operator| OPENOPS
+    OPSELECT -->|Selected operator| FUNCOPS
+    OPSELECT -->|Selected operator| STRATOPS
+
+    REGENERATE -.->|Forbidden as execution shortcut; result schema reference| SNAPREQ
+
+    VISITED -.-> DEDUP
+
+end
+
+%% =====================================================
+%% CROSS-MODULE SCIENTIFIC PORTS
+%% =====================================================
+
+RULES -.-> SITERULE
+APPLICABLE -.->|Draft only; newly discovered facts require explicit revision| REQ
+
+PROBLEM -.->|Pinned input to admitted abstract formulation| DESIGNDOMAIN
+PROBLEM -.->|Pinned input to admitted abstract formulation| PREDICATES
+PROBLEM -.->|Pinned input to admitted abstract formulation| OBJSEM
+PROBLEM -.->|Pinned input to admitted abstract formulation| UNKNOWNMODEL
+
+TRUSTED -->|Abstract formulation task| DESIGNPORT
+TRUSTED -->|Admitted formulation task| FORMREQ
+
+RECOMP --> TASKADMIT
+DESIGNTASK --> TASKADMIT
+SOLVEREQ --> TASKADMIT
+NEURALREQ --> TASKADMIT
+
+ROUTER -->|Solver result| SOLVEOUT
+ROUTER -->|Neural proposal result| NEURAL
+
+HYBRID -->|Bounded compilation proposal| TASKADMIT
+
+MISSING --> CLARIFY
+REQUIRECHANGE --> NEWREV
+
+GEOCONFLICT -.->|Evidence for alternative topology| SEARCHPOL
+
+SNAPREQ -.->|Candidate proposal handler payload| DOMAINRETURN
+ROUTER -->|Accepted matching candidate proposal only| PROPOSAL
+
+CANDIDATE -->|Evaluation task request| TASKADMIT
+TRUSTED -->|Admitted evaluation task| EVALREQ
+
+AREAVIEW -.-> AREAMET
+AREAVIEW -.-> EFFMET
+
+ADJGRAPH -.-> ADJMET
+ACCESSGRAPH -.-> PATHMET
+NAVGRAPH -.-> PATHMET
+NAVGRAPH -.-> ACCESSMET
+VISGRAPH -.-> PRIVACY
+VISGRAPH -.-> VISIBILITY
+
+ENVDATA -.-> MODEL25
+SITEFRAME -.-> PROXY
+CLIMATE -.-> MODEL25
+
+EVALBLOCK -.->|Domain record bound to accepted attempt| AGG
+
+DEFECT --> ISSUES
+
+INTERVENTION --> TASKADMIT
+TRUSTED -->|Admitted intervention or repair| REGENERATE
+
+ROUTER -->|Matching evaluated intervention evidence| CAUSEEVIDENCE
+
+REVREQ --> TASKADMIT
+
+NEXT --> SEARCHCHECKPOINT
+
+LEDGER -.-> SEARCHPOL
+
+%% =====================================================
+%% 09 — STRUCTURAL ENGINEERING
+%% =====================================================
+
+subgraph M09["09 — STRUCTURAL ENGINEERING | FUTURE QUALIFIED DOMAIN"]
+
+    ENGPORT["09.1 EngineeringAnalysisPort<br/>TECHNICAL TARGET: Future qualified structural analysis; separate licensed engineer review and<br/>declared code/loads"]
+
+    PHYSICALMAP["09.2 Physical-to-Analytical Mapping<br/>Stable IDs / Geometry / Units<br/>TECHNICAL TARGET: Map approved physical elements to nodes/members/shells and local axes;<br/>record offsets and mapping loss"]
+
+    ANALYTICAL["09.3 Analytical Model<br/>Nodes / Members / Slabs<br/>Sections / Materials / Supports<br/>TECHNICAL TARGET: Nodes and DOFs, member connectivity, section/material, supports and<br/>stiffness assumptions; validate connectivity"]
+
+    LOADS["09.4 Loads and Combinations<br/>Applicable Code / Assumptions<br/>Load Path<br/>TECHNICAL TARGET: Define loads, load combinations and code edition by qualified engineer; no<br/>invented default safety basis"]
+
+    SOLVERSTRUCT["09.5 Structural Solver Selection<br/>TECHNICAL TARGET: Select qualified analysis method and adapter; linear stiffness example K u =<br/>F only under appropriate assumptions"]
+
+    ETABS["09.6 ETABS Adapter<br/>TECHNICAL TARGET: Qualified adapter must verify model, units, load cases and results via<br/>actual application; future"]
+    SAFE["09.7 SAFE Adapter<br/>TECHNICAL TARGET: Qualified slab/foundation analysis adapter; boundary/support/soil<br/>assumptions need professional evidence; future"]
+
+    ENGREQ["09.8 Typed Structural Request<br/>Analytical Model Hash<br/>Scope / Budget / Permissions<br/>TECHNICAL TARGET: Exact analytical model hash, loads, scope, tool version, permissions and<br/>resource lease"]
+
+    ENGRESULT["09.9 Structural Results<br/>Forces / Displacements<br/>Utilization / Evidence<br/>TECHNICAL TARGET: Return load-case/result IDs, displacement, member force, utilization and<br/>convergence/status; not self-certifying design"]
+
+    STRUCTCHECK["09.10 Engineering Assessment<br/>Model Validity / Load Assumptions<br/>Independent Checks / Review<br/>TECHNICAL TARGET: Independent load path, equilibrium, model assumptions and applicable code<br/>checks; licensed review required for real use"]
+
+    CROSSDISC["09.11 Cross-discipline Coordination<br/>Clash / Clearance / Penetration<br/>TECHNICAL TARGET: Check geometry intersection, clearance, conflicts and discipline ownership;<br/>no automatic structural edits"]
+
+    ENGCHANGE["09.12 Engineering Change Proposal<br/>Impact / Issue / Engineer Review<br/>TECHNICAL TARGET: Propose changes with impacted architectural/structural requirements; require<br/>authorized revision and recheck"]
+
+    MEP["Future MEP Domain<br/>Ownership and Interfaces Require ADR<br/>TECHNICAL TARGET: Future discipline ports and responsibility allocation via ADR; no current<br/>capability implied"]
+
+    ENGPORT --> PHYSICALMAP
+    PHYSICALMAP --> ANALYTICAL
+    ANALYTICAL --> LOADS
+    LOADS --> SOLVERSTRUCT
+
+    SOLVERSTRUCT --> ETABS
+    SOLVERSTRUCT --> SAFE
+
+    ETABS --> ENGREQ
+    SAFE --> ENGREQ
+
+    ENGRESULT --> STRUCTCHECK
+    STRUCTCHECK --> CROSSDISC
+
+    MEP -.-> CROSSDISC
+
+    CROSSDISC --> ENGCHANGE
+end
+
+TRUSTED -.->|Qualified engineering task| ENGPORT
+ENGREQ --> TASKADMIT
+
+ROUTER -->|Matching structural result| ENGRESULT
+
+ENGCHANGE --> ISSUES
+ENGCHANGE --> PROPOSAL
+
+%% =====================================================
+%% EXTERNAL ENGINE EXECUTION
+%% =====================================================
+
+subgraph EXTERNAL["EXTERNAL ENGINE AND APPLICATION CAPABILITIES"]
+
+    ENGINECALL["Capability-specific Execution<br/>Exactly One Selected Operation<br/>TECHNICAL TARGET: Exactly one admitted capability operation; executable/path/version checked;<br/>result bound to task"]
+
+    ORTOOLS["OR-Tools CP-SAT<br/>TECHNICAL TARGET: CP-SAT integer model; FEASIBLE vs OPTIMAL vs INFEASIBLE vs UNKNOWN vs<br/>MODEL_INVALID; limited scope"]
+    SHAPELY["Shapely / Computational Geometry<br/>TECHNICAL TARGET: Geometry engine for validity, intersections, unions, buffers and distances;<br/>numeric precision policy and independent checks"]
+    EZDXF["ezdxf / DXF Tools<br/>TECHNICAL TARGET: DXF parser/writer; explicit units, entity mapping and read-back verification"]
+
+    SAMPLETOOLS["Experimental Connections<br/>IfcOpenShell / aeclib<br/>TECHNICAL TARGET: Sample connectivity evidence only; adapter qualification and rights required<br/>before product use"]
+
+    TEXTFLOOR["Text2Floorplan<br/>Research Proposal Generator<br/>TECHNICAL TARGET: Research proposal generation; semantics/void/site conversion limitations;<br/>independent constraint checking mandatory"]
+
+    OTHERMODELS["FLOORA / HouseDiffusion<br/>Graph2Plan / Other Research Candidates<br/>TECHNICAL TARGET: Research candidates only; availability, weights, licensing and local<br/>resource feasibility not asserted"]
+
+    LOCALAI["Optional Qualified Local AI<br/>TECHNICAL TARGET: Optional qualified local model; versioned prompt/schema; no paid API<br/>fallback"]
+
+    SIMULATION["Qualified Simulation Candidates<br/>Radiance / Ladybug / Honeybee<br/>EnergyPlus<br/>TECHNICAL TARGET: Candidate physics engines; qualification requires inputs, fidelity, method<br/>and benchmark; not assumed installed"]
+
+    APPCALL["Exact Authorized Application Operation<br/>TECHNICAL TARGET: Actual approved app operation with exact document target and operation ID;<br/>check authority immediately before effect"]
+
+    AUTOAPP["AutoCAD<br/>TECHNICAL TARGET: Native AutoCAD execution only in qualified environment; compare actual DWG<br/>read-back against expected mapping"]
+    REVITAPP["Revit 2024<br/>TECHNICAL TARGET: Future Revit native transactions; qualify exact version and element mapping<br/>before enabled"]
+    ETABSAPP["ETABS<br/>TECHNICAL TARGET: Future structural application; qualified adapter and engineer-reviewed scope"]
+    SAFEAPP["SAFE<br/>TECHNICAL TARGET: Future foundation/slab application; qualified adapter and engineer-reviewed<br/>scope"]
+
+    RAWRESULT["Actual Tool Result<br/>Output / Files / Status<br/>Usage / Execution Manifest<br/>TECHNICAL TARGET: Actual bytes/document state, status, output hashes, usage and error;<br/>quarantine before acceptance"]
+
+    ENGINECALL -->|Selected CP-SAT operation| ORTOOLS
+    ENGINECALL -->|Selected geometry operation| SHAPELY
+    ENGINECALL -->|Selected DXF operation| EZDXF
+
+    ENGINECALL -.-> SAMPLETOOLS
+    ENGINECALL -.-> TEXTFLOOR
+    ENGINECALL -.-> OTHERMODELS
+    ENGINECALL -.-> LOCALAI
+    ENGINECALL -.-> SIMULATION
+
+    APPCALL -->|Selected AutoCAD operation| AUTOAPP
+    APPCALL -.-> REVITAPP
+    APPCALL -.-> ETABSAPP
+    APPCALL -.-> SAFEAPP
+
+    ORTOOLS --> RAWRESULT
+    SHAPELY --> RAWRESULT
+    EZDXF --> RAWRESULT
+
+    SAMPLETOOLS --> RAWRESULT
+    TEXTFLOOR --> RAWRESULT
+    OTHERMODELS --> RAWRESULT
+    LOCALAI --> RAWRESULT
+    SIMULATION --> RAWRESULT
+
+    AUTOAPP --> RAWRESULT
+    REVITAPP --> RAWRESULT
+    ETABSAPP --> RAWRESULT
+    SAFEAPP --> RAWRESULT
+end
+
+WORKER --> ENGINECALL
+BRIDGE -.->|No direct call; actual fence required| APPCALL
+
+RAWRESULT --> QUAR
+
+%% =====================================================
+%% 10 — INDEPENDENT VERIFICATION
+%% L3-08
+%% =====================================================
+
+subgraph M10["10 — INDEPENDENT VERIFICATION | L3-08"]
+
+    PREPORT["10.1 Design Verification Request<br/>Candidate Hash / Original Problem<br/>Required Check Matrix / Scope<br/>TECHNICAL TARGET: Verify exact candidate against original confirmed P, independent scope and<br/>pinned method registry"]
+    CHECKREG["Independent Versioned Check Registry<br/>Method / Requirement semantics / Scope / Validity<br/>TECHNICAL TARGET: Approved independent check methods, applicable predicates, evidence<br/>requirements and version; avoid common-mode compiler errors"]
+    CHECKSPECPLAN["Independent Verification Scope Planner<br/>Original ProblemSpec and approved check registry<br/>No compiler-derived assertions<br/>TECHNICAL TARGET: Build required check matrix from original semantics and intended use,<br/>including manual/unknown paths"]
+    CHECKPLAN["Candidate Check Plan<br/>Freeze required check IDs and applicability<br/>Candidate hash / Problem hash / Method version<br/>TECHNICAL TARGET: Bind every check ID to candidate and exact applicability evidence; do not<br/>execute inapplicable checks as PASS"]
+
+    PREFREEZE["Frozen Verification Subject<br/>Model / Problem / Rule Versions<br/>TECHNICAL TARGET: Freeze model and requirement versions, scope, numerical policy and checker<br/>methods; reject stale refs"]
+
+    subgraph PRECHECKS["10.2 — Independent Design Verification"]
+
+        VSCHEMA["Schema / Identity / References<br/>TECHNICAL TARGET: Validate schema, unique IDs, reference integrity and canonical hashes; no<br/>mutable payload after freeze"]
+
+        VGEO["Independent Geometry<br/>Exact Shoelace / Fraction<br/>Shapely Cross-check<br/>Area / Bounds / Overlap<br/>TECHNICAL TARGET: Independent polygon shoelace area (1/2)|Σ(x_i y_i+1−x_i+1 y_i)|; verify<br/>containment/intersection with separate geometry methods"]
+
+        VAREA["Area Accounting Verification<br/>Net / Gross / Walls / Voids<br/>TECHNICAL TARGET: Check disjoint area categories and gross accounting; compare declared and<br/>recomputed net/gross areas; voids explicit"]
+
+        VTOPO["Independent Topology<br/>Relations / Shared Interface<br/>TECHNICAL TARGET: Reconstruct adjacency from geometry and valid wall interfaces; compare<br/>required typed relations; point touch insufficient"]
+
+        VACCESS["Physical Access Verification<br/>Passage / Free Space / Connectivity<br/>TECHNICAL TARGET: Reconstruct usable hosted openings and free-space paths; graph path alone<br/>insufficient; scenario scope explicit"]
+
+        VHARD["Original Requirement Verification<br/>Not Compiler Assertions<br/>TECHNICAL TARGET: Evaluate original applicable requirement predicates independently; do not<br/>rely on solver flags or evaluator score"]
+
+        VRULE["Applicable Regulatory Checks<br/>Source / Edition / Clause<br/>TECHNICAL TARGET: Check authoritative applicable clause/edition and exception evidence;<br/>unknown jurisdiction or interpretation blocks claim"]
+
+        VNUM["Numerical Robustness<br/>Tolerance / Quantization<br/>Boundary Cases<br/>TECHNICAL TARGET: Test boundary conditions, grid-induced collapse, perturbation and tolerance;<br/>no hidden relaxation of hard limits"]
+
+        VSTRUCT["Applicable Structural Verification<br/>TECHNICAL TARGET: Only applicable qualified structural checks and engineer evidence;<br/>out-of-scope recorded explicitly"]
+
+        VEVIDENCE["Evidence Integrity<br/>Subject Hash / Method Version<br/>Traceability<br/>TECHNICAL TARGET: Validate evidence hashes, method version, provenance and subject binding;<br/>stale or absent evidence blocks"]
+    end
+
+    PREAGG["10.3 Required Check Matrix Aggregation<br/>AND all required check IDs exactly once<br/>Same request / Candidate / Problem / Methods<br/>Missing or unknown blocks / N-A requires evidence<br/>TECHNICAL TARGET: Required IDs exactly once, matched request/model/problem/method; any proven<br/>hard violation FAIL; unknown/missing BLOCKED"]
+
+    PREDEC{"10.4 Design Verdict<br/>All Mandatory Checks PASS<br/>or Authorized N-A<br/>TECHNICAL TARGET: PASS iff every required applicable check PASS and every N-A evidenced;<br/>report scope; FAIL/BLOCKED remain distinct"}
+
+    PREREPORT["PreExportReport<br/>PASS within Exact Checked Scope<br/>TECHNICAL TARGET: Versioned design verification report, exact model hash, matrix and<br/>limitations; not permit or professional approval"]
+
+    PREFAIL["Design FAIL<br/>Proven Violation<br/>TECHNICAL TARGET: Proven violation with predicate, element, measured value and evidence;<br/>eligible repair only within same P"]
+
+    PREBLOCK["Design BLOCKED<br/>Missing Evidence or Applicability<br/>TECHNICAL TARGET: Missing applicability or evidence; route clarification/qualified check; no<br/>release"]
+
+    POSTPORT["10.5 Artifact Verification Request<br/>Exact Model + Actual Artifact Hash<br/>Operation / Destination / Scope<br/>TECHNICAL TARGET: Actual artifact hash and expected model/operation plan, independent<br/>read-back checks, target state and scope"]
+
+    subgraph POSTCHECKS["10.6 — Independent Artifact Verification"]
+
+        REOPEN["Actual File Reopen<br/>Independent Read-back<br/>TECHNICAL TARGET: Read actual persisted file/document; no verification of in-memory intended<br/>export alone"]
+
+        GEOCOMP["Geometry Equivalence<br/>Units / Coordinates / Tolerance<br/>TECHNICAL TARGET: Normalize units/frame; compare matching element geometry, distances/areas<br/>within approved tolerance; missing element fails"]
+
+        SEMCOMP["Semantic Equivalence<br/>Stable IDs / Properties / Relations<br/>TECHNICAL TARGET: Match stable IDs, element types, required properties and relationships;<br/>record unrepresented semantics"]
+
+        LOSSCHK["Mapping Loss and Required Coverage<br/>TECHNICAL TARGET: Compare planned vs actual mapping and required coverage; unexpected required<br/>loss fails; optional disclosed loss only"]
+
+        IFCCHK["IFC Schema / IDS<br/>Information Compliance<br/>TECHNICAL TARGET: Validate IFC syntax/schema and IDS requirements where applicable; not full<br/>structural/geometric verification"]
+
+        CLASHCHK["Applicable Clash / Clearance<br/>TECHNICAL TARGET: Intersection and clearance predicates under applicable discipline and<br/>approved tolerances; unknown geometry blocks"]
+
+        ARTVERIFY["Artifact Integrity / Provenance<br/>TECHNICAL TARGET: Hash actual artifact, operation ID, destination and provenance; reject<br/>stale/unexpected result"]
+    end
+
+    POSTAGG["10.7 Artifact Check Matrix<br/>AND all required check IDs exactly once<br/>Exact model / Artifact / Operation / Methods<br/>Missing or unknown blocks / N-A requires evidence<br/>TECHNICAL TARGET: Join every required result by artifact/model/operation/method hashes;<br/>missing or unknown blocks; N-A evidence mandatory"]
+
+    POSTDEC{"10.8 Artifact Verdict<br/>All Required Checks Satisfied<br/>TECHNICAL TARGET: PASS only all required applicable checks pass; FAIL vs BLOCKED preserved"}
+
+    POSTREPORT["PostExportReport<br/>PASS / Artifact and Model Hash<br/>TECHNICAL TARGET: Immutable artifact verification report with model and actual artifact hashes<br/>and scope"]
+
+    POSTFAIL["Artifact FAIL or BLOCKED<br/>TECHNICAL TARGET: Keep artifact staged or quarantine; reconcile actual external state; never<br/>publish as success"]
+
+    PREPORT --> PREFREEZE
+    PREFREEZE --> CHECKPLAN
+    CHECKSPECPLAN -.->|Pinned original verification scope| CHECKPLAN
+    CHECKPLAN -->|Frozen required matrix| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VSCHEMA
+    VSCHEMA -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VGEO
+    VGEO -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VAREA
+    VAREA -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VTOPO
+    VTOPO -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VACCESS
+    VACCESS -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VHARD
+    VHARD -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VRULE
+    VRULE -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VNUM
+    VNUM -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VSTRUCT
+    VSTRUCT -->|Typed bound outcome| PREAGG
+    CHECKPLAN -->|Applicable check or evidenced N-A| VEVIDENCE
+    VEVIDENCE -->|Typed bound outcome| PREAGG
+
+    PREAGG --> PREDEC
+
+    PREDEC -->|Pass| PREREPORT
+    PREDEC -->|Violation| PREFAIL
+    PREDEC -->|Missing evidence| PREBLOCK
+
+    POSTPORT -->|Frozen artifact check matrix| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| REOPEN
+    REOPEN -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| GEOCOMP
+    GEOCOMP -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| SEMCOMP
+    SEMCOMP -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| LOSSCHK
+    LOSSCHK -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| IFCCHK
+    IFCCHK -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| CLASHCHK
+    CLASHCHK -->|Typed bound outcome| POSTAGG
+    POSTPORT -->|Applicable check or evidenced N-A| ARTVERIFY
+    ARTVERIFY -->|Typed bound outcome| POSTAGG
+    %% Every artifact check has its own bound outcome.
+    POSTAGG --> POSTDEC
+
+    POSTDEC -->|Pass| POSTREPORT
+    POSTDEC -->|Fail or blocked| POSTFAIL
+end
+
+TRUSTED -->|Pre-verification handler| PREPORT
+TRUSTED -->|Post-verification handler| POSTPORT
+
+PROBLEM -.-> VHARD
+INDCHECKSPEC -.-> PREPORT
+PROBLEM -.-> CHECKSPECPLAN
+CHECKREG -.-> CHECKSPECPLAN
+CHECKSPECPLAN --> INDCHECKSPEC
+RULES -.-> VRULE
+
+ENGRESULT -.-> VSTRUCT
+
+PREREPORT -.->|Bound report evidence| VERIFIED
+ROUTER -->|Accepted matching independent design PASS only| VERIFIED
+PREREPORT -.->|Domain record bound to accepted attempt| AGG
+PREFAIL -.->|Domain record bound to accepted attempt| AGG
+PREBLOCK -.->|Domain record bound to accepted attempt| AGG
+
+PREFAIL -->|Repairable proven defect| DEFECT
+
+POSTREPORT -.->|Domain record bound to accepted attempt| AGG
+POSTFAIL -.->|Domain record bound to accepted attempt| AGG
+
+PREREPORT --> STORE
+PREFAIL --> STORE
+PREBLOCK --> STORE
+POSTREPORT --> STORE
+POSTFAIL --> STORE
+
+%% =====================================================
+%% CONTROLLED ACCEPTANCE AND RELEASE
+%% =====================================================
+
+subgraph RELEASE["CONTROLLED PRODUCT ACCEPTANCE"]
+
+    VERIFYTASK["Independent Verification Task<br/>Exact Candidate and Scope<br/>TECHNICAL TARGET: Request exact candidate + required check scope; all external tasks use<br/>broker and budget"]
+
+    SHORTLIST["Verified Candidate Shortlist<br/>Metrics / Trade-offs / Limitations<br/>TECHNICAL TARGET: Only verified candidates within declared scope; comparable metrics and<br/>limitations displayed; selection separate from release"]
+
+    PROFESSIONAL["Professional Architectural Validation<br/>Intended Use / Expert Assessment<br/>Separate from Technical PASS<br/>TECHNICAL TARGET: Licensed/expert review as required for intended use; separate from numerical<br/>validity and code-checking claim"]
+
+    REVIEWRECORD["ProfessionalReviewRecord<br/>Accepted / Rejected / Not Reviewed<br/>Scope / Reviewer / Model Hash<br/>TECHNICAL TARGET: Scope-specific reviewer outcome bound to exact model; absent or rejected<br/>required review blocks intended-use release"]
+
+    DESIGNDEC{"Explicit Design Selection<br/>Exact Candidate Version<br/>TECHNICAL TARGET: Explicit selection of exact candidate hash and scope; no implication of<br/>permission to alter external document"}
+
+    DESIGNAUTH["Design Approval Record<br/>Candidate Hash / Accepted Scope<br/>TECHNICAL TARGET: Approval record with actor, exact model, scope and timestamp; stale version<br/>invalid"]
+
+    EXPORTPREVIEW["Exact Artifact Operation Preview<br/>Model / Destination / Format<br/>ChangeSet / Expected Effect<br/>TECHNICAL TARGET: Show actual planned change set, format, destination, required/optional<br/>losses, exact preview hash"]
+    MAPPINGTASK["Read-only Mapping Preparation Task<br/>Exact model / Format / Destination snapshot<br/>No external mutation<br/>TECHNICAL TARGET: Read-only preflight mapping request; exact model and destination snapshot;<br/>no app mutation"]
+    MAPPINGGATE{"Mapping Fidelity Gate<br/>Required geometry and semantics supported<br/>Optional loss disclosed / Unknown required loss blocks<br/>TECHNICAL TARGET: Required fields/geometry supported and mapped; unknown or required loss<br/>blocks; disclose optional losses"}
+    MAPPLAN["Immutable Operation Plan Proposal<br/>Mapping and loss hashes / Target state hash<br/>Expected effects / Operation ID / No external mutation<br/>TECHNICAL TARGET: Immutable proposal binds exact mapping/loss hashes, target state, expected<br/>effects and operation ID"]
+
+    OPDEC{"Explicit Operation Approval<br/>TECHNICAL TARGET: Authorized actor approves exact operation preview; no inferred consent from<br/>design approval"}
+
+    OPAUTH["Operation ApprovalRecord<br/>Preview Hash / Destination<br/>Authorized Action / Scope<br/>TECHNICAL TARGET: Operation-specific approval binds preview, model, target state, scope,<br/>expiry and idempotency key"]
+
+    RECHECK{"Recheck Authorization<br/>Model Version / Destination State<br/>Operation / Idempotency<br/>TECHNICAL TARGET: Revalidate authority, hashes and destination under lock/CAS when possible;<br/>reject stale target<br/>V8.4.3 CONTRACT: Check again at actual app side effect while lock or native compare-and-swap is held; if platform cannot enforce, block destructive operation or export new isolated file only."}
+
+    STAGE["Staging and Reservation<br/>Expected Version / Operation ID<br/>Recovery Record<br/>TECHNICAL TARGET: Reserve operation ID and recovery record before side effect; stage artifact<br/>without claiming release"]
+
+    EXPORTTASK["Authorized Artifact Task<br/>TECHNICAL TARGET: Dispatch only exact approved mapping plan and destination; use broker; never<br/>re-plan silently"]
+
+    ACTUAL["Actual Artifact or Document State<br/>Artifact Hash / Operation ID<br/>TECHNICAL TARGET: Actual persisted artifact/document state and hash; if unknown, reconcile<br/>before retry"]
+
+    POSTREQ["Post-export Verification Task<br/>TECHNICAL TARGET: Independent artifact verification request from actual read-back plus exact<br/>expected mapping plan"]
+
+    JOIN["Release Evidence Join<br/>AND exact accepted model / Artifact / Operation / Mapping plan<br/>AND accepted required reports / Approvals / Destination state<br/>Required professional review / No partial release<br/>TECHNICAL TARGET: AND accepted pre/post reports + model/artifact/operation/plan hashes +<br/>approvals + required professional review + target evidence"]
+
+    FINALGATE{"Release Predicate<br/>All Required Evidence Matches<br/>AND Valid Authorization<br/>AND Required Review Accepted<br/>TECHNICAL TARGET: Release iff all bound evidence valid and current; optional scope limitations<br/>explicit; missing/FAIL blocks release"}
+
+    COMMIT["Atomic Local Manifest Commit<br/>Compare-and-swap<br/>Per-artifact Release Record<br/>TECHNICAL TARGET: Local atomic manifest CAS; external write cannot be assumed globally<br/>transactional; reconcile if local commit conflict"]
+
+    FINAL["Released Deliverable<br/>Accepted Scope / Evidence<br/>Explicit Limitations<br/>TECHNICAL TARGET: Published artifact with exact scope/evidence/limitations; no wider<br/>compliance claim"]
+
+    REJECT["Rejected or Blocked<br/>No False Success<br/>TECHNICAL TARGET: Report explicit reason; preserve prior approved state and evidence;<br/>uncertain external effect goes to reconciliation"]
+
+    RECONCILE["External State Reconciliation<br/>Read-back Before Retry<br/>Safe Rollback Where Supported<br/>TECHNICAL TARGET: Read external state by operation/document ID; determine<br/>completed/absent/unknown; safe rollback only when supported"]
+
+    SHORTLIST --> PROFESSIONAL
+    PROFESSIONAL --> REVIEWRECORD
+
+    REVIEWRECORD --> DESIGNDEC
+
+    DESIGNDEC -->|Accepted| DESIGNAUTH
+    DESIGNDEC -->|Rejected| REJECT
+
+    DESIGNAUTH -->|Read-only preflight request| MAPPINGTASK
+
+    EXPORTPREVIEW --> OPDEC
+
+    OPDEC -->|Approved| OPAUTH
+    OPDEC -->|Rejected| REJECT
+
+    OPAUTH --> RECHECK
+
+    RECHECK -->|Valid| STAGE
+    RECHECK -->|Conflict| REJECT
+
+    STAGE --> EXPORTTASK
+
+    ACTUAL --> POSTREQ
+
+    JOIN --> FINALGATE
+
+    FINALGATE -->|All predicates true| COMMIT
+    FINALGATE -->|Missing or invalid| REJECT
+
+    COMMIT -->|Committed| FINAL
+    COMMIT -->|Version conflict| RECONCILE
+
+    REJECT -->|Only if external effect occurred or remains uncertain| RECONCILE
+end
+
+ARCHIVE -.->|Verification requires eligibility gate; reference only| VERIFYTASK
+VERIFYTASK --> TASKADMIT
+
+VERIFIED -.->|Technical-only PASS reference; not quality promotion| SHORTLIST
+VERIFIED -.->|Mark exact candidate and checked scope| ARCHIVE
+
+SHORTLIST --> API
+EXPORTPREVIEW --> API
+
+CMD -->|Authorized design decision| DESIGNDEC
+CMD -->|Authorized operation approval| OPDEC
+
+DESIGNAUTH --> APPROVEDMODEL
+
+EXPORTTASK -->|Bound authorized operation request| CADREQ
+
+TRUSTED -->|Admitted read-only mapping preparation| CADPORT
+CADREQ --> TASKADMIT
+MAPPINGTASK --> TASKADMIT
+LOSS --> MAPPINGGATE
+MAPMODEL -.->|Mapping plan reference| MAPPINGGATE
+MAPPINGGATE -->|Required fidelity supported| MAPPLAN
+MAPPINGGATE -->|Required loss or unknown| REJECT
+MAPPLAN -.->|Read-only handler result payload| DOMAINRETURN
+ROUTER -->|Accepted matching mapping-plan result only| EXPORTPREVIEW
+MAPPLAN -.-> RECHECK
+MAPPLAN -.-> JOIN
+LOSS -.-> LOSSCHK
+OPAUTH -.-> CADREQ
+STAGE -.-> CADREQ
+CADREQ -.->|Revalidate at actual dispatch under lock or target compare-and-swap| GATE
+
+ROUTER -->|Matching actual operation result| ACTUAL
+
+POSTREQ --> TASKADMIT
+
+PREREPORT -.-> JOIN
+POSTREPORT -.-> JOIN
+REVIEWRECORD -.-> JOIN
+DESIGNAUTH -.-> JOIN
+OPAUTH -.-> JOIN
+ACTUAL -.-> JOIN
+
+POSTFAIL --> REJECT
+ACTUAL -.->|Observed mapping and destination evidence| LOSSCHK
+
+COMMIT --> RELEASEMANIFEST
+
+RECONCILE --> RECOVER
+
+FINAL --> STORE
+FINAL -.->|Domain record bound to accepted attempt| AGG
+FINAL --> API
+
+%% =====================================================
+%% 07 — SCIENTIFIC RESEARCH LAB
+%% L3-09
+%% =====================================================
+
+subgraph M07["07 — INDEPENDENT SCIENTIFIC LAB | L3-09"]
+
+    subgraph RESEARCHBASE["07.1 — Research Foundation"]
+
+        QUESTION["Research Question<br/>What Measurable Improvement?<br/>TECHNICAL TARGET: Research question specifies outcome, baseline, domain and resource limits"]
+
+        HYPTEST["Falsifiable Hypothesis<br/>TECHNICAL TARGET: Predeclare falsifiable hypothesis and practical improvement threshold; no<br/>post-hoc success metric substitution"]
+
+        PROTOCOL["Frozen Evaluation Protocol<br/>Cases / Metrics / Budget<br/>Thresholds / Failure Handling<br/>TECHNICAL TARGET: Freeze cases, split, metrics, seeds, budget, failure handling, comparison<br/>and acceptance threshold before trial"]
+
+        BASELINE["Current Product Baseline<br/>Existing CP-SAT Families<br/>Fixed Version and Configuration<br/>TECHNICAL TARGET: Pin actual existing solver code, parameters, three-family scope and tested<br/>environment; no invented benchmark scores"]
+
+        BASEMEASURE["Baseline Measurement<br/>Validity / Quality / Diversity<br/>Runtime / Resource Usage<br/>TECHNICAL TARGET: Run same cases/metrics/budget; record validity, diversity, wall time, peak<br/>RAM and failure distribution"]
+
+        QUESTION --> HYPTEST
+        HYPTEST --> PROTOCOL
+
+        PROTOCOL --> BASEMEASURE
+        BASELINE --> BASEMEASURE
+    end
+
+    subgraph DATA["07.2 — Scientific Data Management"]
+
+        COLLECT["Controlled Evidence Collection<br/>Reference Plans / Failures<br/>Expert and User Feedback<br/>TECHNICAL TARGET: Capture reference plans, model versions, failure evidence and consented<br/>feedback; source rights and privacy"]
+
+        GOVERN["Data Governance<br/>Rights / Privacy / Provenance<br/>Deduplication / Quality<br/>TECHNICAL TARGET: Deduplicate by project/family; rights, provenance and retention; remove<br/>leakage before split"]
+
+        SPLIT["Project-level Dataset Split<br/>Development / Validation<br/>Locked Held-out Test<br/>TECHNICAL TARGET: Project-level independent dev/validation/holdout splits; no same-project<br/>near-duplicate across partitions"]
+
+        DEVSET["Initial Development Benchmark<br/>20 Proposed Cases<br/>Regular / Irregular / Complex<br/>Infeasible / Missing Inputs<br/>TECHNICAL TARGET: Initial proposed 20 development cases only; include negative and<br/>missing-data cases; insufficient for general capability proof"]
+
+        VALSET["Validation Dataset<br/>TECHNICAL TARGET: Use for model/metric selection under frozen protocol; never substitute for<br/>final held-out evaluation"]
+
+        HOLDOUT["Locked Independent Test Set<br/>Access-controlled pre-registered release evaluation<br/>No tuning on held-out cases / Retire exposed set<br/>TECHNICAL TARGET: Locked pre-registered release evaluation; no iterative tuning; retire<br/>exposed sets or use new independent cases"]
+
+        REFERENCE["Professional Reference Plans<br/>Multiple Valid Solutions<br/>TECHNICAL TARGET: Several expert-reviewed valid designs per problem where feasible; no single<br/>ground truth assumption"]
+
+        NEGATIVE["Negative Controls<br/>Known Defects / False Evidence<br/>TECHNICAL TARGET: Known overlaps, blocked paths, wrong units, stale approval and forged<br/>evidence; measure false acceptance"]
+
+        POE["Future Post-occupancy Evaluation<br/>Consented Building-use Feedback<br/>TECHNICAL TARGET: Future consented post-occupancy data; separate from initial 2D capability;<br/>privacy and causal limitations"]
+
+        COLLECT --> GOVERN
+        GOVERN --> SPLIT
+
+        SPLIT --> DEVSET
+        SPLIT --> VALSET
+        SPLIT --> HOLDOUT
+
+        DEVSET --> REFERENCE
+        DEVSET --> NEGATIVE
+
+        POE -.-> GOVERN
+    end
+
+    subgraph EXP["07.3 — Controlled Experiments"]
+
+        FORMEXP["L3-01 Experiments<br/>Encoding Soundness / Coverage<br/>Grid / Constraint Preservation<br/>TECHNICAL TARGET: Test exact vs conservative/outer encodings, contradictory inputs, grid<br/>3.27–3.29 m case, trace and scope"]
+
+        KNOWEXP["Knowledge Ablation<br/>With and Without Rules<br/>TECHNICAL TARGET: Ablation with vs without knowledge under equal resources; measure validity,<br/>quality and erroneous applicability"]
+
+        CONCEPTEXP["Design Grammar and Topology<br/>Functional Diversity<br/>TECHNICAL TARGET: Compare strategy/grammar operators on unique functional diversity and<br/>verified quality; context-sensitive equivalence"]
+
+        SOLVEREXP["Engine Comparison<br/>CP-SAT / Greedy / Local Search<br/>TECHNICAL TARGET: Compare solver variants on matched brief, profile, budget, seeds and actual<br/>validity; report timeouts"]
+
+        CRITICEXP["Self-refinement Ablation<br/>Before and After Repair<br/>TECHNICAL TARGET: Paired parent/child evaluation under same methods; measure hard regressions<br/>and improvement, not self-reported success"]
+
+        SEARCH_EXP["Search Experiments<br/>LNS / SA / NSGA-II / MAP-Elites<br/>TECHNICAL TARGET: Compare greedy/local/LNS/etc with same time/resources; Pareto coverage and<br/>verified novelty"]
+
+        AGENTEXP["Agent Architecture Comparison<br/>Deterministic / Limited AI<br/>Multi-agent<br/>TECHNICAL TARGET: Compare deterministic vs limited AI/multi-agent; count cost, errors and<br/>measured gain; no assumed benefit"]
+
+        NEUREXP["Neural Proposal Ablation<br/>Deterministic vs Hybrid<br/>TECHNICAL TARGET: Compare neural-hint hybrid to deterministic baseline; include adapter<br/>failures and required verification"]
+
+        RESOURCEEXP["Equal-budget Comparison<br/>Runtime / RAM / GPU / CPU<br/>Repeated Runs and Seeds<br/>TECHNICAL TARGET: Repeat with pinned seeds/config; report p50/p95 time, peak memory and<br/>failures; same machine and budget"]
+    end
+
+    CALIBRATE["07.4 Metric and Expert Calibration<br/>Construct Validity / Agreement<br/>False Accept and False Reject<br/>Reward Hacking / Sensitivity<br/>TECHNICAL TARGET: Construct validity, expert agreement, false acceptance/rejection, metric<br/>sensitivity and gaming negative controls"]
+
+    STATS["07.5 Statistical Analysis<br/>Paired Comparisons<br/>Effect Size / Uncertainty<br/>Performance Profiles<br/>TECHNICAL TARGET: Paired per-case differences, effect size and uncertainty; report sample<br/>count and failures; avoid significance claim without valid method"]
+
+    QUALIFY["07.6 Engine Qualification<br/>License / Weight / Dataset Rights<br/>Adapter / Isolation<br/>Actual End-to-end Execution<br/>TECHNICAL TARGET: Verify license/rights, exact executable/model version, adapter, isolation<br/>and actual end-to-end supported operation"]
+
+    LEARN["07.7 Controlled Learning<br/>Statistics First<br/>Preference / Strategy Prediction<br/>No Uncontrolled Online Learning<br/>TECHNICAL TARGET: Start with statistics; if beneficial train versioned policy on dev only,<br/>tune validation; no uncontrolled online adaptation"]
+
+    CANDIDATEPOL["07.8 Candidate Model or Policy<br/>Versioned / Reproducible<br/>Not Active in Product<br/>TECHNICAL TARGET: Immutable candidate model/policy version with training provenance and<br/>evaluation protocol; not active by default"]
+
+    LABTEST["07.9 Independent Evaluation<br/>Held-out / OOD / Regression<br/>Leakage / Cost / Failure Analysis<br/>TECHNICAL TARGET: Independent held-out/OOD/regression tests; report uncertainty and costs; no<br/>feedback leakage into tuning"]
+
+    LABGATE{"07.10 Scientific Release Gate<br/>Predefined Acceptance Criteria<br/>Measured Benefit / Safety<br/>TECHNICAL TARGET: All predeclared acceptance criteria and safety checks met; compare baseline;<br/>no improvement claim from successful sample alone"}
+
+    LABREJECT["Reject Hypothesis or Candidate<br/>Retain Prior Baseline<br/>TECHNICAL TARGET: Reject or defer candidate; record reasons and preserve baseline; do not tune<br/>on locked holdout"]
+
+    LABAPPROVAL["07.11 Explicit Release Approval<br/>TECHNICAL TARGET: Explicit authority approves exact qualified candidate version and intended<br/>scope"]
+
+    REGISTRY["07.12 Approved Version Registry<br/>Knowledge / Metrics / Engines<br/>Models / Search Policies<br/>TECHNICAL TARGET: Approved version registry with checks/evidence and activation conditions;<br/>prior versions retained"]
+
+    PUBLISH["Versioned Publication Manifest<br/>Activation for New Missions Only<br/>TECHNICAL TARGET: New missions pin approved publication version; no active mission mutation"]
+
+    ROLLBACK["07.13 Monitoring and Rollback<br/>TECHNICAL TARGET: Revert active version pointer for future missions on observed regression;<br/>preserve audit trail and previous evidence<br/>V8.4.3 CONTRACT: Trigger on evidence-bound regression/security/revocation. CAS active version pointer for future missions; preserve pinned running missions except explicit unsafe-version halt."]
+
+    DEVSET --> PROTOCOL
+
+    BASEMEASURE -.->|Frozen baseline input| FORMEXP
+    BASEMEASURE -.->|Frozen baseline input| KNOWEXP
+    BASEMEASURE -.->|Frozen baseline input| CONCEPTEXP
+    BASEMEASURE -.->|Frozen baseline input| SOLVEREXP
+    BASEMEASURE -.->|Frozen baseline input| CRITICEXP
+    BASEMEASURE -.->|Frozen baseline input| SEARCH_EXP
+    BASEMEASURE -.->|Frozen baseline input| AGENTEXP
+    BASEMEASURE -.->|Frozen baseline input| NEUREXP
+    BASEMEASURE -.->|Frozen baseline input| RESOURCEEXP
+    VALSET -.->|Development or validation cases only| FORMEXP
+    VALSET -.->|Development or validation cases only| KNOWEXP
+    VALSET -.->|Development or validation cases only| CONCEPTEXP
+    VALSET -.->|Development or validation cases only| SOLVEREXP
+    VALSET -.->|Development or validation cases only| CRITICEXP
+    VALSET -.->|Development or validation cases only| SEARCH_EXP
+    VALSET -.->|Development or validation cases only| AGENTEXP
+    VALSET -.->|Development or validation cases only| NEUREXP
+    VALSET -.->|Development or validation cases only| RESOURCEEXP
+
+    REFERENCE --> CALIBRATE
+    NEGATIVE --> CALIBRATE
+
+    FORMEXP -->|Versioned experiment outcome| STATS
+    KNOWEXP -->|Versioned experiment outcome| STATS
+    CONCEPTEXP -->|Versioned experiment outcome| STATS
+    SOLVEREXP -->|Versioned experiment outcome| STATS
+    CRITICEXP -->|Versioned experiment outcome| STATS
+    SEARCH_EXP -->|Versioned experiment outcome| STATS
+    AGENTEXP -->|Versioned experiment outcome| STATS
+    NEUREXP -->|Versioned experiment outcome| STATS
+    RESOURCEEXP -->|Versioned experiment outcome| STATS
+    CALIBRATE --> STATS
+
+    EXP -.-> LEARN
+    LEARN --> CANDIDATEPOL
+
+    STATS --> LABTEST
+    CANDIDATEPOL --> LABTEST
+    QUALIFY --> LABTEST
+
+    HOLDOUT -->|Frozen authorized release evaluation only| LABTEST
+
+    LABTEST --> LABGATE
+
+    LABGATE -->|Accepted| LABAPPROVAL
+    LABGATE -->|Rejected| LABREJECT
+
+    LABREJECT --> QUESTION
+
+    LABAPPROVAL --> REGISTRY
+    REGISTRY --> PUBLISH
+    REGISTRY --> ROLLBACK
+
+    subgraph V843_ROLLBACK["L3-09 — monitored publication and rollback protocol"]
+        ACTIVE_POINTER["Active version pointer: (domain,scope,manifest hash,revision); update by authorized compare-and-swap; old manifests immutable"]
+        MONITOR_EVIDENCE["Monitor versioned regression reports: false acceptance, qualified metric degradation, critical defects, resource limit breaches, revoked knowledge/engine<br/>Freeze thresholds and triage; preserve affected case evidence"]
+        ROLL_GATE{"Rollback decision<br/>Verified critical regression or revoked capability ⇒ disable affected scope and restore last qualified manifest if available<br/>Otherwise investigate; no automatic reactivation or silent current mission migration"}
+        ROLL_COMMIT["Atomic pointer CAS + audit event + affected-scope record; restore previous qualified version or disable capability<br/>Running pinned missions remain pinned unless explicit safety revocation halts them; no rewriting history"]
+        PUBLISH -->|Authorized activation| ACTIVE_POINTER
+        ACTIVE_POINTER -.->|Future missions only| FREEZECTX
+        ROLLBACK --> MONITOR_EVIDENCE
+        MONITOR_EVIDENCE --> ROLL_GATE
+        ROLL_GATE -->|Verified rollback or disable decision| ROLL_COMMIT
+        ROLL_GATE -->|Uncertain regression: investigate| QUESTION
+        ROLL_COMMIT -->|New active pointer| ACTIVE_POINTER
+        ROLL_COMMIT -.->|Explicit affected-mission halt if revoked| STATE
+        ROLL_COMMIT -.->|Version transition evidence| AUDIT
+    end
+
+end
+
+FORMREPORT -.-> COLLECT
+FINAL -.-> COLLECT
+PREFAIL -.-> COLLECT
+PREREPORT -.-> COLLECT
+POSTREPORT -.-> COLLECT
+
+REVIEWRECORD -.-> COLLECT
+
+CATALOG -.-> QUALIFY
+
+PUBLISH -.-> RULE_REVIEW
+PUBLISH -.-> METRICREG
+PUBLISH -.-> CATALOG
+PUBLISH -.->|New missions only; active manifests immutable| FREEZECTX
+
+%% =====================================================
+%% L4 — SOFTWARE ARCHITECTURE
+%% =====================================================
+
+subgraph SOFTWARE["L4 — SOFTWARE DESIGN TARGET | CONTRACTS AND INTERFACES"]
+
+    SW01["01: foundation / contracts / schemas<br/>Versioned Typed Models<br/>TECHNICAL TARGET: Target signatures: validate_contract(payload,version) -&gt; Result;<br/>canonical_hash(model) -&gt; Digest; no untyped cross-module payload"]
+
+    SW02["02: gateway<br/>JobService / ExecutionPort<br/>Persistence / Bridge<br/>TECHNICAL TARGET: Target interfaces: submit(request), acquire_lease(), dispatch(),<br/>accept_outcome(), reconcile(); state transactions and idempotency tests"]
+
+    SW03["03: frontend<br/>Workspace / Viewer<br/>Approval and Comparison<br/>TECHNICAL TARGET: Typed client DTOs; render state; submit commands with expected_revision; no<br/>solver/approval logic in UI"]
+
+    SW04["04: drawing<br/>DrawingAnalysisPort<br/>Parser / Reconstruction<br/>TECHNICAL TARGET: DrawingAnalysisPort.analyze(SourceRef,Scope) -&gt; ImportProposal;<br/>Parser/GeometryReconstructor/ObservationBuilder"]
+
+    SW05["05: building_model<br/>ProblemSpec / BuildingPlan<br/>ChangeSet / Version Service<br/>TECHNICAL TARGET: ProblemService.confirm(draft_hash,approval);<br/>ModelService.apply(parent_hash,change) -&gt; Candidate; immutable repository"]
+
+    SW06["06: agents / providers<br/>Coordinator / TaskGraph<br/>BudgetLedger / ProviderPort<br/>TECHNICAL TARGET: Coordinator.step(state,event) -&gt; TaskProposals; TaskGraph.ready();<br/>BudgetLedger.acquire/settle; ProviderPort.propose"]
+
+    SW07["07: learning<br/>BenchmarkRunner / Experiment<br/>Calibration / Qualification<br/>TECHNICAL TARGET: BenchmarkRunner.run(protocol,engine) -&gt; ExperimentResult; Calibrator;<br/>QualificationService; release independent"]
+
+    SW08["08: design / exporters<br/>ProblemCompiler / Reasoner<br/>TopologyGenerator / SolverAdapter<br/>Evaluator / Critic / RevisionEngine<br/>TECHNICAL TARGET: formulate(P)-&gt;AbstractIR; reason(IR)-&gt;Hypotheses;<br/>topology(H)-&gt;Strategy; compile(IR,S,profile)-&gt;Package;<br/>solve(Package)-&gt;Outcome; evaluate(C); repair(C,a)"]
+
+    SW09["09: structural<br/>AnalyticalModel / StructuralPort<br/>ETABS and SAFE Adapters<br/>TECHNICAL TARGET: StructuralPort.prepare(model,scope)-&gt;AnalyticalProposal;<br/>analyze(qualified_request)-&gt;Result; engineer approval separate"]
+
+    SW10["10: verification<br/>IndependentVerifier<br/>Pre and Post Check Runners<br/>TECHNICAL TARGET: IndependentVerifier.plan(P,scope); verify(model,check_matrix);<br/>verify_artifact(actual,expected); no generator dependency for predicates"]
+end
+
+M01 -.-> SW01
+M02 -.-> SW02
+M03 -.-> SW03
+M04 -.-> SW04
+M05 -.-> SW05
+M06 -.-> SW06
+M07 -.-> SW07
+M08 -.-> SW08
+M09 -.-> SW09
+M10 -.-> SW10
+
+%% =====================================================
+%% L5 — PRODUCT IMPLEMENTATION
+%% =====================================================
+
+subgraph IMPLEMENTATION["L5 — INCREMENTAL PRODUCT IMPLEMENTATION"]
+
+    S0["S0 — Source Reconciliation<br/>Baseline / Benchmark<br/>Resolve Necessary Blockers<br/>TECHNICAL TARGET: Freeze source and evidence; inventory implementation against architecture;<br/>baseline tests and benchmark protocol; no false maturity"]
+
+    S1["S1 — First Vertical Slice<br/>Immutable Brief / Existing Solver<br/>Evaluator / Independent Check / DXF<br/>TECHNICAL TARGET: Run numeric/DXF input → confirmed P → existing solver → evaluation →<br/>independent checks → DXF read-back; acceptance exact scope"]
+
+    S2["S2 — Measured Self-correction<br/>Defect / Repair / New Candidate<br/>Before-After Evaluation<br/>TECHNICAL TARGET: Demonstrate measured parent→defect→bounded repair→child→independent checks;<br/>reject regression; same P and methods"]
+
+    S3["S3 — Generalized 2D Design<br/>Variable Topology / Openings<br/>Furniture / Creative Search<br/>TECHNICAL TARGET: Add one topology/element capability at a time; test actual<br/>wall/opening/furniture/free-space geometry and diversity"]
+
+    S4["S4 — Operational Product<br/>Bounded Coordinator / Durable State<br/>Studio / AutoCAD Read-back<br/>TECHNICAL TARGET: Durable mission state, resource ledger, isolation, cancel/recovery, actual<br/>AutoCAD round-trip; no external mutation without approval"]
+
+    S5["S5 — Product Acceptance<br/>Held-out Cases / Architect Review<br/>TECHNICAL TARGET: Predeclared held-out acceptance and blind professional review; explicit<br/>uncertainty and failure coverage"]
+
+    S6["S6 — Conditional Expansion<br/>Irregular / Multi-floor / Revit<br/>Structure / MEP / Learning<br/>TECHNICAL TARGET: Only after scoped acceptance expand irregular sites, multi-level, Revit,<br/>structures/MEP and learning; independent qualification"]
+
+    S0 --> S1
+    S1 --> S2
+    S2 --> S3
+    S3 --> S4
+    S4 --> S5
+    S5 -->|Acceptance achieved| S6
+
+    CONTINUOUS["Continuous Across Every Slice<br/>Verification / Security / Benchmark<br/>Evidence / Regression<br/>TECHNICAL TARGET: For every slice test contracts, negative controls, security, actual<br/>artifacts, benchmark and regression; no deferred verification"]
+end
+
+PROTOCOL -.-> S0
+BASEMEASURE -.-> S0
+LABTEST -.-> S5
+
+CONTINUOUS -.-> S1
+CONTINUOUS -.-> S2
+CONTINUOUS -.-> S3
+CONTINUOUS -.-> S4
+
+%% =====================================================
+%% L6 — ENGINEERING ACCEPTANCE
+%% =====================================================
+
+subgraph ACCEPTANCE["L6 — MULTIDIMENSIONAL ACCEPTANCE"]
+
+    A0["A0 — Software Correctness<br/>Unit / Contract / Integration<br/>TECHNICAL TARGET: Unit/contract/integration and failure injection; explicit coverage not<br/>merely test count"]
+
+    A1["A1 — Geometry Validity<br/>Numerical and Spatial Checks<br/>TECHNICAL TARGET: Independent valid geometry, containment, non-overlap, area and topology<br/>within exact profile"]
+
+    A2["A2 — Requirement Compliance<br/>Original Mandatory Constraints<br/>TECHNICAL TARGET: Every applicable mandatory original requirement checked or evidenced N-A;<br/>unknown blocks scope"]
+
+    A3["A3 — Architectural Quality<br/>Validated Metrics and Expert Review<br/>TECHNICAL TARGET: Validated comparable metrics and expert assessment, measured against<br/>reference designs; no arbitrary composite score"]
+
+    A4["A4 — Engineering Assurance<br/>Applicable Rules / Specialist Checks<br/>TECHNICAL TARGET: Qualified discipline methods and professional review as required; no<br/>permit/construction assurance from generic PASS"]
+
+    A5["A5 — Artifact Fidelity<br/>Actual CAD / BIM Read-back<br/>TECHNICAL TARGET: Actual artifact round-trip geometry, semantics, identity and loss check<br/>bound to expected operation"]
+
+    A6["A6 — Intended-use Validation<br/>Product Workflow / Professional Acceptance<br/>TECHNICAL TARGET: Real user workflow, failure handling and intended-use evidence; acceptance<br/>per scope and environment"]
+
+    ACCEPTANCEGATE{"Scope-specific Acceptance<br/>Every Required Dimension Satisfied<br/>TECHNICAL TARGET: AND all required dimension records match exact version/scope; partial scope<br/>explicitly limited"}
+
+    A0 --> ACCEPTANCEGATE
+    A1 --> ACCEPTANCEGATE
+    A2 --> ACCEPTANCEGATE
+    A3 --> ACCEPTANCEGATE
+    A4 --> ACCEPTANCEGATE
+    A5 --> ACCEPTANCEGATE
+    A6 --> ACCEPTANCEGATE
+end
+
+PREREPORT -.-> A1
+PREREPORT -.-> A2
+EVALRESULT -.-> A3
+REVIEWRECORD -.-> A3
+STRUCTCHECK -.-> A4
+POSTREPORT -.-> A5
+LABTEST -.-> A6
+
+ACCEPTANCEGATE -.-> S5
+
+%% =====================================================
+%% DEVELOPMENT OUTSIDE PRODUCT RUNTIME
+%% =====================================================
+
+subgraph DEV["DEVELOPMENT AND DEPLOYMENT"]
+
+    DEVTOOLS["ChatGPT + Official Codex<br/>Development Only<br/>TECHNICAL TARGET: ChatGPT and official Codex development; optional runtime AI is separate; no<br/>paid API or external delegation assumed"]
+
+    GIT["Git / Branch / PR<br/>ADR / Dependency Lock<br/>TECHNICAL TARGET: Immutable baseline commit, isolated feature/docs branch, evidence and<br/>review; no unauthorized merge"]
+
+    CI["Ruff / pytest / Schema<br/>Unit / Contract / Integration<br/>TECHNICAL TARGET: Pinned dependencies, format/lint/type/schema/unit/integration gates; report<br/>actual commands and outcomes"]
+
+    ROBUSTTEST["Property-based and Metamorphic Tests<br/>Numerical Edge Cases<br/>TECHNICAL TARGET: Boundary/quantization/property tests and metamorphic transformations only<br/>where problem invariant"]
+
+    SECURITYTEST["Security / Failure Injection<br/>Concurrency / Recovery<br/>Permission and Prompt Injection<br/>TECHNICAL TARGET: Adversarial paths, malformed payloads, stale approvals, duplicate events,<br/>cancellation, timeout, prompt injection, recovery"]
+
+    PRODUCTTEST["Real Product Acceptance<br/>Architectural Benchmark<br/>Actual CAD Round-trip<br/>TECHNICAL TARGET: Actual local workflow and artifacts; test independent of Codex involvement;<br/>repeatable benchmark evidence"]
+
+    DEVRELEASE["Controlled Software Release<br/>Owner Approval / Evidence<br/>Rollback<br/>TECHNICAL TARGET: Owner approval, exact commit and build artifacts; deployment manifest and<br/>rollback; no claim without verification"]
+
+    HOST["Local Windows Workstation<br/>i9 / RAM 32 GB / RTX 3060<br/>TECHNICAL TARGET: Local target resources: i9, 32 GB RAM, RTX 3060 12 GB; measure actual<br/>runtime and fit, not theoretical capability"]
+
+    STORAGE["H:/alie<br/>Projects / Models / Data<br/>Artifacts / Evidence<br/>TECHNICAL TARGET: Target H:/alie for project/models/artifacts/evidence; cloud docs workflow<br/>separate; immutable hashes and backup policy"]
+
+    DEVTOOLS --> GIT
+    GIT --> CI
+    CI --> ROBUSTTEST
+    ROBUSTTEST --> SECURITYTEST
+    SECURITYTEST --> PRODUCTTEST
+    PRODUCTTEST --> DEVRELEASE
+
+    DEVRELEASE --> HOST
+    HOST --> STORAGE
+end
+
+IMPLEMENTATION -.-> GIT
+
+CI -.-> A0
+ROBUSTTEST -.-> VNUM
+
+SECURITYTEST -.-> GATE
+SECURITYTEST -.-> ISOLATE
+SECURITYTEST -.-> RECOVER
+
+PRODUCTTEST -.-> LABTEST
+
+STORAGE -.-> DB
+STORAGE -.-> STORE
+
+%% =====================================================
+%% VISUAL CLASSIFICATION
+%% =====================================================
+
+
+%% =====================================================
+%% EXPLANATORY SOLVED EXAMPLE — NOT RUNTIME EVIDENCE
+%% =====================================================
+subgraph WORKED_EXAMPLE["L3/L4 — WORKED PROBLEM SOLVING TRACE | illustrative arithmetic, not a verified building"]
+    EX_BRIEF["01 Input and scope<br/>Hypothetical single-storey 10 × 8 m rectangle; entry south<br/>Six rectangular regions: living L, bedrooms A/B, kitchen K, bath T, corridor C<br/>q=0.10 m; zero-thickness abstract regions only<br/>No real setback, code, wall, door or furniture approval assumed"]
+    EX_P["02 Immutable hypothetical problem<br/>All six required; no overlap; containment; positive dimensions<br/>Area targets L=16, A=16, B=12, K=12, T=8, C=16 m²<br/>Illustrative area bounds target±2 m²; corridor width 1.5–2.0 m<br/>Required interface: C adjacent to L,A,B,K,T; entry contacts C<br/>Access and physical fit are separate unresolved checks"]
+    EX_IR["03 Abstract predicates<br/>h1: each region contained in site; h2: disjoint interiors<br/>h3: each area in declared range; h4: corridor width in declared range<br/>h5: positive-length shared interface between C and each room; C contacts south entry<br/>Objective min Σ|area_i−target_i|; all five h are mandatory in this example"]
+    EX_STRATEGY["04 Strategy hypothesis<br/>Central north-south spine; public/service/private locations are hypotheses<br/>West stack L,A; east stack K,T,B; C connects abstract regions<br/>Graph edges C–L,C–A,C–B,C–K,C–T; entry–C<br/>Alternative: horizontal service spine; must be compiled and evaluated separately"]
+    EX_VAR["05 Native integer variables<br/>Site grid 100 × 80; variables X_i,Y_i,W_i,H_i integers<br/>Bounds 0≤X_i,Y_i; W_i,H_i positive<br/>X_i+W_i≤100, Y_i+H_i≤80<br/>Grid area Q_i=W_i×H_i; area m²=0.01Q_i"]
+    EX_CON["06 Example CP-SAT encoding<br/>AddNoOverlap2D(x_intervals,y_intervals)<br/>AddMultiplicationEquality(Q_i,[W_i,H_i])<br/>100(target_i−2)≤Q_i≤100(target_i+2)<br/>15≤W_C≤20; require C south contact Y_C=0<br/>For chosen stack strategy use side equalities and positive vertical overlap<br/>Minimize Σ absolute(Q_i−100 target_i) using auxiliary deviations"]
+    EX_ASSIGN["07 Manually constructed feasible assignment for the abstract encoding<br/>Tuple=(X,Y,W,H), all in grid units<br/>L=(0,0,40,40); A=(0,40,40,40)<br/>C=(40,0,20,80); K=(60,0,40,30)<br/>T=(60,30,40,20); B=(60,50,40,30)<br/>This is not a live CP-SAT execution"]
+    EX_CHECK["08 Independent arithmetic checks<br/>Areas L=16,A=16,C=16,K=12,T=8,B=12; sum=80 m²<br/>All region bounds within 100×80; pair interiors disjoint<br/>C width=2 m; interfaces L/A/K/T/B=4/4/3/2/3 m<br/>Area-deviation objective=0, lower bound=0 for this toy objective<br/>Only abstract encoding verified; no native solver result claimed<br/>V8.4.3 CONTRACT: Abstract partition only; arithmetic result cannot certify walls, clear width, traversability or building requirements."]
+    EX_REALIZE["09 Architectural realization problem<br/>Reserve real wall footprints, door hosts and equipment clearance<br/>Zero-thickness regions fill site: no allocated wall area<br/>Must recompile gross/net accounting and adjust geometry under original authorized requirements<br/>No automatic inference that 80 m² of gross area is 80 m² net"]
+    EX_MET["10 Preliminary metrics<br/>Abstract circulation ratio=16/80=0.20<br/>Area deviation=0; physical paths, privacy, daylight and furniture UNKNOWN<br/>20% is not inherently good or bad; compare validated target band and alternatives<br/>Do not treat unknown as zero or assert professional quality"]
+    EX_CRIT["11 Critic and bounded repair hypothesis<br/>Hypothesis: reduce spine width from 2.0 m to 1.8 m<br/>Re-solve all affected room/host/clearance constraints; keep P hash<br/>If corridor length stays 8 m, hypothetical corridor area=14.4 m²<br/>Candidate change only; other geometry must be recomputed and independently checked<br/>V8.4.3 CONTRACT: 1.8 m is a proposed clear width; a physical envelope has length 7.8 m in the wall-reserved example below, not 8 m. Recompute net area, constraints and all other geometry."]
+    EX_LOOP{"12 Accept child only if<br/>All original required checks pass in same scope<br/>Comparable metrics improve or authorized trade-off accepted<br/>No hard regression; preserve lineage and evidence<br/>Otherwise reject or try another bounded strategy"}
+    EX_END["13 Actual conclusion of this example<br/>Toy rectangular assignment satisfies the stated abstract arithmetic constraints<br/>Physical building and CAD release remain BLOCKED: wall, opening, activity and other required evidence absent<br/>No actual solver run or professional acceptance<br/>V8.4.3 CONTRACT: See wall-reserved extension. Abstract contact is not a portal or accessible route; no release without independently qualified physical evidence."]
+    EX_BRIEF --> EX_P --> EX_IR --> EX_STRATEGY --> EX_VAR --> EX_CON --> EX_ASSIGN --> EX_CHECK --> EX_REALIZE --> EX_MET --> EX_CRIT --> EX_LOOP
+    EX_LOOP -->|Illustrative only; no executed child| EX_END
+
+    subgraph V843_EX_PHYSICAL["Worked example extension — wall-reserved numerical candidate | not a building approval"]
+        EX_PHY_SCOPE["Example assumptions only: envelope [0,10]×[0,8] m, q=0.1 m, external/internal wall gap 0.1 m, one story<br/>Use prior targets ±2 m² as clear-area bounds for this educational extension; corridor clear width 1.5–2.0 m<br/>Real jurisdiction, wall type, structural, access and daylight rules absent"]
+        EX_PHY_ASSIGN["Clear rectangles (x,y,w,h) m: L=(0.1,0.1,3.8,3.9); A=(0.1,4.1,3.8,3.8); C=(4.0,0.1,1.8,7.8)<br/>K=(5.9,0.1,4.0,3.0); T=(5.9,3.2,4.0,1.8); B=(5.9,5.1,4.0,2.8)<br/>Manual candidate; interior separators and external wall strips reserved; not an executed CP-SAT result"]
+        EX_PHY_AREA["Clear areas L=14.82; A=14.44; C=14.04; K=12.00; T=7.20; B=11.20 m²<br/>Σ A_clear=73.70 m²; reserved wall/transfer footprint=6.30 m² before portal cuts<br/>80=73.70+6.30; no double-count; all clear area bounds met, corridor width 1.8 m"]
+        EX_PHY_HOST["Candidate shared wall-host bands between corridor and five rooms: overlap lengths 3.9/3.8/3.0/1.8/2.8 m<br/>South entry contacts exterior wall via potential host. These are potential portal hosts, not actual navigable edges<br/>Door offsets, width, swing, fixtures, structural and scenario passage unknown"]
+        EX_PHY_COMPARE["Physical clear-area target deviation Σ abs(A_i−target_i)=6.30 m² vs old 0, but old abstract partition and physical net model have different fidelity<br/>Do not rank them as competing verified designs; physical circulation ratio=14.04/80=17.55%; useful-area and privacy assessment still unqualified"]
+        EX_PHY_GATE{"Geometric arithmetic: PASS only for stated rectangles, area bounds, wall reservation and potential host overlap<br/>Physical verification: BLOCKED until door/fixture/clearance and other required inputs checked; no release"}
+        EX_PHY_NEXT["Next qualified experiment: solve both 1.8 m and 2.0 m physical corridor cases under identical net/gross/host constraints; independently evaluate paths/privacy/function and compare same fidelity<br/>No empirical improvement asserted"]
+        EX_REALIZE -->|Illustrative revised profile| EX_PHY_SCOPE
+        EX_PHY_SCOPE --> EX_PHY_ASSIGN
+        EX_PHY_ASSIGN --> EX_PHY_AREA
+        EX_PHY_ASSIGN --> EX_PHY_HOST
+        EX_PHY_AREA --> EX_PHY_COMPARE
+        EX_PHY_AREA -->|Bound arithmetic| EX_PHY_GATE
+        EX_PHY_HOST -->|Unknown openings| EX_PHY_GATE
+        EX_PHY_COMPARE -->|No cross-fidelity dominance| EX_PHY_GATE
+        EX_PHY_GATE -->|Blocked physical evidence| EX_PHY_NEXT
+        PHY_PARTITION -.->|Example reference only| EX_PHY_AREA
+        PHY_NAV -.->|Example reference only| EX_PHY_HOST
+        OPT_DOM -.->|Example reference only| EX_PHY_COMPARE
+    end
+
+end
+PROBLEM -.->|Example reference only| EX_P
+ABSIR -.->|Example reference only| EX_IR
+TOPOLOGY -.->|Example reference only| EX_STRATEGY
+CPBUILD -.->|Example reference only| EX_CON
+VGEO -.->|Example reference only| EX_CHECK
+CODESIGN -.->|Example reference only| EX_REALIZE
+METRICVECTOR -.->|Example reference only| EX_MET
+REPAIRSPEC -.->|Example reference only| EX_CRIT
+KEEP -.->|Example reference only| EX_LOOP
+
+classDef existing fill:#dcfce7,stroke:#15803d,color:#14532d
+classDef target fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+classDef science fill:#ede9fe,stroke:#7c3aed,color:#4c1d95
+classDef gate fill:#fef3c7,stroke:#b45309,color:#78350f
+classDef conditional fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+
+class ID,SI,FRAME,POINT,POLY,SCHEMA existing
+class API,JOB,PROCESS,DXFPARSE,CROSS,GEOMETRY existing
+class ORTOOLS,SHAPELY,EZDXF,DXFOUT,VGEO,BASELINE,GIT,CI existing
+
+class PROBLEM,REQ,CANDIDATE,CHANGE,APPROVEDMODEL,RELEASEMANIFEST target
+class COORD,LEDGER,STATE,BROKER,DISPATCHER,RECOVER target
+
+class L3,ABSIR,DESIGNDOMAIN,PREDICATES,TRACEMAP,FORMREQ,PROFILE,ENCODING,APPROX,PACKAGE science
+class INFER,CONCEPT,GRAMMAR,TOPOLOGY,CODESIGN,METRICREG,CRITICPORT,CAUSE,REPAIRSPEC,DELTA,ARCHIVE science
+class HYPTEST,PROTOCOL,EXP,CALIBRATE,STATS,LABTEST science
+
+class GATE,TASKADMIT,CONTINUE,HCONFIRM,COMPLETEGATE,ABSGATE,COVERAGE,COMPGATE,SEMGATE gate
+class SOLVEGATE,FITGATE,SCREEN,EVALGATE,REPAIRGATE,KEEP,PREDEC,POSTDEC,FINALGATE,LABGATE,ACCEPTANCEGATE gate
+
+class UNSUPPORTED,INVALID,INFEASIBLE,UNKNOWN,MISSING,DENIED conditional
+class NEURAL,OTHERMODELS,ADVANCED,ISOLATE,REVIT,IFC,EXTEND,MEP,ENERGY,LEARN,POE,S6 conditional
+
+classDef example fill:#f1f5f9,stroke:#64748b,color:#334155
+class EX_BRIEF,EX_P,EX_IR,EX_STRATEGY,EX_VAR,EX_CON,EX_ASSIGN,EX_CHECK,EX_REALIZE,EX_MET,EX_CRIT,EX_LOOP,EX_END example
