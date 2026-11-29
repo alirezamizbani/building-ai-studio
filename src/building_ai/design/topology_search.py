@@ -4,7 +4,7 @@ A proposal is a search hypothesis, not a feasible design. Independent geometry
 and DXF acceptance remain mandatory. No model training or free-form search.
 """
 
-from itertools import permutations
+from itertools import pairwise, permutations
 
 ROLES = {"L": "living", "K": "kitchen", "A": "bedroom_a", "B": "bedroom_b", "T": "bathroom"}
 
@@ -32,7 +32,7 @@ def _features(family):
     for index, band in enumerate((first, second)):
         for role in band:
             result.add(("band", str(index), role))
-        for a, b in zip(band, band[1:]):
+        for a, b in pairwise(band):
             result.add(("neighbor", *sorted((a, b))))
     return result
 

@@ -8,7 +8,11 @@ from building_ai.building_model.brief import PlanBrief
 from building_ai.design.engines import catalog, select_engine
 from building_ai.design.layout_strategy import select_layout_strategy
 from building_ai.design.plan_solver import solve
-from building_ai.design.topology_search import access_edges, decode_family, generated_families
+from building_ai.design.topology_search import (
+    access_edges,
+    decode_family,
+    generated_families,
+)
 from building_ai.verification.plan_check import verify_plan
 
 ROOT = Path(__file__).resolve().parents[1]
