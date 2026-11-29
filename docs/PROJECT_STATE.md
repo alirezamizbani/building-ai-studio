@@ -67,3 +67,6 @@ Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing
 
 
 STUDIO-INLINE-DXF-01: IN_REVIEW on `fix/studio-inline-dxf-upload`; see [official roadmap](MASTER_ROADMAP.md). Browser CI and local acceptance pending; not main.
+
+
+STUDIO-WORKBENCH-01: IN_REVIEW on `feature/studio-workbench-01`, based on PR50; see [roadmap](MASTER_ROADMAP.md). No main merge; acceptance pending.
