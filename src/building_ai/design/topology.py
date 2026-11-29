@@ -2,7 +2,7 @@
 
 No arbitrary graph embedding, general room program or learned model is claimed.
 """
-from itertools import permutations
+from itertools import pairwise, permutations
 
 PREFIX = "graph_h__"
 ROOMS = frozenset({"living", "bedroom_a", "bedroom_b", "kitchen", "bathroom"})
@@ -38,7 +38,7 @@ def propose_topologies(brief):
         bedroom_split = int(any("bedroom_a" in g and "bedroom_b" not in g for g in groups))
         family = PREFIX + "__".join(order)
         edges = [["circulation", role] for role in order]
-        edges += [[a, b] for group in groups for a, b in zip(group, group[1:])]
+        edges += [[a, b] for group in groups for a, b in pairwise(group)]
         records.append({
             "family": family, "bands": [list(g) for g in groups],
             "graph_edges": edges, "lower_bound_excess_m": str(excess),
