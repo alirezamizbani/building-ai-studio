@@ -82,3 +82,6 @@ BRAIN-STUDIO-INTEGRATION-01 IN_REVIEW on `feature/brain-studio-integration-01`. 
 
 
 STUDIO-SITE-BOUND-DESIGN-01 IN_REVIEW on `feature/studio-site-bound-design-01`; no main merge. See roadmap.
+
+
+STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-architect-01`; no main merge. See roadmap; local model execution unverified.

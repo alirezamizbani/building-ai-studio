@@ -88,7 +88,11 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 from .plan_service import JOB_ROUTE, PlanError, default_brief
 
                 try:
-                    if self.path == "/plan/inputs/catalog":
+                    if self.path == "/plan/assistant/status":
+                        from .architect_assistant import status
+
+                        self._json(200, status())
+                    elif self.path == "/plan/inputs/catalog":
                         self._json(200, catalog())
                     elif self.path == "/plan/brief":
                         self._json(
@@ -127,7 +131,8 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             is_plan = plans is not None and self.path == "/plan/jobs"
             is_input = plans is not None and self.path == "/plan/inputs"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input:
+            is_assistant = plans is not None and self.path == "/plan/assistant"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -152,7 +157,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan:
+            if is_plan or is_assistant:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -166,7 +171,12 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    self._json(202, plans.submit(payload))
+                    if is_assistant:
+                        from .architect_assistant import propose
+
+                        self._json(200, propose(payload))
+                    else:
+                        self._json(202, plans.submit(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
                 except (ValueError, UnicodeError, RecursionError, OSError):
