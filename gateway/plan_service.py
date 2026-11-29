@@ -84,12 +84,40 @@ class PlanService:
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
         self.jobs = {}
+        self.site_refs = {}
         self.process = None
         self.active = None
         self.thread = None
         self.closed = False
 
+    def register_site(self, report):
+        candidate = report.get("site_candidate")
+        if candidate is not None:
+            with self.lock:
+                ref = uuid4().hex
+                binding = {k: copy.deepcopy(v) for k, v in candidate.items() if k != "status"}
+                binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
+                self.site_refs[ref] = binding
+                candidate["site_ref"] = ref
+                while len(self.site_refs) > 128:
+                    del self.site_refs[next(iter(self.site_refs))]
+        return report
+
     def submit(self, data):
+        if not isinstance(data, dict):
+            raise PlanError(400, "Brief باید یک شیء باشد.")
+        data = copy.deepcopy(data)
+        ref = data.pop("site_ref", None)
+        if data.get("site_binding") is not None:
+            raise PlanError(400, "اتصال زمین فقط از شاهد معتبر سرور پذیرفته می‌شود.")
+        if ref is not None:
+            if not isinstance(ref, str):
+                raise PlanError(400, "شناسه زمین معتبر نیست.")
+            with self.lock:
+                binding = self.site_refs.get(ref)
+                if binding is None:
+                    raise PlanError(400, "زمین پیدا نشد؛ فایل را دوباره بررسی کنید.")
+                data["site_binding"] = copy.deepcopy(binding)
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -126,6 +154,7 @@ class PlanService:
                 "state": "QUEUED",
                 "transitions": ["QUEUED"],
                 "options": [],
+                "site_binding": brief.site_binding.model_dump(mode="json") if brief.site_binding else None,
                 "history": {"status": "DEFERRED"},
                 "interactive_undo": "DEFERRED",
                 "error": None,

@@ -11,7 +11,7 @@ from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.history import ChangeSet
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.verification.plan_check import verify_plan
-from building_ai.verification.plan_compare import compare_options
+from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
 
 
@@ -64,6 +64,7 @@ def check_product(root):
             }
         )
     comparison = compare_options(models, brief)
+    comparison["quality_review"] = review_layouts(models, brief)
     assert comparison == read(root / "comparison.json")
     assert comparison["three_options_acceptance"] == "PASS"
     changes = ChangeSet.model_validate(read(root / "changeset.json"))

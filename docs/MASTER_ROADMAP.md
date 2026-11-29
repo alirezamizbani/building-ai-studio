@@ -230,3 +230,7 @@ Owner 03, based on green PR52. Separate actual file/plan views from collapsed ev
 
 ## BRAIN-STUDIO-INTEGRATION-01 — IN_REVIEW
 Bounded strategy→solver→verifier→UI slice, reuses PR49 quality review and portal repair. Explicit new topology ordering, independent geometry and DXF, measured pairwise differences, visible strategy and metrics. See [research and limits](architecture/BRAIN-STUDIO-INTEGRATION-01.md). CI and human acceptance pending; full MFEB/learning remains open.
+
+
+## STUDIO-SITE-BOUND-DESIGN-01 — IN_REVIEW
+Explicit server-bound source rectangle (single closed LWPOLYLINE among other entities), hash/origin/units, locked dimensions, no silent manual fallback, +Y north and −Y south. Bounded 4–20m grid; normalized local metres only; full CAD rendering, irregular sites and ML remain pending. CI and actual user drawing pending. Prior comparison readback recomputes quality metrics.
