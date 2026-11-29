@@ -36,3 +36,6 @@ Status: implementation candidate; no production, professional or official benchm
 - Preserve unaffected openings; revalidate complete child under original brief.
 - Keep historical PRODUCT-REVIEW-01 hash pin strict; CI generates a separate fresh measured review of current independently checked plans, with explicit NEEDS_DESIGN_REVIEW. No rebasing historical callouts.
 - Existing synthetic injected repair remains a development test; not natural defect/official benchmark evidence.
+
+## Incremental topology and UX slice
+GRAPH_SEARCH ranks 24 ordered room-band proposals and compiles two partitions plus a vertical reference to the same CP-SAT solver. Fixed six roles and rectangular profile remain. Access graph depth and actual Pareto membership are shown; no daylight/privacy claims. The UI reports real attempts even when none pass, shows lifecycle stage, and distinguishes local +Y from geographical north. General program, full graph embedding, verifier contract, persistent projects and ML remain open.

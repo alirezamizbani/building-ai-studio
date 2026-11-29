@@ -38,6 +38,16 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal((await invalidUpload).status(),400);
   await page.locator('#status').filter({hasText:'نام فایل یا محتوای آن معتبر نیست.'}).waitFor();
   assert.equal(await page.locator('#results').isVisible(),false);
+  await page.locator('#layout-strategy').selectOption('GRAPH_SEARCH');
+  const graphResponse=await run();assert.equal(graphResponse.status(),202);
+  const graphStart=await graphResponse.json();
+  await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const graphJob=await (await page.request.get(base+'/plan/jobs/'+graphStart.id)).json();
+  assert.equal(graphJob.result.strategy.generated_candidate_count,24);
+  assert.ok(graphJob.options.some(x=>x.family.startsWith('graph_h__')));
+  assert.match(await page.locator('#strategy-note').textContent(),/24/);
+  assert.equal(await page.locator('#design-progress [aria-current=step]').getAttribute('data-stage'),'verify');
+  await page.screenshot({path:path.join(out,'08-graph-search.png'),fullPage:true});
   assert.deepEqual(errors,[]);
 
   await page.locator('#file').setInputFiles('fixtures/plan_mvp/brief.json');

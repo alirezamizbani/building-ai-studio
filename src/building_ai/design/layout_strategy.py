@@ -3,18 +3,26 @@
 import hashlib
 
 from .plan_solver import EXPLORATION_FAMILY, FAMILIES
+from .topology import propose_topologies
 
 
 def select_layout_strategy(brief):
     families = FAMILIES
+    generated_count, selected = 0, []
     reason = "Existing three bounded spine topologies."
     if brief.layout_strategy == "SPLIT_BEDROOMS":
         families = (*FAMILIES[:2], EXPLORATION_FAMILY)
         reason = "Replace the third family with a bathroom between the two bedrooms."
+    if brief.layout_strategy == "GRAPH_SEARCH":
+        generated_count, selected = propose_topologies(brief)
+        families = (FAMILIES[1], *(p["family"] for p in selected))
+        reason = "Rank 24 room-band proposals; solve two distinct partitions and one vertical reference."
     return {
         "policy": brief.layout_strategy,
         "families": list(families),
         "reason": reason,
+        "generated_candidate_count": generated_count,
+        "selected_graphs": selected,
         "problem_hash": hashlib.sha256(brief.model_dump_json().encode()).hexdigest(),
         "scope": "Three orthogonal spine families per run; not unrestricted topology search.",
     }

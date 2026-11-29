@@ -14,17 +14,19 @@ function text(tag, content) { const el=document.createElement(tag);el.textConten
 async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(15000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false; $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false; $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function markStage(stage){for(const node of $("design-progress").children){if(node.dataset.stage===stage)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}}
 function show(job){
+ markStage(["QUEUED","RUNNING"].includes(job.state)?"search":["COMPLETED","NO_SOLUTION"].includes(job.state)?"verify":"input");
  $("job-status").textContent=`${job.state}${job.result?" · "+job.result.status:""}`;
  $("job-meta").textContent=`Job: ${job.id} · ${(job.transitions||[]).join(" → ")}${job.elapsed_seconds?" · "+job.elapsed_seconds.toFixed(2)+"s":""}`;
  if(job.error)$("job-error").textContent=job.error;
  if(!["COMPLETED","NO_SOLUTION"].includes(job.state))return;
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
+ renderStrategy(job);
  if(!job.options.length){$("job-error").textContent="پلان پذیرفته‌شده‌ای تولید نشد؛ UNKNOWN اثبات ناممکن بودن نیست و INFEASIBLE فقط در دامنهٔ همین خانواده‌هاست.";return;}
  $("plan-results").hidden=false;
- renderStrategy(job);
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
@@ -46,13 +48,13 @@ function show(job){
  }
 }
 $("plan-form").addEventListener("submit",async event=>{
- event.preventDefault();if(polling||!template||siteMode==="pending")return;clearResults();polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
+ event.preventDefault();if(polling||!template||siteMode==="pending")return;clearResults();markStage("search");polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
  const brief=currentDraft();
  try{
   let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});show(job);
   while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${job.id}`);if(["QUEUED","RUNNING"].includes(job.state))show(job);}
   show(job);
- }catch(error){$("job-status").textContent="REQUEST_ERROR";$("job-error").textContent=error.message;}
+ }catch(error){markStage("input");$("job-status").textContent="REQUEST_ERROR";$("job-error").textContent=error.message;}
  finally{polling=false;updateGenerate();}
 });
 (async()=>{
@@ -223,23 +225,24 @@ function renderDocument(report){
 }
 renderView();
 
+function familyLabel(family){return familyNames[family]|| (family.startsWith("graph_h__")?family.slice(9).split("__").map(x=>labels[x]||x).join(" / "):family);}
 const familyNames={horizontal_services_north:"راهروی افقی · خدمات شمال",vertical_spine:"راهروی عمودی",horizontal_kitchen_north:"راهروی افقی · آشپزخانه شمال",horizontal_split_bedrooms:"راهروی افقی · سرویس بین خواب‌ها"};
 function renderStrategy(job){
  const r=job.result||{}, strategy=r.strategy;
  if(!strategy)return;
  $("strategy-evidence").hidden=false;
- $("strategy-note").textContent=strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
+ $("strategy-note").textContent=strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف منتخب و یک مرجع عمودی برای حل.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"پذیرش هندسی و DXF":"پذیرفته نشد";
   const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · ترمیم محدود موفق":attempt.repair?.status==="NOT_REPAIRED"?" · ترمیم ناموفق":"";
-  $("strategy-attempts").append(text("li",(familyNames[attempt.family]||attempt.family)+" · "+status+" · "+attempt.solver.status+repair));
+  $("strategy-attempts").append(text("li",familyLabel(attempt.family)+" · "+status+" · "+attempt.solver.status+repair));
  }
  const table=document.createElement("table"),head=document.createElement("tr");
  for(const h of ["مقایسه","تغییر روابط فضایی","اختلاف سطح m²","تمایز"])head.append(text("th",h));
  table.append(head);
  for(const p of r.diversity_pairs||[]){
   const row=document.createElement("tr");
-  for(const cell of [(familyNames[p.first]||p.first)+" / "+(familyNames[p.second]||p.second),String(p.changed_spatial_relations),Number(p.sum_space_symmetric_difference_m2).toFixed(2),p.distinct?"متمایز":"زیر آستانه"])row.append(text("td",cell));
+  for(const cell of [familyLabel(p.first)+" / "+familyLabel(p.second),String(p.changed_spatial_relations),Number(p.sum_space_symmetric_difference_m2).toFixed(2),p.distinct?"متمایز":"زیر آستانه"])row.append(text("td",cell));
   table.append(row);
  }
  $("diversity-pairs").append(table);
@@ -249,11 +252,13 @@ function renderQuality(card,job,option){
  if(!q)return;
  const panel=document.createElement("dl");panel.className="quality-metrics";
  for(const [label,value] of [
-  ["راهبرد",familyNames[option.family]||option.family],
+  ["راهبرد",familyLabel(option.family)],
   ["اختلاف مساحت هدف",Number(q.area_target_deviation_m2).toFixed(2)+" m²"],
   ["نسبت راهرو",(Number(q.circulation_ratio)*100).toFixed(1)+"٪"],
   ["بیشترین نسبت اضلاع",Number(q.worst_noncirculation_aspect).toFixed(2)],
-  ["فضاهای اصلی بدون تماس نما",String(q.habitable_rooms_without_facade_contact)]
+  ["فضاهای اصلی بدون تماس نما",String(q.habitable_rooms_without_facade_contact)],
+  ["تعداد گذر تا خواب‌ها",`${q.access_depth_by_role.bedroom_a??"نامشخص"} / ${q.access_depth_by_role.bedroom_b??"نامشخص"}`],
+  ["مقایسه چندمعیاره",q.nondominated?"غیرمغلوب در شاخص‌های فعلی":"گزینه دیگری در شاخص‌های فعلی بهتر است"]
  ])panel.append(text("dt",label),text("dd",value));
  card.append(panel,text("p","تماس با نما به معنی وجود پنجره یا نورگیری تأییدشده نیست."));
 }

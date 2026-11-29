@@ -142,3 +142,24 @@ def test_current_review_preserves_sources_and_never_reuses_callouts(tmp_path, mo
     assert len(report["options"]) == 3
     assert report["source_hashes"] == before == hashes(product)
     assert not (tmp_path / "historical").exists()
+
+
+def test_graph_proposals_compile_to_real_verified_candidates(tmp_path):
+    brief = sample()
+    alternate = PlanBrief.model_validate({
+        **brief.model_dump(mode="json"), "layout_strategy": "GRAPH_SEARCH",
+    })
+    strategy = select_layout_strategy(alternate)
+    assert strategy["generated_candidate_count"] == 24
+    assert len(strategy["families"]) == 3
+    assert len(strategy["selected_graphs"]) == 2
+    assert len({tuple(p["bands"][0]) for p in strategy["selected_graphs"]}) == 2
+    run = plan_job.run_job(alternate, tmp_path / "graph")
+    assert run["strategy"] == strategy
+    accepted = [r for r in run["options"] if r["accepted"]]
+    assert any(r["family"].startswith("graph_h__") for r in accepted)
+    for record in accepted:
+        root = tmp_path / "graph" / f"option-{record['option']}"
+        model = BuildingPlan.model_validate_json((root / "model.json").read_bytes())
+        assert verify_plan(model, alternate)["status"] == "GEOMETRY_PASS"
+        assert verify_dxf(model, root / "plan.dxf")["status"] == "DXF_PASS"

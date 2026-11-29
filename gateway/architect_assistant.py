@@ -101,7 +101,7 @@ def propose(payload):
             "Return only JSON with keys reply (Persian string), questions (array of Persian strings), "
             "updates (object), and generate (boolean). Ask about missing information instead of guessing. "
             "Only these updates are allowed: width_m,length_m,entry_x_m as decimal strings in metres; "
-            "layout_strategy BASELINE or SPLIT_BEDROOMS; spaces mapping existing room role to "
+            "layout_strategy BASELINE, SPLIT_BEDROOMS or GRAPH_SEARCH; spaces mapping existing room role to "
             "min_area_m2,target_area_m2,max_area_m2,min_side_m,max_aspect as decimal strings. "
             "Do not change dimensions of a bound site; do not approve or generate on pending site. "
             "One rectangular floor, fixed six roles, south entrance, no windows/daylight/ML capability. "

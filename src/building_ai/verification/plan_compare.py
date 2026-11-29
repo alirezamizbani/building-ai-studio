@@ -1,5 +1,6 @@
 """Spatial diversity independent of names, colours, mirrors and interchangeable bedrooms."""
 
+from collections import deque
 from decimal import Decimal
 from itertools import combinations
 
@@ -77,6 +78,20 @@ def review_layouts(models, brief):
             s.role for s in by_role.values()
             if s.element.element_id == entry.relation.target_element_id
         )
+        roles_by_id = {s.element.element_id: s.role for s in model.floor.spaces}
+        graph = {"exterior": set(), **{role: set() for role in by_role}}
+        for access in model.floor.accesses:
+            a = roles_by_id.get(access.relation.source_element_id, "exterior")
+            b = roles_by_id.get(access.relation.target_element_id, "exterior")
+            graph[a].add(b)
+            graph[b].add(a)
+        depth, pending = {"exterior": 0}, deque(["exterior"])
+        while pending:
+            node = pending.popleft()
+            for neighbor in sorted(graph[node]):
+                if neighbor not in depth:
+                    depth[neighbor] = depth[node] + 1
+                    pending.append(neighbor)
         options.append({
             "family": model.family,
             "version_id": model.design_version.version_id,
@@ -88,6 +103,8 @@ def review_layouts(models, brief):
             "facade_contact_m": {role: str(value) for role, value in frontage.items()},
             "habitable_rooms_without_facade_contact": no_frontage,
             "entry_role": entry_role,
+            "access_depth_by_role": {role: depth.get(role) for role in by_role},
+            "direct_private_entry": entry_role.startswith("bedroom"),
         })
     # Only comparable measured proxies; no inferred aesthetic or regulatory score.
     def vector(item):
@@ -111,7 +128,7 @@ def review_layouts(models, brief):
         "limitations": [
             "Facade contact is not verified windows, daylight or ventilation.",
             "Room aspect is a compactness proxy, not an aesthetic judgement.",
-            "Circulation ratio and entry role are descriptive; no invented preference.",
+            "Circulation ratio, entry role and access graph depth are descriptive proxies, not travel distance or sightline verification.",
             "Furniture, privacy, professional quality and regulations remain unverified.",
         ],
     }
