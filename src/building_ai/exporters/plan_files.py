@@ -48,6 +48,8 @@ def write_svg(plan, destination: Path):
         '<rect x="-1" y="-1" width="100%" height="100%" fill="white"/>',
         f'<g transform="translate(0 {h}) scale(1 -1)">',
     ]
+    if plan.floor.boundary.polygon != plan.site_boundary.polygon:
+        parts.append(f'<rect width="{w:g}" height="{h:g}" fill="#eaf1e8" stroke="#66816a" stroke-width="0.04" stroke-dasharray="0.15 0.1"/>')
     for space in plan.floor.spaces:
         p = shape(space.boundary)
         parts.append(

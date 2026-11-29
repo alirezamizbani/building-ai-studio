@@ -97,6 +97,13 @@ def explain_failure(brief, result):
         reasons.append(
             "دهانه ورودی از محدوده داخلی دیوار بیرون می‌زند؛ مرکز ورودی را با توجه به عرض دهانه و دیوار بازبینی کنید."
         )
+    if brief.footprint_policy == "FULL_SITE" and inner > sum(
+        rule.max_area_m2 for rule in brief.spaces
+    ):
+        reasons.append(
+            "سقف مساحت فضاها از سطح داخلی زمین کمتر است؛ این نشانه احتمال تعارض پوشش کامل است. "
+            "در مرور نیازها می‌توانید اجازه انتخاب سطح ساخت کوچک‌تر را بدهید. هیچ قیدی خودکار تغییر نمی‌کند."
+        )
     if any(o["solver"]["status"] == "UNKNOWN" for o in result["options"]):
         reasons.append(
             "حل‌گر در بودجه تعیین‌شده به نتیجه قطعی نرسید؛ این وضعیت اثبات ناممکن بودن نیست."

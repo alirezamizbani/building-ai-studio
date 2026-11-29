@@ -122,6 +122,7 @@ class SiteService:
             s["source"],
             s["answers"],
             old["spaces"] if old else None,
+            footprint_policy=old.get("footprint_policy", "FULL_SITE") if old else "FULL_SITE",
         )
         validate(brief.model_dump(mode="json"))
         s["brief"] = brief.model_dump(mode="json")
@@ -209,9 +210,12 @@ class SiteService:
             elif action == "review":
                 if s["brief"] is None:
                     raise PlanError(409, "Site dimensions are required")
-                if "spaces" in payload:
+                if "spaces" in payload or "footprint_policy" in payload:
                     data = copy.deepcopy(s["brief"])
-                    data["spaces"] = payload["spaces"]
+                    if "spaces" in payload:
+                        data["spaces"] = payload["spaces"]
+                    if "footprint_policy" in payload:
+                        data["footprint_policy"] = payload["footprint_policy"]
                     s["brief"] = validate(data).model_dump(mode="json")
             elif action == "confirm_brief":
                 self._refresh(s)
@@ -343,7 +347,8 @@ class SiteService:
             if saved.get("brief"):
                 data = copy.deepcopy(saved["brief"])
                 s["brief"] = prepare_brief(
-                    default_brief(), s["id"], s["source"], answers, data["spaces"]
+                    default_brief(), s["id"], s["source"], answers, data["spaces"],
+                    footprint_policy=data.get("footprint_policy", "FULL_SITE"),
                 ).model_dump(mode="json")
             self._refresh(s)
         except (ValueError, TypeError, KeyError, ArithmeticError) as error:

@@ -19,6 +19,7 @@ from building_ai.verification.plan_dxf import verify_dxf
 
 from .plan_solver import FAMILIES, solve
 from .portal_repair import repair_portal_defect
+from .strategy_search import coordinate_family
 
 
 def write_json(path, value):
@@ -73,7 +74,7 @@ def run_job(brief: PlanBrief, output: Path):
     write_json(output / "brief.json", brief.model_dump(mode="json"))
     accepted, results = [], []
     for index, family in enumerate(FAMILIES, 1):
-        solver, model = solve(brief, family)
+        solver, model = coordinate_family(brief, family, solve)
         record = {
             "option": index,
             "family": family,
