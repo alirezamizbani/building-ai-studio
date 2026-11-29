@@ -1,2 +1,16 @@
 :root{font-family:Tahoma,Arial,sans-serif;color:#173544;background:#edf2f4;line-height:1.9}body{margin:0}header{display:flex;justify-content:space-between;gap:1rem;background:#153e50;color:white;padding:1rem 4vw}header a{color:#d8f3f1}main{max-width:1400px;margin:auto;padding:1rem 3vw}h1{font-size:1.8rem}.notice{border-right:5px solid #ad6c1b;background:#fff5df;padding:1rem}fieldset,section,details{background:white;border:1px solid #cbd7db;border-radius:8px;padding:1rem;margin:1rem 0}legend{font-weight:bold}.inputs{display:flex;flex-wrap:wrap;gap:1rem}label{display:flex;flex-direction:column;min-width:180px}input{padding:.6rem;border:1px solid #9bb0b9;border-radius:4px;max-width:130px;font:inherit;direction:ltr}table{width:100%;border-collapse:collapse}th,td{text-align:right;border-bottom:1px solid #dbe3e6;padding:.4rem}td input{width:90px}.scroll{overflow:auto}button{font:inherit;font-weight:bold;padding:.65rem 1.5rem;background:#126d65;color:white;border:0;border-radius:6px;cursor:pointer}button:disabled{background:#a0acb0;cursor:not-allowed}#job-error{color:#9b2430;font-weight:bold}#job-status{font-weight:bold}#plan-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem}.plan-card{border:1px solid #c4d0d7;border-radius:8px;padding:1rem;min-width:0}.plan-card img{width:100%;height:370px;object-fit:contain;background:white}.downloads{display:flex;flex-wrap:wrap;gap:.8rem;margin:.8rem 0}a{color:#075b83}pre{direction:ltr;text-align:left;overflow:auto;max-height:350px;font-size:.8rem}#version-image{max-width:650px;width:100%;max-height:450px;object-fit:contain}#job-meta,#version-ids{overflow-wrap:anywhere}p{margin:.6rem 0}@media(max-width:700px){header{flex-direction:column}.plan-card img{height:310px}main{padding:.6rem}td input{width:65px}}
 .plan-card td:nth-child(2){direction:ltr;text-align:center;unicode-bidi:isolate}
+
+#cad-upload #form{display:flex;align-items:center;flex-wrap:wrap;gap:1rem}
+#cad-upload #file{max-width:100%;width:auto;box-sizing:border-box}
+#dxf-drop{border:2px dashed #9bb0b9;padding:1rem;flex:1;min-width:180px;border-radius:6px}
+#dxf-drop.dragging{background:#d8f3f1;border-color:#126d65}
+#cad-upload dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.4rem 1rem}
+#cad-upload dd{margin:0;overflow-wrap:anywhere}
+#cad-upload svg{display:block;width:100%;background:#f1f8f7;border-radius:8px;max-height:420px}
+#cad-upload svg line{stroke:#005e52;stroke-width:2}
+#cad-upload svg circle{fill:#005e52}
+#cad-upload #preview line.selected{stroke:#b34500;stroke-width:6}
+#cad-upload #preview circle.selected{fill:#b34500;stroke:#b34500;stroke-width:4}
+#cad-upload #downloads,#cad-upload #review-downloads{display:flex;flex-wrap:wrap;gap:1rem}
+#cad-upload #findings li{overflow-wrap:anywhere;margin-block:.6rem}

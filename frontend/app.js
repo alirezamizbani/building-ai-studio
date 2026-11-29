@@ -263,3 +263,25 @@ get("review-form").addEventListener("submit", async (event) => {
     if (current === generation) get("review-submit").disabled = false;
   }
 });
+
+// Reuse the same real DXF upload path in the optional Studio page.
+const drop = get("dxf-drop");
+if (drop) {
+  for (const event of ["dragenter", "dragover"]) drop.addEventListener(event, (e) => {
+    e.preventDefault(); drop.classList.add("dragging");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("dragging");
+    const incoming = e.dataTransfer.files;
+    if (incoming.length !== 1 || !/\.dxf$/i.test(incoming[0].name)) {
+      get("status").textContent = "فقط یک فایل DXF انتخاب کنید.";
+      return;
+    }
+    get("file").files = incoming;
+    get("file").dispatchEvent(new Event("change"));
+  });
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); get("file").click(); }
+  });
+}

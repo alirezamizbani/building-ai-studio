@@ -12,6 +12,22 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/plan/');await page.locator('#generate').waitFor({state:'visible'});
   await page.locator('#generate:not([disabled])').waitFor();
+  await page.locator('#file').setInputFiles('gateway/fixtures/multi-line.dxf');
+  const uploadResponse=page.waitForResponse(r=>r.url()===base+'/analyze'&&r.request().method()==='POST');
+  await page.locator('#submit').click();
+  assert.equal((await uploadResponse).status(),200);
+  await page.locator('#results').waitFor({state:'visible'});
+  assert.match(await page.locator('#metrics').innerText(),/تعداد LINE\s+2/);
+  assert.equal(await page.locator('#preview line').count(),1);
+  await page.screenshot({path:path.join(out,'00-dxf-upload.png'),fullPage:true});
+  await page.locator('#file').setInputFiles({name:'broken.dxf',mimeType:'application/octet-stream',buffer:Buffer.from('bad')});
+  const invalidUpload=page.waitForResponse(r=>r.url()===base+'/analyze'&&r.request().method()==='POST');
+  await page.locator('#submit').click();
+  assert.equal((await invalidUpload).status(),400);
+  await page.locator('#status').filter({hasText:'نام فایل یا محتوای DXF معتبر نیست.'}).waitFor();
+  assert.equal(await page.locator('#results').isVisible(),false);
+  assert.deepEqual(errors,[]);
+
   await page.screenshot({path:path.join(out,'01-brief.png'),fullPage:true});
   assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');
   async function run(){

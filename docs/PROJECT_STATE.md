@@ -64,3 +64,6 @@ Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing
 7. Run required tests/Ruff/schema and document actual CI/artifacts; update the same mission ledger and state index, open a review PR and stop. No automatic merge or Windows/paid-service action is implied.
 
 [Current PR #29 reconciliation evidence](plan-mvp/reconciliation.md) tracks its base, exact runs, actual test count, zero-skip acceptance, native UNKNOWN and downloaded output verification.
+
+
+STUDIO-INLINE-DXF-01: IN_REVIEW on `fix/studio-inline-dxf-upload`; see [official roadmap](MASTER_ROADMAP.md). Browser CI and local acceptance pending; not main.
