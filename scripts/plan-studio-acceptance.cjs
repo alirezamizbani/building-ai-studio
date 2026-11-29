@@ -40,15 +40,21 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator('#results').isVisible(),false);
   // A failed source upload must never silently fall back to manual design.
   assert.equal(await page.locator("#generate").isDisabled(),true);
+  assert.equal(await page.locator("#source-recovery").isVisible(),true);
+  assert.equal(await page.locator("#reselect-file").isEnabled(),true);
   await page.locator("#manual-design").click();
+  assert.equal(await page.locator("#generate").isEnabled(),true);
   await page.locator('#layout-strategy').selectOption('GRAPH_SEARCH');
   const graphResponse=await run();assert.equal(graphResponse.status(),202);
   const graphStart=await graphResponse.json();
   await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
   const graphJob=await (await page.request.get(base+'/plan/jobs/'+graphStart.id)).json();
-  assert.equal(graphJob.result.strategy.generated_candidate_count,24);
+  assert.equal(graphJob.result.strategy.generated_candidate_count,240);
+  assert.equal(graphJob.result.options.length,6);
+  assert.ok(graphJob.options.length<=3);
+  assert.ok(graphJob.result.diversity_pairs.every(p=>p.distinct));
   assert.ok(graphJob.options.some(x=>x.family.startsWith('graph_h__')));
-  assert.match(await page.locator('#strategy-note').textContent(),/24/);
+  assert.match(await page.locator('#strategy-note').textContent(),/240/);
   assert.equal(await page.locator('#design-progress [aria-current=step]').getAttribute('data-stage'),'verify');
   await page.screenshot({path:path.join(out,'08-graph-search.png'),fullPage:true});
   assert.deepEqual(errors,[]);
@@ -99,6 +105,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator('[data-focus-option="2"]').click();
   assert.equal(await page.locator('#focused-image').getAttribute('src'),'/plan/jobs/'+start.id+'/files/option-2/plan.svg');
   assert.equal(await page.locator('#view-plan').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator("#site-overlay-toggle").isVisible(),false);
   await page.locator('#view-source').click();
   assert.equal(await page.locator('#document-view').isVisible(),true);
   await page.locator('#view-plan').click();
@@ -157,8 +164,32 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
   await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
   assert.deepEqual(errors,[]);
+  // Real translated nonzero-origin rectangular DXF; bound overlay is not a synthetic site.
+  const siteDxf=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","6","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1","10","100","20","200","10","110","20","200","10","110","20","208","10","100","20","208","0","ENDSEC","0","EOF",""].join("\n");
+  await page.locator("#file").setInputFiles({name:"bound-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(siteDxf)});
+  const siteResponse=page.waitForResponse(r=>r.url()===base+"/plan/inputs"&&r.request().method()==="POST");
+  await page.locator("#submit").click();
+  assert.equal((await siteResponse).status(),200);
+  await page.locator("#apply-input").click();
+  await page.locator("#entry").fill("5.5");
+  await page.locator("#layout-strategy").selectOption("BASELINE");
+  const boundResponse=await run();assert.equal(boundResponse.status(),202);
+  const boundStart=await boundResponse.json();
+  await page.locator("#job-status").filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const boundJob=await (await page.request.get(base+"/plan/jobs/"+boundStart.id)).json();
+  assert.equal(boundJob.site_binding.filename,"bound-site.dxf");
+  assert.deepEqual(boundJob.site_binding.origin_raw.map(Number),[100,200]);
+  await page.locator("#site-overlay-toggle").click();
+  assert.equal(await page.locator("#site-overlay").isVisible(),true);
+  assert.equal(await page.locator("#site-overlay-rect").getAttribute("width"),"10");
+  assert.equal(await page.locator("#site-overlay-rect").getAttribute("height"),"8");
+  await page.screenshot({path:path.join(out,"09-bound-site-overlay.png"),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
+  await page.screenshot({path:path.join(out,"10-mobile.png"),fullPage:true});
+  assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
