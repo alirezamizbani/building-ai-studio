@@ -1,7 +1,7 @@
 {
-  "version": "1.1",
-  "source_commit": "00a271d6f08b8c7116343150e04336513a64e1b5",
-  "scope": "Design trace, not code audit. Input/output are target family-level types; individual signatures, exact code paths, tests and evidence remain open until source reconciliation. Ownership proposals do not supersede V8.4.3 boundaries; M06.23 independent verification vs orchestration and release have separate owners. One ledger owned by 02; 06 requests leases.",
+  "version": "1.2",
+  "source_commit": "6db553f853d72184db7bcd6843a580af0e02c928",
+  "scope": "Design trace, not code audit. Input/output are target family-level types; individual signatures, exact code paths, tests and evidence remain open until source reconciliation. Ownership proposals do not supersede V8.4.3 boundaries; M06.23 independent verification vs orchestration and release have separate owners. One ledger owned by 02; 06 requests leases. Specialized node refs are design mappings, not per-function verified implementations. Code/test/evidence fields stay open.",
   "counts": {
     "families": 150,
     "registry_function_entries": 400,
@@ -56,7 +56,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "INGEST",
+        "RAWOBS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.02",
@@ -105,7 +110,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DXFPARSE",
+        "ENTITIES"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.03",
@@ -144,7 +154,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "INTENT",
+        "REQ"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.04",
@@ -193,7 +208,14 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "NORM",
+        "CROSS",
+        "SI",
+        "FRAME"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.05",
@@ -242,7 +264,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CLASSIFY",
+        "ROOMREC"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.06",
@@ -291,7 +318,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SPACES",
+        "ACT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.07",
@@ -330,7 +362,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "FORCE",
+        "AUTHORITY",
+        "APPLICABILITY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.08",
@@ -369,7 +407,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SEMCHECK",
+        "KNOW_CONFLICT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.09",
@@ -408,7 +451,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "UNCERTAIN",
+        "UNKNOWNMODEL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.10",
@@ -447,7 +495,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PROBLEM",
+        "ABSTRACTCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M01.11",
@@ -486,7 +539,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "COMPLETEGATE",
+        "HCONFIRM"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.01",
@@ -525,7 +583,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DECOMPOSE",
+        "GOAL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.02",
@@ -574,7 +637,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DAG",
+        "TASKCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.03",
@@ -623,7 +691,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TASKADMIT",
+        "CAPROUTE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.04",
@@ -672,7 +745,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "STATE",
+        "CONTINUE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.05",
@@ -721,7 +799,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TASKDISPATCH",
+        "BROKER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.06",
@@ -770,7 +853,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "COORD",
+        "AGG",
+        "CONTINUE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.07",
@@ -819,7 +908,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "STRATEGY",
+        "SEARCHPOL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.08",
@@ -868,7 +962,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RESERVE",
+        "LEASESETTLE",
+        "LEDGER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.09",
@@ -917,7 +1017,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DEPGRAPH",
+        "DECOMPOSE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.10",
@@ -966,7 +1071,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RECOVER",
+        "TX_RECOVER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.11",
@@ -1015,7 +1125,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AUTH",
+        "AUTHSCOPE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M02.12",
@@ -1064,7 +1179,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CONTINUE",
+        "TERMINAL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.01",
@@ -1113,7 +1233,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SOURCE",
+        "KNOW_TYPES",
+        "RULE_REVIEW"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.02",
@@ -1162,7 +1288,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RETRIEVE",
+        "ANALOGY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.03",
@@ -1201,7 +1332,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "APPLICABLE",
+        "KNOW_SCOPE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.04",
@@ -1250,7 +1386,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DEDUCE",
+        "FACT_TMS",
+        "KNOW_CONFLICT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.05",
@@ -1289,7 +1431,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SPATIAL_REASON",
+        "GRAPH_TYPES"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.06",
@@ -1338,7 +1485,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ANALOGY",
+        "GRAM_SIGNATURE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.07",
@@ -1377,7 +1529,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ABDUCT",
+        "HYP"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.08",
@@ -1416,7 +1573,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "HYP",
+        "INTERVENTION_PROTOCOL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.09",
@@ -1455,7 +1617,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "OPT_POLICY",
+        "OPT_DOM"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.12",
@@ -1494,7 +1661,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "INTERVENTIONJOIN",
+        "CAUSEEVIDENCE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.10",
@@ -1543,7 +1715,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GRAM_RULE",
+        "GRAM_FRONTIER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M03.11",
@@ -1582,7 +1759,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CONCEPT_REQUEST",
+        "FORMJOIN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.06",
@@ -1621,7 +1803,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TOPOVAR",
+        "GEOVAR",
+        "DOMAINS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.07",
@@ -1670,7 +1858,14 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PREDICATES",
+        "ENCODING",
+        "COVERAGE",
+        "PRESERVE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.08",
@@ -1719,7 +1914,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SOLVEROBJ",
+        "OBJSCALE",
+        "OPT_VECTOR"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.10",
@@ -1768,7 +1969,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DOMAINS",
+        "DEPEND",
+        "NECESSARY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.01",
@@ -1817,7 +2024,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DESIGNDOMAIN",
+        "PHY_MASTER",
+        "PHY_NEXT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.03",
@@ -1866,7 +2079,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ABSCHECK",
+        "NECESSARY",
+        "APPROX"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.04",
@@ -1915,7 +2134,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ZONE",
+        "ZONEREQ"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.09",
@@ -1964,7 +2188,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CATALOG",
+        "ENGINESELECT",
+        "PROFILE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.11",
@@ -2013,7 +2243,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CPBUILD",
+        "SOLVEGATE",
+        "PHY_MASTER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.15",
@@ -2062,7 +2298,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CORE",
+        "PHY_CONFLICT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.16",
@@ -2111,7 +2352,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PHY_FEEDBACK",
+        "SEMGATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.17",
@@ -2160,7 +2406,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VISITED",
+        "SEARCHCHECKPOINT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.18",
@@ -2209,7 +2460,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ARCHIVE",
+        "VERIFIED_JOIN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.19",
@@ -2258,7 +2514,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "OPT_DOM",
+        "OPT_POLICY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.20",
@@ -2307,7 +2568,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GRAM_SIGNATURE",
+        "VERIFIED_ARCHIVE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.02",
@@ -2356,7 +2622,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SITEBOUND",
+        "ENVELOPE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.05",
@@ -2405,7 +2676,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TOPOGRAPH",
+        "GRAM_VALID"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.12",
@@ -2454,7 +2730,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RECONSTRUCT",
+        "PHY_PARTITION"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.13",
@@ -2503,7 +2784,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PHY_NAV",
+        "ACCESSENC"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M04.14",
@@ -2562,7 +2848,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PHY_WALL",
+        "PHY_DOOR",
+        "PHY_ACTIVITY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.01",
@@ -2611,7 +2903,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SCHEMA",
+        "MODELCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.02",
@@ -2660,7 +2957,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SI",
+        "NORM"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.03",
@@ -2709,7 +3011,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PRECISION",
+        "NUMCHECK"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.04",
@@ -2758,7 +3065,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "FRAME",
+        "TRANSFORM"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.05",
@@ -2807,7 +3119,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ID",
+        "RELATION"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.06",
@@ -2846,7 +3163,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SPACE",
+        "INTENTMODEL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.07",
@@ -2895,7 +3217,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ADJGRAPH",
+        "ACCESSGRAPH",
+        "NAVGRAPH"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.08",
@@ -2934,7 +3262,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GEOMETRY",
+        "POLY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.09",
@@ -2983,7 +3316,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "WALL",
+        "OPENING",
+        "FIXTURE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.10",
@@ -3032,7 +3371,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "INVARIANTCHECK",
+        "GEOMETRY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.11",
@@ -3081,7 +3425,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CANDIDATE",
+        "APPROVEDMODEL",
+        "RELEASEMANIFEST"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.12",
@@ -3150,7 +3500,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CHANGE",
+        "INVARIANTCHECK",
+        "HISTORY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.13",
@@ -3199,7 +3555,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "HISTORY",
+        "VERSION",
+        "CANDIDATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.14",
@@ -3248,7 +3610,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CHANGECON",
+        "HISTORY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.15",
@@ -3287,7 +3654,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CHANGE",
+        "HISTORY",
+        "INVARIANTCHECK"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M05.16",
@@ -3336,7 +3709,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "EVIDENCECON",
+        "VEVIDENCE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.01",
@@ -3385,7 +3763,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CATALOG",
+        "CAPCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.02",
@@ -3434,7 +3817,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AIPORT",
+        "DISPATCHER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.03",
@@ -3483,7 +3871,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AIPORT",
+        "STRUCTOUTPUT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.01",
@@ -3532,7 +3925,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VSCHEMA"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.02",
@@ -3581,7 +3978,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VGEO"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.03",
@@ -3630,7 +4031,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VNUM",
+        "CROSS",
+        "SI"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.04",
@@ -3679,7 +4086,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VHARD"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.05",
@@ -3728,7 +4139,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VACCESS",
+        "PHY_NAV"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.06",
@@ -3777,7 +4193,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "MET_PRIV",
+        "VISGRAPH"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.07",
@@ -3826,7 +4247,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "MET_CIRC",
+        "PATHMET"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.08",
@@ -3875,7 +4301,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "MET_AREA",
+        "EFFMET"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.09",
@@ -3924,7 +4355,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PHY_ACTIVITY",
+        "FURNMET"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.10",
@@ -3973,7 +4409,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PROXY",
+        "DAYLIGHT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.11",
@@ -4022,7 +4463,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "MET_ENV",
+        "DAYLIGHT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.12",
@@ -4061,7 +4507,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "BUILDABILITY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.13",
@@ -4110,7 +4560,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VRULE",
+        "RULECON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.15",
@@ -4159,7 +4614,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "EVALPLAN",
+        "MET_QUAL_GATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.14",
@@ -4208,7 +4668,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CRITICPORT",
+        "ABDUCT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.16",
@@ -4247,7 +4712,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DEFECT",
+        "DEFECTCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.17",
@@ -4296,7 +4766,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CAUSE",
+        "DEPGRAPH"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.18",
@@ -4335,7 +4810,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REPAIR_PLAN",
+        "REPAIRSPEC"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.19",
@@ -4374,7 +4854,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REPAIR_ROUTE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.20",
@@ -4413,7 +4897,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "LOCAL_EDIT",
+        "REPAIR_CONT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.21",
@@ -4452,7 +4941,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DELTA",
+        "REVRESULT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.22",
@@ -4501,7 +4995,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REPAIR_STOP",
+        "CONTINUE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.23",
@@ -4540,7 +5039,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PREDEC",
+        "DESIGNDEC",
+        "FINALGATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M06.24",
@@ -4589,7 +5094,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PROFESSIONAL",
+        "REVIEWRECORD"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.01",
@@ -4638,7 +5148,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "FREEZECTX",
+        "STATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.02",
@@ -4687,7 +5202,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "COLLECT",
+        "EXPERIENCE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.03",
@@ -4726,7 +5246,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "FEATUREINDEX",
+        "VERIFIED_ARCHIVE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.04",
@@ -4765,7 +5290,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ERRORCON",
+        "DEFECTCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.05",
@@ -4804,7 +5334,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ANALOGY",
+        "FEATUREINDEX"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.06",
@@ -4843,7 +5378,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SEARCHPOL",
+        "LEARN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.07",
@@ -4882,7 +5422,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ENGINESELECT",
+        "QUALIFY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.08",
@@ -4921,7 +5466,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PROTOCOL",
+        "STATS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.09",
@@ -4960,7 +5510,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REPAIR_PLAN",
+        "CRITICEXP"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.10",
@@ -4999,7 +5554,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CALIBRATE",
+        "OPT_POLICY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.11",
@@ -5038,7 +5598,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PREFSPEC",
+        "AUTHORITY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.12",
@@ -5087,7 +5652,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "SPLIT",
+        "GOVERN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.13",
@@ -5126,7 +5696,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "LABTEST",
+        "LABGATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M08.14",
@@ -5165,7 +5740,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REGISTRY",
+        "ROLLBACK",
+        "PUBLISH"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.01",
@@ -5214,7 +5795,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "MAPMODEL",
+        "MAPPLAN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.02",
@@ -5263,7 +5849,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GEOCOMP",
+        "TRANSFORM",
+        "LOSS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.03",
@@ -5312,7 +5904,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DXFOUT",
+        "CADREQ"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.04",
@@ -5361,7 +5958,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "IFC",
+        "IFCCHK"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.05",
@@ -5400,7 +6002,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ACAD",
+        "APP_FENCE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.06",
@@ -5449,7 +6056,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REVIT",
+        "APP_FENCE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.07",
@@ -5498,7 +6110,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "VIEW",
+        "UI"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.08",
@@ -5537,7 +6154,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REOPEN",
+        "ACTUAL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.09",
@@ -5586,7 +6208,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GEOCOMP",
+        "SEMCOMP",
+        "LOSSCHK"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.10",
@@ -5625,7 +6253,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RECHECK",
+        "RECONCILE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.11",
@@ -5664,7 +6297,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CHANGE",
+        "APP_UNKNOWN"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "M07.12",
@@ -5713,7 +6351,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RELEASEMANIFEST",
+        "FINAL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.04",
@@ -5762,7 +6405,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "ISOLATE",
+        "WORKER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.05",
@@ -5811,7 +6459,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RESERVE",
+        "LEASESETTLE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.06",
@@ -5860,7 +6513,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AUTH",
+        "RECHECK"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.07",
@@ -5899,7 +6557,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "POLICY",
+        "ISOLATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.08",
@@ -5948,7 +6611,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CATALOG",
+        "CAPCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.09",
@@ -5997,7 +6665,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RECOVER",
+        "ERRORCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.10",
@@ -6046,7 +6719,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AUDIT",
+        "TX_OUTBOX"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.11",
@@ -6095,7 +6773,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RESOURCEEXP",
+        "AUDIT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.12",
@@ -6144,7 +6827,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "FREEZECTX",
+        "MANIFESTCON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.13",
@@ -6183,7 +6871,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CATALOG",
+        "QUALIFY"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.14",
@@ -6232,7 +6925,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TX_RECOVER",
+        "RECOVER"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "INF.15",
@@ -6281,7 +6979,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "TX_STAGE",
+        "EVIDENCECON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.01",
@@ -6320,7 +7023,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DEVSET",
+        "PROTOCOL"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.02",
@@ -6369,7 +7077,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "DEVSET",
+        "NEGATIVE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.03",
@@ -6418,7 +7131,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "HOLDOUT",
+        "SPLIT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.04",
@@ -6467,7 +7185,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "NEGATIVE",
+        "CRITICEXP"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.05",
@@ -6506,7 +7229,13 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "CHECKPLAN",
+        "PREAGG",
+        "LABTEST"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.06",
@@ -6545,7 +7274,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "BASEMEASURE",
+        "LABTEST"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.07",
@@ -6584,7 +7318,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "AGENTEXP",
+        "CRITICEXP"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.08",
@@ -6623,7 +7362,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "LABTEST",
+        "HOLDOUT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.09",
@@ -6662,7 +7406,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "STATS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.10",
@@ -6701,7 +7449,11 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "RESOURCEEXP"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.11",
@@ -6740,7 +7492,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "REFERENCE",
+        "EXPERT"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.12",
@@ -6779,7 +7536,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "GOVERN",
+        "EVIDENCECON"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.13",
@@ -6818,7 +7580,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "PROTOCOL",
+        "LABGATE"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     },
     {
       "family_id": "LAB.14",
@@ -6857,7 +7624,12 @@
           "evidence_refs": [],
           "status": "UNVERIFIED"
         }
-      ]
+      ],
+      "l3_specialized_node_refs": [
+        "BASEMEASURE",
+        "STATS"
+      ],
+      "trace_status": "DESIGN_LINKED_SOURCE_AUDIT_OPEN"
     }
   ]
 }

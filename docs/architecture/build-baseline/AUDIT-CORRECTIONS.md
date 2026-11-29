@@ -34,7 +34,7 @@ Transition table is a design target. Every transition requires matching mission/
 | WAITING_INPUT | CONFIRMED_INPUT | authority and new problem hash | FORMULATING | new revision; invalidate stale work |
 | FORMULATING | COMPILE_READY | coverage, scope and qualified profile | SEARCHING | admit solve |
 | FORMULATING | UNSUPPORTED | no qualified alternative in budget | BLOCKED | explicit scope gap |
-| SEARCHING | CANDIDATE | bound complete assignment and fit result | EVALUATING | stage/commit candidate; evaluate |
+| SEARCHING | CANDIDATE | structurally valid candidate or typed diagnostic | EVALUATING | stage valid data; route proven fit defects to repair; never promote malformed draft |
 | SEARCHING | INFEASIBLE_IN_SCOPE | proof applies to exact encoding | SEARCHING | alternative admissible profile or bounded stop |
 | SEARCHING | UNKNOWN | budget or inconclusive solve | SEARCHING | retain feasible witnesses; retry only if admitted; otherwise stop |
 | EVALUATING | INTERNAL_RETAIN | comparable provisional candidate | VERIFYING_DESIGN | independent original-P check |
@@ -44,7 +44,7 @@ Transition table is a design target. Every transition requires matching mission/
 | VERIFYING_DESIGN | BLOCKED | required evidence unavailable | WAITING_EVIDENCE | qualified checks or clarification |
 | WAITING_EVIDENCE | EVIDENCE_READY | matching manifest and subject | VERIFYING_DESIGN | recheck |
 | WAITING_EVIDENCE | EVIDENCE_UNAVAILABLE | no qualified path | BLOCKED | preserve scoped evidence |
-| REPAIRING | CHILD_READY | fit and consistency passed; same P | EVALUATING | new immutable child; recheck |
+| REPAIRING | CHILD_READY | structural consistency passed; same P | EVALUATING | new immutable unverified child; classify remaining fit defects and recheck |
 | REPAIRING | NO_ADMISSIBLE_REPAIR | no allowed branch or exhausted budget | PARTIAL | preserve valid prior head |
 | WAITING_REVIEW | DESIGN_APPROVED | required review and selection bound | ACCEPTED_DESIGN | record accepted design only |
 | WAITING_REVIEW | REJECTED | explicit rejection | SEARCHING | other candidate if admitted; otherwise stop |
@@ -57,7 +57,8 @@ Transition table is a design target. Every transition requires matching mission/
 | VERIFYING_ARTIFACT | PASS | pre/post evidence + current authority join | COMPLETED | CAS publication manifest |
 | VERIFYING_ARTIFACT | FAIL_OR_BLOCKED | external effect exists | RECONCILING | quarantine/reconcile; no publish |
 | RECONCILING | KNOWN_ABSENT_OR_SAFE_COMPENSATION | evidence and renewed approval | WAITING_OPERATION_APPROVAL | new preview if retry allowed |
-| RECONCILING | KNOWN_COMPLETE | exact actual target known | VERIFYING_ARTIFACT | readback without repeat write |
+| RECONCILING | KNOWN_COMPLETE | actual target known and fresh admissible check reason | VERIFYING_ARTIFACT | readback without repeat write |
+| RECONCILING | PERMANENT_FAILURE | no admissible new evidence or safe correction | BLOCKED | quarantine; retain durable recovery fence |
 | RECONCILING | UNKNOWN_OR_UNSAFE | cannot safely resolve | BLOCKED | retain recovery fence |
 | ANY_NONTERMINAL | RUNTIME_ERROR | typed retryable failure with budget; no uncertain external effect | RECOVERING | no domain verdict |
 | RECOVERING | RECOVERED | pinned checkpoint valid | CHECKPOINT_STATE | resume prior admissible stage |
@@ -94,3 +95,7 @@ Full master exceeds Mermaid defaults (maxTextSize=50000 and maxEdges=500); use o
 
 ## Status
 FIX-01 design trace registered; actual source/test mapping open. FIX-02 design contract frozen; adapter implementation/test open. FIX-03 transition/operator design registered; executable schemas and tests open. FIX-04 build dependencies reconciled in new normative overlay, previous diagram retained as history. FIX-05 structural checks and offline render configuration registered; actual parse/render NOT_RUN. L3/L4 principal design frozen, precise per-function specifications and scientific validation remain slice-level gates. L5/L6 not accepted. No local H changes, no main merge.
+
+
+## Later normative refinement
+[RESEARCH-CORRECTIONS.md](RESEARCH-CORRECTIONS.md) refines this coarse mission transition table with separate mission, task/attempt, candidate and external-operation records, precise event identity, repairable invalid candidates, numerical/scale oracle, search profiles, lab data boundaries and persistent reconciliation. The later specification controls these details; the table here is a single-active-branch conceptual projection, not the complete concurrent state machine.

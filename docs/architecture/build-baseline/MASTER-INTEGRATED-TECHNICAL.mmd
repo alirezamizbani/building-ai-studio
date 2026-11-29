@@ -3052,7 +3052,7 @@ SW07 -.->|functional trace| MFEB_LAB_INDEX
 subgraph MFEB_LOOP["Integrated operational mechanism — FIX-02 / FIX-03 authoritative functional view"]
     MFEB_OP_INPUT["Human / Studio 03: source, authority, intended use"]
     MFEB_OP_PROBLEM["04/05 confirmed immutable ProblemSpec"]
-    MFEB_OP_COORD["06 Coordinator / 02 single authoritative broker + budget ledger"]
+    MFEB_OP_COORD["06 Coordinator / 02 single authoritative broker + budget ledger; four independent state records"]
     MFEB_OP_REASON["08 designer: knowledge / hypotheses / strategies"]
     MFEB_OP_COMP["08 FCM: abstract formulation / required coverage / native validation"]
     MFEB_OP_SOLVE["08 H0-H5 solve and physical fit"]
@@ -3080,7 +3080,16 @@ subgraph MFEB_LOOP["Integrated operational mechanism — FIX-02 / FIX-03 authori
     MFEB_OP_POLICY["Separate policy evaluation and explicit approval"]
     MFEB_OP_HOLDOUT["External protected benchmark: blind input only; no hidden answer access"]
     MFEB_OP_INPUT --> MFEB_OP_PROBLEM --> MFEB_OP_COORD --> MFEB_OP_REASON --> MFEB_OP_COMP --> MFEB_OP_SOLVE --> MFEB_OP_SOLVERGATE
-    MFEB_OP_SOLVERGATE -->|complete valid assignment and fit| MFEB_OP_CANON --> MFEB_OP_EVAL --> MFEB_OP_RETAIN
+    MFEB_OP_SOLVERGATE -->|structurally valid draft| MFEB_OP_STRUCTURE
+    MFEB_OP_STRUCTURE{"05 structural integrity and representability"}
+    MFEB_OP_STRUCTURE -->|malformed or unrepresentable| MFEB_OP_DIAGNOSTIC["Diagnostic assignment only; reject malformed model or re-solve"]
+    MFEB_OP_DIAGNOSTIC -->|admitted correction or alternative| MFEB_OP_COORD
+    MFEB_OP_STRUCTURE -->|structurally valid| MFEB_OP_CANON
+    MFEB_OP_CANON --> MFEB_OP_FIT{"Design and physical fit verdict"}
+    MFEB_OP_FIT -->|proven defect| MFEB_OP_REPAIRABLE["Isolated repairable unverified branch"]
+    MFEB_OP_REPAIRABLE --> MFEB_OP_ROM
+    MFEB_OP_FIT -->|missing evidence| MFEB_OP_EVIDENCE
+    MFEB_OP_FIT -->|valid within scope| MFEB_OP_EVAL --> MFEB_OP_RETAIN
     MFEB_OP_SOLVERGATE -->|scoped proof or UNKNOWN; bounded alternative| MFEB_OP_COORD
     MFEB_OP_SOLVERGATE -->|unsupported or needs input| MFEB_OP_EVIDENCE
     MFEB_OP_RETAIN -->|repair proposal| MFEB_OP_ROM --> MFEB_OP_COORD
@@ -3099,7 +3108,8 @@ subgraph MFEB_LOOP["Integrated operational mechanism — FIX-02 / FIX-03 authori
     MFEB_OP_EXPORT -->|uncertain external effect| MFEB_OP_RECOVER
     MFEB_OP_RELEASE -->|all required evidence| MFEB_OP_PUBLISH
     MFEB_OP_RELEASE -->|FAIL or BLOCKED| MFEB_OP_RECOVER
-    MFEB_OP_RECOVER -->|known complete| MFEB_OP_POST
+    MFEB_OP_RECOVER -->|known complete and new admissible check reason| MFEB_OP_POST
+    MFEB_OP_RECOVER -->|permanent failure or no fresh evidence| MFEB_OP_QUARANTINE["Quarantined artifact; durable fence and typed stop"] --> MFEB_OP_STOP
     MFEB_OP_RECOVER -->|known absent or safe compensation| MFEB_OP_MAP
     MFEB_OP_RECOVER -->|unsafe or unresolved| MFEB_OP_STOP
     MFEB_OP_COORD -->|runtime error; no uncertain external effect| MFEB_OP_RUNTIME
@@ -4564,3 +4574,370 @@ MFEB_IS_ROOT -.-> MFEB_FIX_02
 MFEB_OP_ROM -.-> MFEB_FIX_03
 MFEB_IEM_ROOT -.-> MFEB_FIX_04
 MFEB_IEM_ROOT -.-> MFEB_FIX_05
+
+
+%% Second audit normative corrections; details in RESEARCH-CORRECTIONS.md
+subgraph MFEB_RESEARCH_FIX["Technical research refinements — design only"]
+    MFEB_R01["Four independent lifecycle records<br/>Mission 06; task and attempt 02; candidate 05; external operation 02. CAS per aggregate; current attempt only; broker outbox. Mission terminal may retain independent recovery fence."]
+    MFEB_R02["Structural validity versus design validity<br/>Malformed draft rejected or diagnostic only; well-formed invalid design can be isolated REPAIRABLE; new child and independent original-P verification."]
+    MFEB_R03["Bounded profile and spatial refinement<br/>Projection preserves original semantics; rectangle first; optional-root cell flow via super-source; estimate kN and kE; coarse/local refinement; no heuristic UNSAT proof."]
+    MFEB_R04["Independent scale witness<br/>10 reads original source and trusted physical dimension independently; check transform chain and SI; unknown witness blocks required scope. Metamorphic m/mm and nested transform tests."]
+    MFEB_R05["Knowledge and quality qualification<br/>Sourced typed finite rule pack; applicability and retractions; comparable graph strategy hypotheses; separate validity, quality, novelty, preference; blind rubric and matched experiments."]
+    MFEB_R06["Durable local state and resource security<br/>Atomic local task outcome, blob refs, event, outbox, lease. SQLite durability qualification; separate capacity and cumulative costs; 02 ledger; filesystem/network isolation separate from job objects."]
+    MFEB_R07["Four dataset boundaries<br/>DEV and VALIDATION for tuning; DAILY regression not final unbiased evidence; FINAL_HOLDOUT locked, retire exposed sets; project-family split and no leakage."]
+    MFEB_R08["CAD actual-state fencing<br/>Pending != committed; read actual target; exact approval; known complete != valid; permanent mismatch quarantines; no blind retry; IDS != engineering approval."]
+    MFEB_R09["Precise design trace and reuse-first<br/>150 specialized node mappings and 400 function IDs; actual symbols and tests open. S0 H/Git reconciliation; S1 bounded current solver, unit oracle and adapter; S2 measured repair; qualify further profiles."]
+end
+STATE -.->|research refinement| MFEB_R01
+RESULTACCEPT -.->|research refinement| MFEB_R01
+APP_UNKNOWN -.->|research refinement| MFEB_R01
+INVARIANTCHECK -.->|research refinement| MFEB_R02
+FITGATE -.->|research refinement| MFEB_R02
+REPAIR_RESULT_JOIN -.->|research refinement| MFEB_R02
+PROFILE -.->|research refinement| MFEB_R03
+PHY_MASTER -.->|research refinement| MFEB_R03
+PHY_CONFLICT -.->|research refinement| MFEB_R03
+NORM -.->|research refinement| MFEB_R04
+CROSS -.->|research refinement| MFEB_R04
+VNUM -.->|research refinement| MFEB_R04
+KNOW_TYPES -.->|research refinement| MFEB_R05
+GRAM_RULE -.->|research refinement| MFEB_R05
+MET_CAL -.->|research refinement| MFEB_R05
+TX_STAGE -.->|research refinement| MFEB_R06
+TX_OUTBOX -.->|research refinement| MFEB_R06
+TX_RECOVER -.->|research refinement| MFEB_R06
+RESERVE -.->|research refinement| MFEB_R06
+DEVSET -.->|research refinement| MFEB_R07
+VALSET -.->|research refinement| MFEB_R07
+HOLDOUT -.->|research refinement| MFEB_R07
+SPLIT -.->|research refinement| MFEB_R07
+APP_FENCE -.->|research refinement| MFEB_R08
+POSTDEC -.->|research refinement| MFEB_R08
+RECONCILE -.->|research refinement| MFEB_R08
+SW01 -.->|research refinement| MFEB_R09
+SW08 -.->|research refinement| MFEB_R09
+SW10 -.->|research refinement| MFEB_R09
+S1 -.->|research refinement| MFEB_R09
+S2 -.->|research refinement| MFEB_R09
+MFEB_F_M01_01 -.->|specialized design trace| INGEST
+MFEB_F_M01_01 -.->|specialized design trace| RAWOBS
+MFEB_F_M01_02 -.->|specialized design trace| DXFPARSE
+MFEB_F_M01_02 -.->|specialized design trace| ENTITIES
+MFEB_F_M01_03 -.->|specialized design trace| INTENT
+MFEB_F_M01_03 -.->|specialized design trace| REQ
+MFEB_F_M01_04 -.->|specialized design trace| NORM
+MFEB_F_M01_04 -.->|specialized design trace| CROSS
+MFEB_F_M01_04 -.->|specialized design trace| SI
+MFEB_F_M01_04 -.->|specialized design trace| FRAME
+MFEB_F_M01_05 -.->|specialized design trace| CLASSIFY
+MFEB_F_M01_05 -.->|specialized design trace| ROOMREC
+MFEB_F_M01_06 -.->|specialized design trace| SPACES
+MFEB_F_M01_06 -.->|specialized design trace| ACT
+MFEB_F_M01_07 -.->|specialized design trace| FORCE
+MFEB_F_M01_07 -.->|specialized design trace| AUTHORITY
+MFEB_F_M01_07 -.->|specialized design trace| APPLICABILITY
+MFEB_F_M01_08 -.->|specialized design trace| SEMCHECK
+MFEB_F_M01_08 -.->|specialized design trace| KNOW_CONFLICT
+MFEB_F_M01_09 -.->|specialized design trace| UNCERTAIN
+MFEB_F_M01_09 -.->|specialized design trace| UNKNOWNMODEL
+MFEB_F_M01_10 -.->|specialized design trace| PROBLEM
+MFEB_F_M01_10 -.->|specialized design trace| ABSTRACTCON
+MFEB_F_M01_11 -.->|specialized design trace| COMPLETEGATE
+MFEB_F_M01_11 -.->|specialized design trace| HCONFIRM
+MFEB_F_M02_01 -.->|specialized design trace| DECOMPOSE
+MFEB_F_M02_01 -.->|specialized design trace| GOAL
+MFEB_F_M02_02 -.->|specialized design trace| DAG
+MFEB_F_M02_02 -.->|specialized design trace| TASKCON
+MFEB_F_M02_03 -.->|specialized design trace| TASKADMIT
+MFEB_F_M02_03 -.->|specialized design trace| CAPROUTE
+MFEB_F_M02_04 -.->|specialized design trace| STATE
+MFEB_F_M02_04 -.->|specialized design trace| CONTINUE
+MFEB_F_M02_05 -.->|specialized design trace| TASKDISPATCH
+MFEB_F_M02_05 -.->|specialized design trace| BROKER
+MFEB_F_M02_06 -.->|specialized design trace| COORD
+MFEB_F_M02_06 -.->|specialized design trace| AGG
+MFEB_F_M02_06 -.->|specialized design trace| CONTINUE
+MFEB_F_M02_07 -.->|specialized design trace| STRATEGY
+MFEB_F_M02_07 -.->|specialized design trace| SEARCHPOL
+MFEB_F_M02_08 -.->|specialized design trace| RESERVE
+MFEB_F_M02_08 -.->|specialized design trace| LEASESETTLE
+MFEB_F_M02_08 -.->|specialized design trace| LEDGER
+MFEB_F_M02_09 -.->|specialized design trace| DEPGRAPH
+MFEB_F_M02_09 -.->|specialized design trace| DECOMPOSE
+MFEB_F_M02_10 -.->|specialized design trace| RECOVER
+MFEB_F_M02_10 -.->|specialized design trace| TX_RECOVER
+MFEB_F_M02_11 -.->|specialized design trace| AUTH
+MFEB_F_M02_11 -.->|specialized design trace| AUTHSCOPE
+MFEB_F_M02_12 -.->|specialized design trace| CONTINUE
+MFEB_F_M02_12 -.->|specialized design trace| TERMINAL
+MFEB_F_M03_01 -.->|specialized design trace| SOURCE
+MFEB_F_M03_01 -.->|specialized design trace| KNOW_TYPES
+MFEB_F_M03_01 -.->|specialized design trace| RULE_REVIEW
+MFEB_F_M03_02 -.->|specialized design trace| RETRIEVE
+MFEB_F_M03_02 -.->|specialized design trace| ANALOGY
+MFEB_F_M03_03 -.->|specialized design trace| APPLICABLE
+MFEB_F_M03_03 -.->|specialized design trace| KNOW_SCOPE
+MFEB_F_M03_04 -.->|specialized design trace| DEDUCE
+MFEB_F_M03_04 -.->|specialized design trace| FACT_TMS
+MFEB_F_M03_04 -.->|specialized design trace| KNOW_CONFLICT
+MFEB_F_M03_05 -.->|specialized design trace| SPATIAL_REASON
+MFEB_F_M03_05 -.->|specialized design trace| GRAPH_TYPES
+MFEB_F_M03_06 -.->|specialized design trace| ANALOGY
+MFEB_F_M03_06 -.->|specialized design trace| GRAM_SIGNATURE
+MFEB_F_M03_07 -.->|specialized design trace| ABDUCT
+MFEB_F_M03_07 -.->|specialized design trace| HYP
+MFEB_F_M03_08 -.->|specialized design trace| HYP
+MFEB_F_M03_08 -.->|specialized design trace| INTERVENTION_PROTOCOL
+MFEB_F_M03_09 -.->|specialized design trace| OPT_POLICY
+MFEB_F_M03_09 -.->|specialized design trace| OPT_DOM
+MFEB_F_M03_12 -.->|specialized design trace| INTERVENTIONJOIN
+MFEB_F_M03_12 -.->|specialized design trace| CAUSEEVIDENCE
+MFEB_F_M03_10 -.->|specialized design trace| GRAM_RULE
+MFEB_F_M03_10 -.->|specialized design trace| GRAM_FRONTIER
+MFEB_F_M03_11 -.->|specialized design trace| CONCEPT_REQUEST
+MFEB_F_M03_11 -.->|specialized design trace| FORMJOIN
+MFEB_F_M04_06 -.->|specialized design trace| TOPOVAR
+MFEB_F_M04_06 -.->|specialized design trace| GEOVAR
+MFEB_F_M04_06 -.->|specialized design trace| DOMAINS
+MFEB_F_M04_07 -.->|specialized design trace| PREDICATES
+MFEB_F_M04_07 -.->|specialized design trace| ENCODING
+MFEB_F_M04_07 -.->|specialized design trace| COVERAGE
+MFEB_F_M04_07 -.->|specialized design trace| PRESERVE
+MFEB_F_M04_08 -.->|specialized design trace| SOLVEROBJ
+MFEB_F_M04_08 -.->|specialized design trace| OBJSCALE
+MFEB_F_M04_08 -.->|specialized design trace| OPT_VECTOR
+MFEB_F_M04_10 -.->|specialized design trace| DOMAINS
+MFEB_F_M04_10 -.->|specialized design trace| DEPEND
+MFEB_F_M04_10 -.->|specialized design trace| NECESSARY
+MFEB_F_M04_01 -.->|specialized design trace| DESIGNDOMAIN
+MFEB_F_M04_01 -.->|specialized design trace| PHY_MASTER
+MFEB_F_M04_01 -.->|specialized design trace| PHY_NEXT
+MFEB_F_M04_03 -.->|specialized design trace| ABSCHECK
+MFEB_F_M04_03 -.->|specialized design trace| NECESSARY
+MFEB_F_M04_03 -.->|specialized design trace| APPROX
+MFEB_F_M04_04 -.->|specialized design trace| ZONE
+MFEB_F_M04_04 -.->|specialized design trace| ZONEREQ
+MFEB_F_M04_09 -.->|specialized design trace| CATALOG
+MFEB_F_M04_09 -.->|specialized design trace| ENGINESELECT
+MFEB_F_M04_09 -.->|specialized design trace| PROFILE
+MFEB_F_M04_11 -.->|specialized design trace| CPBUILD
+MFEB_F_M04_11 -.->|specialized design trace| SOLVEGATE
+MFEB_F_M04_11 -.->|specialized design trace| PHY_MASTER
+MFEB_F_M04_15 -.->|specialized design trace| CORE
+MFEB_F_M04_15 -.->|specialized design trace| PHY_CONFLICT
+MFEB_F_M04_16 -.->|specialized design trace| PHY_FEEDBACK
+MFEB_F_M04_16 -.->|specialized design trace| SEMGATE
+MFEB_F_M04_17 -.->|specialized design trace| VISITED
+MFEB_F_M04_17 -.->|specialized design trace| SEARCHCHECKPOINT
+MFEB_F_M04_18 -.->|specialized design trace| ARCHIVE
+MFEB_F_M04_18 -.->|specialized design trace| VERIFIED_JOIN
+MFEB_F_M04_19 -.->|specialized design trace| OPT_DOM
+MFEB_F_M04_19 -.->|specialized design trace| OPT_POLICY
+MFEB_F_M04_20 -.->|specialized design trace| GRAM_SIGNATURE
+MFEB_F_M04_20 -.->|specialized design trace| VERIFIED_ARCHIVE
+MFEB_F_M04_02 -.->|specialized design trace| SITEBOUND
+MFEB_F_M04_02 -.->|specialized design trace| ENVELOPE
+MFEB_F_M04_05 -.->|specialized design trace| TOPOGRAPH
+MFEB_F_M04_05 -.->|specialized design trace| GRAM_VALID
+MFEB_F_M04_12 -.->|specialized design trace| RECONSTRUCT
+MFEB_F_M04_12 -.->|specialized design trace| PHY_PARTITION
+MFEB_F_M04_13 -.->|specialized design trace| PHY_NAV
+MFEB_F_M04_13 -.->|specialized design trace| ACCESSENC
+MFEB_F_M04_14 -.->|specialized design trace| PHY_WALL
+MFEB_F_M04_14 -.->|specialized design trace| PHY_DOOR
+MFEB_F_M04_14 -.->|specialized design trace| PHY_ACTIVITY
+MFEB_F_M05_01 -.->|specialized design trace| SCHEMA
+MFEB_F_M05_01 -.->|specialized design trace| MODELCON
+MFEB_F_M05_02 -.->|specialized design trace| SI
+MFEB_F_M05_02 -.->|specialized design trace| NORM
+MFEB_F_M05_03 -.->|specialized design trace| PRECISION
+MFEB_F_M05_03 -.->|specialized design trace| NUMCHECK
+MFEB_F_M05_04 -.->|specialized design trace| FRAME
+MFEB_F_M05_04 -.->|specialized design trace| TRANSFORM
+MFEB_F_M05_05 -.->|specialized design trace| ID
+MFEB_F_M05_05 -.->|specialized design trace| RELATION
+MFEB_F_M05_06 -.->|specialized design trace| SPACE
+MFEB_F_M05_06 -.->|specialized design trace| INTENTMODEL
+MFEB_F_M05_07 -.->|specialized design trace| ADJGRAPH
+MFEB_F_M05_07 -.->|specialized design trace| ACCESSGRAPH
+MFEB_F_M05_07 -.->|specialized design trace| NAVGRAPH
+MFEB_F_M05_08 -.->|specialized design trace| GEOMETRY
+MFEB_F_M05_08 -.->|specialized design trace| POLY
+MFEB_F_M05_09 -.->|specialized design trace| WALL
+MFEB_F_M05_09 -.->|specialized design trace| OPENING
+MFEB_F_M05_09 -.->|specialized design trace| FIXTURE
+MFEB_F_M05_10 -.->|specialized design trace| INVARIANTCHECK
+MFEB_F_M05_10 -.->|specialized design trace| GEOMETRY
+MFEB_F_M05_11 -.->|specialized design trace| CANDIDATE
+MFEB_F_M05_11 -.->|specialized design trace| APPROVEDMODEL
+MFEB_F_M05_11 -.->|specialized design trace| RELEASEMANIFEST
+MFEB_F_M05_12 -.->|specialized design trace| CHANGE
+MFEB_F_M05_12 -.->|specialized design trace| INVARIANTCHECK
+MFEB_F_M05_12 -.->|specialized design trace| HISTORY
+MFEB_F_M05_13 -.->|specialized design trace| HISTORY
+MFEB_F_M05_13 -.->|specialized design trace| VERSION
+MFEB_F_M05_13 -.->|specialized design trace| CANDIDATE
+MFEB_F_M05_14 -.->|specialized design trace| CHANGECON
+MFEB_F_M05_14 -.->|specialized design trace| HISTORY
+MFEB_F_M05_15 -.->|specialized design trace| CHANGE
+MFEB_F_M05_15 -.->|specialized design trace| HISTORY
+MFEB_F_M05_15 -.->|specialized design trace| INVARIANTCHECK
+MFEB_F_M05_16 -.->|specialized design trace| EVIDENCECON
+MFEB_F_M05_16 -.->|specialized design trace| VEVIDENCE
+MFEB_F_INF_01 -.->|specialized design trace| CATALOG
+MFEB_F_INF_01 -.->|specialized design trace| CAPCON
+MFEB_F_INF_02 -.->|specialized design trace| AIPORT
+MFEB_F_INF_02 -.->|specialized design trace| DISPATCHER
+MFEB_F_INF_03 -.->|specialized design trace| AIPORT
+MFEB_F_INF_03 -.->|specialized design trace| STRUCTOUTPUT
+MFEB_F_M06_01 -.->|specialized design trace| VSCHEMA
+MFEB_F_M06_02 -.->|specialized design trace| VGEO
+MFEB_F_M06_03 -.->|specialized design trace| VNUM
+MFEB_F_M06_03 -.->|specialized design trace| CROSS
+MFEB_F_M06_03 -.->|specialized design trace| SI
+MFEB_F_M06_04 -.->|specialized design trace| VHARD
+MFEB_F_M06_05 -.->|specialized design trace| VACCESS
+MFEB_F_M06_05 -.->|specialized design trace| PHY_NAV
+MFEB_F_M06_06 -.->|specialized design trace| MET_PRIV
+MFEB_F_M06_06 -.->|specialized design trace| VISGRAPH
+MFEB_F_M06_07 -.->|specialized design trace| MET_CIRC
+MFEB_F_M06_07 -.->|specialized design trace| PATHMET
+MFEB_F_M06_08 -.->|specialized design trace| MET_AREA
+MFEB_F_M06_08 -.->|specialized design trace| EFFMET
+MFEB_F_M06_09 -.->|specialized design trace| PHY_ACTIVITY
+MFEB_F_M06_09 -.->|specialized design trace| FURNMET
+MFEB_F_M06_10 -.->|specialized design trace| PROXY
+MFEB_F_M06_10 -.->|specialized design trace| DAYLIGHT
+MFEB_F_M06_11 -.->|specialized design trace| MET_ENV
+MFEB_F_M06_11 -.->|specialized design trace| DAYLIGHT
+MFEB_F_M06_12 -.->|specialized design trace| BUILDABILITY
+MFEB_F_M06_13 -.->|specialized design trace| VRULE
+MFEB_F_M06_13 -.->|specialized design trace| RULECON
+MFEB_F_M06_15 -.->|specialized design trace| EVALPLAN
+MFEB_F_M06_15 -.->|specialized design trace| MET_QUAL_GATE
+MFEB_F_M06_14 -.->|specialized design trace| CRITICPORT
+MFEB_F_M06_14 -.->|specialized design trace| ABDUCT
+MFEB_F_M06_16 -.->|specialized design trace| DEFECT
+MFEB_F_M06_16 -.->|specialized design trace| DEFECTCON
+MFEB_F_M06_17 -.->|specialized design trace| CAUSE
+MFEB_F_M06_17 -.->|specialized design trace| DEPGRAPH
+MFEB_F_M06_18 -.->|specialized design trace| REPAIR_PLAN
+MFEB_F_M06_18 -.->|specialized design trace| REPAIRSPEC
+MFEB_F_M06_19 -.->|specialized design trace| REPAIR_ROUTE
+MFEB_F_M06_20 -.->|specialized design trace| LOCAL_EDIT
+MFEB_F_M06_20 -.->|specialized design trace| REPAIR_CONT
+MFEB_F_M06_21 -.->|specialized design trace| DELTA
+MFEB_F_M06_21 -.->|specialized design trace| REVRESULT
+MFEB_F_M06_22 -.->|specialized design trace| REPAIR_STOP
+MFEB_F_M06_22 -.->|specialized design trace| CONTINUE
+MFEB_F_M06_23 -.->|specialized design trace| PREDEC
+MFEB_F_M06_23 -.->|specialized design trace| DESIGNDEC
+MFEB_F_M06_23 -.->|specialized design trace| FINALGATE
+MFEB_F_M06_24 -.->|specialized design trace| PROFESSIONAL
+MFEB_F_M06_24 -.->|specialized design trace| REVIEWRECORD
+MFEB_F_M08_01 -.->|specialized design trace| FREEZECTX
+MFEB_F_M08_01 -.->|specialized design trace| STATE
+MFEB_F_M08_02 -.->|specialized design trace| COLLECT
+MFEB_F_M08_02 -.->|specialized design trace| EXPERIENCE
+MFEB_F_M08_03 -.->|specialized design trace| FEATUREINDEX
+MFEB_F_M08_03 -.->|specialized design trace| VERIFIED_ARCHIVE
+MFEB_F_M08_04 -.->|specialized design trace| ERRORCON
+MFEB_F_M08_04 -.->|specialized design trace| DEFECTCON
+MFEB_F_M08_05 -.->|specialized design trace| ANALOGY
+MFEB_F_M08_05 -.->|specialized design trace| FEATUREINDEX
+MFEB_F_M08_06 -.->|specialized design trace| SEARCHPOL
+MFEB_F_M08_06 -.->|specialized design trace| LEARN
+MFEB_F_M08_07 -.->|specialized design trace| ENGINESELECT
+MFEB_F_M08_07 -.->|specialized design trace| QUALIFY
+MFEB_F_M08_08 -.->|specialized design trace| PROTOCOL
+MFEB_F_M08_08 -.->|specialized design trace| STATS
+MFEB_F_M08_09 -.->|specialized design trace| REPAIR_PLAN
+MFEB_F_M08_09 -.->|specialized design trace| CRITICEXP
+MFEB_F_M08_10 -.->|specialized design trace| CALIBRATE
+MFEB_F_M08_10 -.->|specialized design trace| OPT_POLICY
+MFEB_F_M08_11 -.->|specialized design trace| PREFSPEC
+MFEB_F_M08_11 -.->|specialized design trace| AUTHORITY
+MFEB_F_M08_12 -.->|specialized design trace| SPLIT
+MFEB_F_M08_12 -.->|specialized design trace| GOVERN
+MFEB_F_M08_13 -.->|specialized design trace| LABTEST
+MFEB_F_M08_13 -.->|specialized design trace| LABGATE
+MFEB_F_M08_14 -.->|specialized design trace| REGISTRY
+MFEB_F_M08_14 -.->|specialized design trace| ROLLBACK
+MFEB_F_M08_14 -.->|specialized design trace| PUBLISH
+MFEB_F_M07_01 -.->|specialized design trace| MAPMODEL
+MFEB_F_M07_01 -.->|specialized design trace| MAPPLAN
+MFEB_F_M07_02 -.->|specialized design trace| GEOCOMP
+MFEB_F_M07_02 -.->|specialized design trace| TRANSFORM
+MFEB_F_M07_02 -.->|specialized design trace| LOSS
+MFEB_F_M07_03 -.->|specialized design trace| DXFOUT
+MFEB_F_M07_03 -.->|specialized design trace| CADREQ
+MFEB_F_M07_04 -.->|specialized design trace| IFC
+MFEB_F_M07_04 -.->|specialized design trace| IFCCHK
+MFEB_F_M07_05 -.->|specialized design trace| ACAD
+MFEB_F_M07_05 -.->|specialized design trace| APP_FENCE
+MFEB_F_M07_06 -.->|specialized design trace| REVIT
+MFEB_F_M07_06 -.->|specialized design trace| APP_FENCE
+MFEB_F_M07_07 -.->|specialized design trace| VIEW
+MFEB_F_M07_07 -.->|specialized design trace| UI
+MFEB_F_M07_08 -.->|specialized design trace| REOPEN
+MFEB_F_M07_08 -.->|specialized design trace| ACTUAL
+MFEB_F_M07_09 -.->|specialized design trace| GEOCOMP
+MFEB_F_M07_09 -.->|specialized design trace| SEMCOMP
+MFEB_F_M07_09 -.->|specialized design trace| LOSSCHK
+MFEB_F_M07_10 -.->|specialized design trace| RECHECK
+MFEB_F_M07_10 -.->|specialized design trace| RECONCILE
+MFEB_F_M07_11 -.->|specialized design trace| CHANGE
+MFEB_F_M07_11 -.->|specialized design trace| APP_UNKNOWN
+MFEB_F_M07_12 -.->|specialized design trace| RELEASEMANIFEST
+MFEB_F_M07_12 -.->|specialized design trace| FINAL
+MFEB_F_INF_04 -.->|specialized design trace| ISOLATE
+MFEB_F_INF_04 -.->|specialized design trace| WORKER
+MFEB_F_INF_05 -.->|specialized design trace| RESERVE
+MFEB_F_INF_05 -.->|specialized design trace| LEASESETTLE
+MFEB_F_INF_06 -.->|specialized design trace| AUTH
+MFEB_F_INF_06 -.->|specialized design trace| RECHECK
+MFEB_F_INF_07 -.->|specialized design trace| POLICY
+MFEB_F_INF_07 -.->|specialized design trace| ISOLATE
+MFEB_F_INF_08 -.->|specialized design trace| CATALOG
+MFEB_F_INF_08 -.->|specialized design trace| CAPCON
+MFEB_F_INF_09 -.->|specialized design trace| RECOVER
+MFEB_F_INF_09 -.->|specialized design trace| ERRORCON
+MFEB_F_INF_10 -.->|specialized design trace| AUDIT
+MFEB_F_INF_10 -.->|specialized design trace| TX_OUTBOX
+MFEB_F_INF_11 -.->|specialized design trace| RESOURCEEXP
+MFEB_F_INF_11 -.->|specialized design trace| AUDIT
+MFEB_F_INF_12 -.->|specialized design trace| FREEZECTX
+MFEB_F_INF_12 -.->|specialized design trace| MANIFESTCON
+MFEB_F_INF_13 -.->|specialized design trace| CATALOG
+MFEB_F_INF_13 -.->|specialized design trace| QUALIFY
+MFEB_F_INF_14 -.->|specialized design trace| TX_RECOVER
+MFEB_F_INF_14 -.->|specialized design trace| RECOVER
+MFEB_F_INF_15 -.->|specialized design trace| TX_STAGE
+MFEB_F_INF_15 -.->|specialized design trace| EVIDENCECON
+MFEB_F_LAB_01 -.->|specialized design trace| DEVSET
+MFEB_F_LAB_01 -.->|specialized design trace| PROTOCOL
+MFEB_F_LAB_02 -.->|specialized design trace| DEVSET
+MFEB_F_LAB_02 -.->|specialized design trace| NEGATIVE
+MFEB_F_LAB_03 -.->|specialized design trace| HOLDOUT
+MFEB_F_LAB_03 -.->|specialized design trace| SPLIT
+MFEB_F_LAB_04 -.->|specialized design trace| NEGATIVE
+MFEB_F_LAB_04 -.->|specialized design trace| CRITICEXP
+MFEB_F_LAB_05 -.->|specialized design trace| CHECKPLAN
+MFEB_F_LAB_05 -.->|specialized design trace| PREAGG
+MFEB_F_LAB_05 -.->|specialized design trace| LABTEST
+MFEB_F_LAB_06 -.->|specialized design trace| BASEMEASURE
+MFEB_F_LAB_06 -.->|specialized design trace| LABTEST
+MFEB_F_LAB_07 -.->|specialized design trace| AGENTEXP
+MFEB_F_LAB_07 -.->|specialized design trace| CRITICEXP
+MFEB_F_LAB_08 -.->|specialized design trace| LABTEST
+MFEB_F_LAB_08 -.->|specialized design trace| HOLDOUT
+MFEB_F_LAB_09 -.->|specialized design trace| STATS
+MFEB_F_LAB_10 -.->|specialized design trace| RESOURCEEXP
+MFEB_F_LAB_11 -.->|specialized design trace| REFERENCE
+MFEB_F_LAB_11 -.->|specialized design trace| EXPERT
+MFEB_F_LAB_12 -.->|specialized design trace| GOVERN
+MFEB_F_LAB_12 -.->|specialized design trace| EVIDENCECON
+MFEB_F_LAB_13 -.->|specialized design trace| PROTOCOL
+MFEB_F_LAB_13 -.->|specialized design trace| LABGATE
+MFEB_F_LAB_14 -.->|specialized design trace| BASEMEASURE
+MFEB_F_LAB_14 -.->|specialized design trace| STATS

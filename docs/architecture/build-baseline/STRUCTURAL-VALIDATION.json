@@ -1,6 +1,6 @@
 {
-  "status": "DESIGN_STRUCTURAL_CHECKS_PASS_RENDER_NOT_RUN",
-  "base_commit": "00a271d6f08b8c7116343150e04336513a64e1b5",
+  "status": "DESIGN_RESEARCH_REFINEMENTS_STRUCTURAL_PASS_RENDER_NOT_RUN",
+  "base_commit": "6db553f853d72184db7bcd6843a580af0e02c928",
   "source_master_blob": "97ee9851f838b3d50080374879b90e03b84b78b1",
   "source_prefix_preserved": true,
   "family_count": 150,
@@ -11,15 +11,15 @@
   "invariants": 20,
   "test_groups": 20,
   "repair_operators": 12,
-  "transition_rows": 37,
+  "transition_rows": 38,
   "master": {
-    "lines": 4567,
-    "characters": 390559,
-    "explicit_definitions": 932,
+    "lines": 4944,
+    "characters": 412420,
+    "explicit_definitions": 942,
     "duplicates": 0,
-    "subgraphs": 98,
-    "ends": 98,
-    "edges_lexical": 1371
+    "subgraphs": 99,
+    "ends": 99,
+    "edges_lexical": 1733
   },
   "overview": {
     "lines": 43,
@@ -33,5 +33,9 @@
   "mermaid_parser": "NOT_RUN",
   "full_render": "NOT_RUN",
   "source_implementation_audit": "NOT_RUN",
-  "runtime_tests": "NOT_RUN"
+  "runtime_tests": "NOT_RUN",
+  "specialized_family_links": 322,
+  "state_machines": 4,
+  "research_refinements": 9,
+  "actual_local_reconciliation": "NOT_RUN"
 }
