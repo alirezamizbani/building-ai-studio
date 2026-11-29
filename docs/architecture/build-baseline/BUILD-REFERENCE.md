@@ -6,3 +6,5 @@ Latest normative refinement: [RESEARCH-CORRECTIONS.md](RESEARCH-CORRECTIONS.md).
 
 
 **Current construction policy:** [LEAN-BUILD-POLICY.md](LEAN-BUILD-POLICY.md) governs scope and sequencing. Preserve the master and existing research corrections; reuse first, resolve actual interfaces and prove a bounded end-to-end same-problem repair before expansion. No extra architecture framework or document suite is required.
+
+Scoped mathematical and source-level findings F01-F10 are now specified in the [active-slice acceptance refinements](LEAN-BUILD-POLICY.md#scoped-multiscale-audit-refinements-f01-f10-normative-active-slice-acceptance) and linked from the master. Static findings require reproduction on reconciled source; no new modules, implementation, or acceptance claimed.

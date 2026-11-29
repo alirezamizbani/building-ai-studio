@@ -4941,3 +4941,93 @@ MFEB_F_LAB_13 -.->|specialized design trace| PROTOCOL
 MFEB_F_LAB_13 -.->|specialized design trace| LABGATE
 MFEB_F_LAB_14 -.->|specialized design trace| BASEMEASURE
 MFEB_F_LAB_14 -.->|specialized design trace| STATS
+
+
+%% Local multiscale audit refinements F01-F10; normative details in LEAN-BUILD-POLICY.md. Existing product architecture unchanged.
+subgraph MFEB_LOCAL_FIX["Scoped mathematics, contracts and acceptance refinements — design targets"]
+    MFEB_F01["Typed independent verdict adapter<br/>Reuse existing VerificationResult; exact check IDs and evidence, subject version/content and original P hash; scoped GEOMETRY_PASS not full PASS; distinguish execution failure, proven FAIL and missing evidence BLOCKED."]
+    MFEB_F02["Independent scale witness<br/>Original dimensional evidence independent of normalization; unit/frame conversion, per-axis transform, m/mm metamorphic fixtures; 1000x injected error FAIL; unknown required scale BLOCKED."]
+    MFEB_F03["Physical constraint coverage<br/>Check corridor width and wall thickness against original brief, host-tangent clear aperture width, distinct portal topology and scenario-specific reachability; disk clearance approximation qualified, no global accessibility claim."]
+    MFEB_F04["Same-problem repair<br/>Structurally valid V1 or diagnostic assignment, independently evidenced target FAIL, typed permitted action, immutable child V2, original P unchanged, all required checks pass or evidenced NA; matched blind re-solve comparison."]
+    MFEB_F05["Exact objective and dimensional tolerance<br/>Exact rational target objective with bounded integer coefficients, domain prechecks, overflow guard; separate length/area/angle/ratio uncertainty; optional cell presence gates area bounds."]
+    MFEB_F06["Identity and search signatures<br/>Separate stable element ID, version, integrity digest and semantics-aware geometry/search signature; exclude lineage only from search key, preserve P/method/context."]
+    MFEB_F07["Context-aware diversity<br/>Only symmetries preserving full confirmed P and role semantics may be quotiented; report per-metric distances with consistent matching; no mirror/bedroom swap by default."]
+    MFEB_F08["Property and artifact tests<br/>Metamorphic comparisons of physical invariants, not exact solver outputs; qualified negative controls for missing and unexpected CAD geometry, scale, stale evidence and resource failure."]
+    MFEB_F09["Topology and domain knowledge<br/>Extend only after S1/S2 accepted; source typed rule pack and bounded graph rewrites; compare new families to existing three under equal resources."]
+    MFEB_F10["Qualified learning and expansion<br/>Retain conditional profiles; separate DEV/VALIDATION/DAILY/FINAL_HOLDOUT; calibrated feedback and approved policy only; no scope expansion by test count."]
+end
+CHECKSPECPLAN -.->|scoped refinement| MFEB_F01
+PREAGG -.->|scoped refinement| MFEB_F01
+RESULTACCEPT -.->|scoped refinement| MFEB_F01
+MFEB_F_M06_01 -.->|acceptance trace| MFEB_F01
+MFEB_F_M06_04 -.->|acceptance trace| MFEB_F01
+MFEB_F_M06_15 -.->|acceptance trace| MFEB_F01
+MFEB_F_M06_23 -.->|acceptance trace| MFEB_F01
+MFEB_F_M02_06 -.->|acceptance trace| MFEB_F01
+SI -.->|scoped refinement| MFEB_F02
+FRAME -.->|scoped refinement| MFEB_F02
+CROSS -.->|scoped refinement| MFEB_F02
+VNUM -.->|scoped refinement| MFEB_F02
+MFEB_F_M05_02 -.->|acceptance trace| MFEB_F02
+MFEB_F_M05_04 -.->|acceptance trace| MFEB_F02
+MFEB_F_M06_03 -.->|acceptance trace| MFEB_F02
+PHY_WALL -.->|scoped refinement| MFEB_F03
+PHY_DOOR -.->|scoped refinement| MFEB_F03
+PHY_NAV -.->|scoped refinement| MFEB_F03
+VACCESS -.->|scoped refinement| MFEB_F03
+VHARD -.->|scoped refinement| MFEB_F03
+MFEB_F_M04_14 -.->|acceptance trace| MFEB_F03
+MFEB_F_M06_02 -.->|acceptance trace| MFEB_F03
+MFEB_F_M06_04 -.->|acceptance trace| MFEB_F03
+MFEB_F_M06_05 -.->|acceptance trace| MFEB_F03
+MFEB_F_M06_09 -.->|acceptance trace| MFEB_F03
+REPAIR_PLAN -.->|scoped refinement| MFEB_F04
+REPAIR_RESULT_JOIN -.->|scoped refinement| MFEB_F04
+REPAIR_STOP -.->|scoped refinement| MFEB_F04
+VERIFIED_JOIN -.->|scoped refinement| MFEB_F04
+MFEB_F_M06_17 -.->|acceptance trace| MFEB_F04
+MFEB_F_M06_18 -.->|acceptance trace| MFEB_F04
+MFEB_F_M06_20 -.->|acceptance trace| MFEB_F04
+MFEB_F_M06_21 -.->|acceptance trace| MFEB_F04
+NUMERIC -.->|scoped refinement| MFEB_F05
+AREAENC -.->|scoped refinement| MFEB_F05
+PRECISION -.->|scoped refinement| MFEB_F05
+NUMCHECK -.->|scoped refinement| MFEB_F05
+MFEB_FCM_04 -.->|scoped refinement| MFEB_F05
+MFEB_F_M04_07 -.->|acceptance trace| MFEB_F05
+MFEB_F_M04_08 -.->|acceptance trace| MFEB_F05
+MFEB_F_M05_03 -.->|acceptance trace| MFEB_F05
+MFEB_F_M06_03 -.->|acceptance trace| MFEB_F05
+ID -.->|scoped refinement| MFEB_F06
+VERSION -.->|scoped refinement| MFEB_F06
+VISITED -.->|scoped refinement| MFEB_F06
+HISTORY -.->|scoped refinement| MFEB_F06
+MFEB_F_M05_05 -.->|acceptance trace| MFEB_F06
+MFEB_F_M05_13 -.->|acceptance trace| MFEB_F06
+MFEB_F_M04_17 -.->|acceptance trace| MFEB_F06
+GRAM_SIGNATURE -.->|scoped refinement| MFEB_F07
+OPT_DOM -.->|scoped refinement| MFEB_F07
+OPT_POLICY -.->|scoped refinement| MFEB_F07
+MFEB_F_M04_20 -.->|acceptance trace| MFEB_F07
+MFEB_F_M03_09 -.->|acceptance trace| MFEB_F07
+PHY_QUAL -.->|scoped refinement| MFEB_F08
+VNUM -.->|scoped refinement| MFEB_F08
+REOPEN -.->|scoped refinement| MFEB_F08
+POSTAGG -.->|scoped refinement| MFEB_F08
+LABTEST -.->|scoped refinement| MFEB_F08
+MFEB_F_LAB_04 -.->|acceptance trace| MFEB_F08
+MFEB_F_LAB_05 -.->|acceptance trace| MFEB_F08
+MFEB_F_LAB_06 -.->|acceptance trace| MFEB_F08
+MFEB_F_M07_09 -.->|acceptance trace| MFEB_F08
+KNOW_TYPES -.->|scoped refinement| MFEB_F09
+GRAM_RULE -.->|scoped refinement| MFEB_F09
+GRAM_QUAL -.->|scoped refinement| MFEB_F09
+MFEB_F_M03_01 -.->|acceptance trace| MFEB_F09
+MFEB_F_M03_10 -.->|acceptance trace| MFEB_F09
+MFEB_F_M04_05 -.->|acceptance trace| MFEB_F09
+HOLDOUT -.->|scoped refinement| MFEB_F10
+LABGATE -.->|scoped refinement| MFEB_F10
+QUALIFY -.->|scoped refinement| MFEB_F10
+MFEB_F_M08_13 -.->|acceptance trace| MFEB_F10
+MFEB_F_M08_14 -.->|acceptance trace| MFEB_F10
+MFEB_F_LAB_08 -.->|acceptance trace| MFEB_F10

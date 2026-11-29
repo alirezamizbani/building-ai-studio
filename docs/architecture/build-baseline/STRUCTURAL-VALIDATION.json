@@ -1,6 +1,6 @@
 {
-  "status": "DESIGN_RESEARCH_REFINEMENTS_STRUCTURAL_PASS_RENDER_NOT_RUN",
-  "base_commit": "6db553f853d72184db7bcd6843a580af0e02c928",
+  "status": "DESIGN_LOCAL_REFINEMENTS_STRUCTURAL_PASS_RENDER_NOT_RUN",
+  "base_commit": "beed02adeb3ab0e927efcce3deed84287d874ea6",
   "source_master_blob": "97ee9851f838b3d50080374879b90e03b84b78b1",
   "source_prefix_preserved": true,
   "family_count": 150,
@@ -13,13 +13,13 @@
   "repair_operators": 12,
   "transition_rows": 38,
   "master": {
-    "lines": 4944,
-    "characters": 412420,
-    "explicit_definitions": 942,
-    "duplicates": 0,
-    "subgraphs": 99,
-    "ends": 99,
-    "edges_lexical": 1733
+    "lines": 5034,
+    "characters": 418330,
+    "explicit_definitions": 952,
+    "subgraphs": 100,
+    "ends": 100,
+    "edges_lexical": 1808,
+    "duplicates": 0
   },
   "overview": {
     "lines": 43,
@@ -37,5 +37,9 @@
   "specialized_family_links": 322,
   "state_machines": 4,
   "research_refinements": 9,
-  "actual_local_reconciliation": "NOT_RUN"
+  "actual_local_reconciliation": "NOT_RUN",
+  "local_audit_refinements": 10,
+  "local_audit_source_reproduction": "NOT_RUN",
+  "local_audit_implementation": "NOT_RUN",
+  "local_audit_acceptance": "NOT_RUN"
 }
