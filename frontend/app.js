@@ -281,6 +281,7 @@ if (drop) {
     get("file").files = incoming;
     get("file").dispatchEvent(new Event("change"));
   });
+  drop.addEventListener("click", () => get("file").click());
   drop.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); get("file").click(); }
   });
