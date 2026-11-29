@@ -129,3 +129,35 @@ def test_supported_frame_unsupported_operation_returns_error(tmp_path):
     )
     reply = validate_reply(sent, done.stdout)
     assert reply.status == "ERROR" and reply.error and reply.result is None
+
+
+def test_historical_sample_is_not_current_availability(tmp_path):
+    from gateway.engine_service import EngineService
+
+    for engine in ("qwen_local", "shapely"):
+        saved = tmp_path / engine / "prior" / "exchange.json"
+        saved.parent.mkdir(parents=True)
+        saved.write_text(
+            json.dumps({"engine_id": engine, "level": "SAMPLE_OK"}),
+            encoding="utf-8",
+        )
+    inventory = {e["id"]: e for e in EngineService(tmp_path).inventory()["engines"]}
+    disabled = inventory["qwen_local"]
+    assert disabled["current_availability"] == "DISABLED"
+    assert disabled["proof_level"] == "BLOCKED"
+    assert disabled["historical_proof_level"] == "SAMPLE_OK"
+    configured = inventory["shapely"]
+    assert configured["current_availability"] == "CONFIGURED_NOT_VERIFIED"
+    assert configured["proof_level"] == "DISCOVERED"
+    assert configured["historical_proof_level"] == "SAMPLE_OK"
+
+
+def test_malformed_history_never_promotes_engine(tmp_path):
+    from gateway.engine_service import EngineService
+
+    saved = tmp_path / "shapely" / "prior" / "exchange.json"
+    saved.parent.mkdir(parents=True)
+    saved.write_text("[]", encoding="utf-8")
+    inventory = {e["id"]: e for e in EngineService(tmp_path).inventory()["engines"]}
+    assert inventory["shapely"]["historical_proof_level"] == "UNREADABLE"
+    assert inventory["shapely"]["proof_level"] == "DISCOVERED"
