@@ -50,7 +50,10 @@ def _area_objective_terms(grid_m, targets, domains):
     return terms
 
 
-def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None):
+def solve(
+    brief: PlanBrief, family: str, *, parent_version_id: str | None = None,
+    full_site_only: bool = False, time_limit_s: float | None = None,
+):
     from ortools.sat.python import cp_model
 
     if family not in FAMILIES:
@@ -97,7 +100,7 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             "scope": str(error),
         }, None
     m = cp_model.CpModel()
-    if brief.footprint_policy == "VARIABLE_RECTANGLE":
+    if brief.footprint_policy == "VARIABLE_RECTANGLE" and not full_site_only:
         w = m.NewIntVar(1, w_max, "footprint_clear_width")
         h = m.NewIntVar(1, h_max, "footprint_clear_length")
     else:
@@ -171,7 +174,10 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0
-    solver.parameters.max_time_in_seconds = brief.solve_seconds_per_family
+    solver.parameters.max_time_in_seconds = min(
+        brief.solve_seconds_per_family,
+        time_limit_s if time_limit_s is not None else brief.solve_seconds_per_family,
+    )
     status = solver.Solve(m)
     result = {
         "family": family,
@@ -184,8 +190,9 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     }
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return result, None
-    width = (Decimal(solver.Value(w)) + 2 * o) * q
-    height = (Decimal(solver.Value(h)) + 2 * o) * q
+    if brief.footprint_policy == "VARIABLE_RECTANGLE" and not full_site_only:
+        width = (Decimal(solver.Value(w)) + 2 * o) * q
+        height = (Decimal(solver.Value(h)) + 2 * o) * q
     rects = {}
     for role, (x, y, rw, rh) in variables.items():
         values = [Decimal(solver.Value(v)) * q for v in (x, y, rw, rh)]
