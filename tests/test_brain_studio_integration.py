@@ -1,15 +1,19 @@
 """Real solver strategy and independent rejected-parent repair checks."""
 
+import json
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from building_ai.building_model.brief import PlanBrief
+from building_ai.building_model.plan import BuildingPlan
+from building_ai.design import plan_job
 from building_ai.design.layout_strategy import select_layout_strategy
 from building_ai.design.plan_solver import EXPLORATION_FAMILY, FAMILIES, solve
 from building_ai.design.portal_repair import repair_portal_defect
 from building_ai.verification.plan_check import verify_plan
+from building_ai.verification.plan_dxf import verify_dxf
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -68,3 +72,73 @@ def test_scoped_repair_rejected_parent_independently_accepted_child():
     assert child.floor.accesses[1:] == rejected.floor.accesses[1:]
     assert evidence["changed_openings"] == [accesses[0].opening.element.element_id]
     assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+
+
+def test_pipeline_persists_rejected_parent_and_verified_child(tmp_path, monkeypatch):
+    """Synthetic development fault, exercised through the actual job publisher."""
+    brief = sample()
+    injected = []
+
+    def solve_with_one_defect(active_brief, family, **kwargs):
+        result, model = solve(active_brief, family, **kwargs)
+        if not injected and model is not None:
+            accesses = list(model.floor.accesses)
+            accesses[0] = accesses[0].model_copy(
+                update={"clear_width_m": Decimal("0.5")}
+            )
+            model = model.model_copy(update={
+                "floor": model.floor.model_copy(update={"accesses": tuple(accesses)})
+            })
+            injected.append(model.digest())
+        return result, model
+
+    monkeypatch.setattr(plan_job, "solve", solve_with_one_defect)
+    output = tmp_path / "product"
+    run = plan_job.run_job(brief, output)
+    assert run["options"][0]["accepted"]
+    assert run["options"][0]["repair"]["status"] == "SCOPED_REPAIR_PASS"
+    parent = BuildingPlan.model_validate_json(
+        (output / "rejected-parent-1/model.json").read_bytes()
+    )
+    child = BuildingPlan.model_validate_json(
+        (output / "option-1/model.json").read_bytes()
+    )
+    assert parent.digest() == injected[0]
+    assert verify_plan(parent, brief)["status"] == "INVALID"
+    assert child.design_version.parent_version_id == parent.design_version.version_id
+    assert child.brief_sha256 == parent.brief_sha256
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    assert verify_dxf(child, output / "option-1/plan.dxf")["status"] == "DXF_PASS"
+
+
+def test_current_review_preserves_sources_and_never_reuses_callouts(tmp_path, monkeypatch):
+    brief = sample()
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    # Tools are standalone CLI modules, not packaged runtime dependencies.
+    from product_review import build, build_current, hashes
+
+    product = tmp_path / "product"
+    plan_job.run_job(brief, product)
+    before = hashes(product)
+    # Exercise a changed historical reference without changing accepted artifacts.
+    import product_review
+
+    reference = tmp_path / "reference"
+    reference.mkdir()
+    (reference / "reference.json").write_text(
+        json.dumps({"reference_hashes": {"brief.json": "not-the-current-digest"}})
+    )
+    (reference / "findings.json").write_text("{}")
+    monkeypatch.setattr(product_review, "DATA", reference)
+    with pytest.raises(ValueError, match="Changed reviewed source"):
+        build(product, tmp_path / "historical")
+    output = tmp_path / "current"
+    build_current(product, output)
+    report = json.loads((output / "review.json").read_text())
+    assert report["status"] == "NEEDS_DESIGN_REVIEW"
+    assert report["historical_reference_matches"] is False
+    assert report["historical_callouts_reused"] is False
+    assert len(report["options"]) == 3
+    assert report["source_hashes"] == before == hashes(product)
+    assert not (tmp_path / "historical").exists()
