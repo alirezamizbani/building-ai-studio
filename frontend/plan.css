@@ -11,3 +11,10 @@
 @media(max-width:1100px){.workspace{grid-template-columns:minmax(190px,240px) minmax(0,1fr);grid-template-areas:"project canvas" "design canvas" "inspector inspector"}}@media(max-width:700px){.workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"project" "canvas" "design" "inspector";padding:8px}.topbar{align-items:flex-start;flex-direction:column}.drawing-surface{min-height:270px;max-height:65vh}#canvas-empty{padding:3rem .5rem}}
 
 #input-evidence{border:1px solid var(--line);background:var(--panel);padding:.75rem;border-radius:5px;overflow-wrap:anywhere}#input-catalog{font-size:.78rem;max-height:280px;overflow:auto}#input-details{max-height:300px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.view-tabs{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}.view-tabs button[aria-pressed=true]{background:#286a60;border-color:var(--accent)}.view-tabs button[aria-pressed=false]{background:#293a47}
+.drawing-surface.source-mode #focused-plan,.drawing-surface.plan-mode #results,.drawing-surface.plan-mode #document-view{display:none!important}
+#preview .layer-hidden{display:none!important}#layer-controls{margin:.4rem 0}#layer-filter{max-width:100%;padding:.35rem;background:#192631;color:inherit;border:1px solid var(--line)}
+#input-checks{font-size:.83rem}#input-next,#input-confirmation{overflow-wrap:anywhere}#input-technical{border:1px solid var(--line);padding:.75rem;border-radius:5px;margin:.75rem 0}
+#document-view{background:#192631;padding:1rem;border:1px solid var(--line);border-radius:5px;overflow:auto}.document-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+#document-content table td{min-width:5rem;max-width:18rem;overflow-wrap:anywhere}

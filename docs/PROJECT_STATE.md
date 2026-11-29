@@ -73,3 +73,6 @@ STUDIO-WORKBENCH-01: IN_REVIEW on `feature/studio-workbench-01`, based on PR50; 
 
 
 STUDIO-UNIVERSAL-INPUT-01 IN_REVIEW, branch `feature/studio-universal-input-01`; [roadmap](MASTER_ROADMAP.md). Integration of advanced brain branch remains blocked by failed CI; only existing planner connected.
+
+
+STUDIO-UX-V2-01 IN_REVIEW on `feature/studio-ux-v2-01`; [UX contract](architecture/UX-ARCHITECTURE-V2.md). Acceptance pending; advanced brain remains separate.
