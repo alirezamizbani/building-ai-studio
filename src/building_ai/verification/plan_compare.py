@@ -48,7 +48,10 @@ def review_layouts(models, brief):
     for model in models:
         by_role = {space.role: space for space in model.floor.spaces}
         total = sum(space.area_m2() for space in by_role.values())
-        envelope = brief.project.site.width_m * brief.project.site.length_m
+        envelope = model.floor.boundary.area_m2()
+        floor_vertices = model.floor.boundary.polygon.vertices
+        floor_width = max(p.x for p in floor_vertices)
+        floor_length = max(p.y for p in floor_vertices)
         target_error = sum(
             abs(space.area_m2() - brief.rule(role).target_area_m2)
             for role, space in by_role.items()
@@ -64,8 +67,8 @@ def review_layouts(models, brief):
                 aspects.append(max(dx, dy) / min(dx, dy))
             t = brief.exterior_wall_m
             frontage[role] = (
-                dy * (int(x0 == t) + int(x1 == brief.project.site.width_m - t))
-                + dx * (int(y0 == t) + int(y1 == brief.project.site.length_m - t))
+                dy * (int(x0 == t) + int(x1 == floor_width - t))
+                + dx * (int(y0 == t) + int(y1 == floor_length - t))
             )
         habitable = ("living", "bedroom_a", "bedroom_b")
         no_frontage = sum(frontage[role] == 0 for role in habitable)

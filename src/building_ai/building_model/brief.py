@@ -51,6 +51,7 @@ class SpaceRule(FrozenModel):
 class PlanBrief(FrozenModel):
     brief_version: Literal["mvp-plan-01.1"] = "mvp-plan-01.1"
     project: ProjectSpec
+    footprint_policy: Literal["FULL_SITE", "VARIABLE_RECTANGLE"] = "FULL_SITE"
     floor_elevation_m: Measure
     grid_m: Positive
     exterior_wall_m: Positive

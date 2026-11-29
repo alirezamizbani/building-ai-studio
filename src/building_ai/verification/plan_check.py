@@ -77,10 +77,23 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     expected_site = box(
         0, 0, float(brief.project.site.width_m), float(brief.project.site.length_m)
     )
-    if (
-        site.symmetric_difference(expected_site).area > TOL
-        or floor.symmetric_difference(site).area > TOL
-    ):
+    if site.symmetric_difference(expected_site).area > TOL:
+        errors.append("Site/floor boundary differs from the brief")
+    width, height = brief.project.site.width_m, brief.project.site.length_m
+    if brief.footprint_policy == "VARIABLE_RECTANGLE":
+        floor_bounds = rectangular_bounds(model.floor.boundary)
+        if floor_bounds is None or floor_bounds[:2] != (0, 0):
+            errors.append("Footprint must be an origin-anchored rectangle")
+        else:
+            _, _, fw, fh = floor_bounds
+            if (
+                fw > width or fh > height
+                or fw % brief.grid_m or fh % brief.grid_m
+                or not expected_site.covers(floor)
+            ):
+                errors.append("Footprint exceeds the confirmed site or grid")
+            width, height = fw, fh
+    elif floor.symmetric_difference(site).area > TOL:
         errors.append("Site/floor boundary differs from the brief")
     if model.project != brief.project:
         errors.append("Project identity or site differs from the brief")
@@ -128,7 +141,6 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     for a, b in combinations(spaces, 2):
         if spaces[a].intersection(spaces[b]).area > TOL:
             errors.append(f"Rooms overlap: {roles[a]} / {roles[b]}")
-    width, height = brief.project.site.width_m, brief.project.site.length_m
     thickness = brief.exterior_wall_m
     exterior_strips = {
         (0, 0, thickness, height),
