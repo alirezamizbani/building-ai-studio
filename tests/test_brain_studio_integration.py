@@ -119,7 +119,7 @@ def test_current_review_preserves_sources_and_never_reuses_callouts(tmp_path, mo
     from product_review import build, build_current, hashes
 
     product = tmp_path / "product"
-    plan_job.run_job(brief, product)
+    plan_job.run_job(brief, product, acceptance_demo=True)
     before = hashes(product)
     # Exercise a changed historical reference without changing accepted artifacts.
     import product_review
@@ -156,6 +156,8 @@ def test_graph_proposals_compile_to_real_verified_candidates(tmp_path):
     assert len({tuple(p["bands"][0]) for p in strategy["selected_graphs"]}) == 2
     run = plan_job.run_job(alternate, tmp_path / "graph")
     assert run["strategy"] == strategy
+    assert run["undo_acceptance"] == "DEFERRED"
+    assert not (tmp_path / "graph/version-2").exists()
     accepted = [r for r in run["options"] if r["accepted"]]
     assert any(r["family"].startswith("graph_h__") for r in accepted)
     for record in accepted:

@@ -150,11 +150,10 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
         assert [str(s.area_m2()) for s in model.floor.spaces] == [
             r["area_m2"] for r in option["rooms"]
         ]
-    assert job["history"]["status"] == "AVAILABLE"
-    assert (
-        job["history"]["diff"]
-        and job["history"]["parent_version_id"] == job["options"][0]["version_id"]
-    )
+    assert job["history"]["status"] == "DEFERRED"
+    assert job["result"]["undo_acceptance"] == "DEFERRED"
+    assert job["result"]["acceptance_demo"] is False
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/version-2/model.json")[0] == 404
     assert job["interactive_undo"] == "DEFERRED"
     for bad in (
         "../../brief.json",

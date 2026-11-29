@@ -235,7 +235,7 @@ def test_infeasible_brief_never_emits_plan_geometry(brief, tmp_path):
 
 def test_complete_product_outputs_and_no_local_mvp_claim(brief, tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    report = run_job(brief, tmp_path / "product")
+    report = run_job(brief, tmp_path / "product", acceptance_demo=True)
     assert report["status"] == "LOCAL_GEOMETRY_PASS"
     assert report["accepted_plan_count"] == 3
     assert report["three_options_acceptance"] == report["undo_acceptance"] == "PASS"
@@ -464,8 +464,8 @@ def test_one_accepted_plan_is_minimum_not_three_option_acceptance(
 
     monkeypatch.setattr(plan_job, "solve", one_family)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    report = run_job(brief, tmp_path / "one")
-    assert report["status"] == "MVP_PASS" and report["accepted_plan_count"] == 1
+    report = run_job(brief, tmp_path / "one", acceptance_demo=True)
+    assert report["status"] == "LOCAL_GEOMETRY_PASS" and report["accepted_plan_count"] == 1
     assert report["three_options_acceptance"] != "PASS"
     assert report["undo_acceptance"] == "PASS"
 

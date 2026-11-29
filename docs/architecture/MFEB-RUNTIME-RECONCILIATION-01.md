@@ -39,3 +39,6 @@ Status: implementation candidate; no production, professional or official benchm
 
 ## Incremental topology and UX slice
 GRAPH_SEARCH ranks 24 ordered room-band proposals and compiles two partitions plus a vertical reference to the same CP-SAT solver. Fixed six roles and rectangular profile remain. Access graph depth and actual Pareto membership are shown; no daylight/privacy claims. The UI reports real attempts even when none pass, shows lifecycle stage, and distinguishes local +Y from geographical north. General program, full graph embedding, verifier contract, persistent projects and ML remain open.
+
+## Separate product execution from development acceptance
+Normal generation no longer runs the fixed 14 m² sample edit. Explicit --acceptance-demo retains the legacy version/diff/undo fixture in the product acceptance workflow. A one-option run cannot claim MVP_PASS from the CI environment flag. API, browser and independent readback tests require no implicit sample edit. Interactive revision remains deferred; no claims of completion.

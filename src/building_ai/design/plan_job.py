@@ -66,7 +66,7 @@ def _publish(model, brief, directory):
     return True, checked, cad
 
 
-def run_job(brief: PlanBrief, output: Path):
+def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
     output.mkdir(parents=True, exist_ok=False)
     start = time.monotonic()
     write_json(output / "brief.json", brief.model_dump(mode="json"))
@@ -106,11 +106,13 @@ def run_job(brief: PlanBrief, output: Path):
     comparison = compare_options(accepted, brief)
     comparison["quality_review"] = review_layouts(accepted, brief)
     write_json(output / "comparison.json", comparison)
-    undo = {"status": "NOT_MET", "reason": "No accepted base version"}
+    undo = {"status": "DEFERRED", "reason": "Interactive revision is not implemented; no automatic sample edit"}
+    if acceptance_demo:
+        undo = {"status": "NOT_MET", "reason": "No accepted base version"}
     sample_edit = brief.rule("bedroom_a").min_area_m2 < 14 <= brief.rule("bedroom_a").max_area_m2
-    if accepted and not sample_edit:
+    if acceptance_demo and accepted and not sample_edit:
         undo = {"status": "NOT_APPLICABLE", "reason": "Sample edit is outside the active Brief"}
-    if accepted and sample_edit:
+    if acceptance_demo and accepted and sample_edit:
         original = accepted[0]
         payload = brief.model_dump(mode="json")
         for rule in payload["spaces"]:
@@ -160,7 +162,8 @@ def run_job(brief: PlanBrief, output: Path):
     )
     status = (
         "MVP_PASS"
-        if accepted and is_ci
+        if acceptance_demo and is_ci and comparison["three_options_acceptance"] == "PASS"
+        and undo["status"] == "PASS"
         else "LOCAL_GEOMETRY_PASS"
         if accepted
         else "INFEASIBLE"
@@ -178,6 +181,8 @@ def run_job(brief: PlanBrief, output: Path):
         "diversity_pairs": comparison["pairs"],
         "quality_review": comparison["quality_review"],
         "undo_acceptance": undo["status"],
+        "acceptance_demo": acceptance_demo,
+        "product_qualification": "INDEPENDENT_ACCEPTANCE_REQUIRED",
         "options": results,
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
@@ -247,9 +252,10 @@ def main():
         required=True,
         help="New directory; existing output is never overwritten",
     )
+    parser.add_argument("--acceptance-demo", action="store_true", help="Run the explicit legacy version/undo acceptance fixture")
     args = parser.parse_args()
     brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
-    report = run_job(brief, args.output)
+    report = run_job(brief, args.output, acceptance_demo=args.acceptance_demo)
     print(json.dumps(report, indent=2))
     return 0 if report["accepted_plan_count"] else 2
 

@@ -109,15 +109,11 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
    }
   }
   await page.screenshot({path:path.join(out,'02-three-plans.png'),fullPage:true});
-  assert.equal(job.history.status,'AVAILABLE');assert.ok(job.history.diff.length>0);
-  await page.locator('#versions summary').click();
-  await page.locator('#versions').screenshot({path:path.join(out,'03-version-diff.png')});
-  for(const file of ['version-2/model.json','version-2/plan.dxf','diff.json','changeset.json','undo.json']){
-   const pending=page.waitForEvent('download');await page.locator(`#version-downloads a[href$="/${file}"]`).click();const download=await pending;
-   assert.equal(await download.failure(),null);await download.saveAs(path.join(out,'downloads',file.replaceAll('/','-')));
-    // Keep real clicks below Chromium's automatic-download flood threshold.
-    await new Promise(r=>setTimeout(r,200));
-  }
+  assert.equal(job.history.status,'DEFERRED');assert.equal(job.result.acceptance_demo,false);
+  assert.equal(job.result.undo_acceptance,'DEFERRED');
+  assert.equal(await page.locator('#versions').isVisible(),false);
+  assert.equal((await page.request.get(base+'/plan/jobs/'+start.id+'/files/version-2/model.json')).status(),404);
+  await page.locator('#engineering-inspector').screenshot({path:path.join(out,'03-version-diff.png')});
   await page.locator('#living-target_area_m2').fill('99');
   const bad=await run();assert.equal(bad.status(),400);
   await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();
@@ -149,9 +145,9 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
   await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
   assert.deepEqual(errors,[]);
-  const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:23,
+  const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
    real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
-   backend_version_diff_view:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
+   backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
