@@ -18,6 +18,7 @@ from building_ai.verification.plan_compare import compare_options, review_layout
 from building_ai.verification.plan_dxf import verify_dxf
 
 from .plan_solver import FAMILIES, solve
+from .portal_repair import repair_portal_defect
 
 
 def write_json(path, value):
@@ -80,6 +81,17 @@ def run_job(brief: PlanBrief, output: Path):
             "accepted": False,
         }
         if model is not None:
+            initial = verify_plan(model, brief)
+            if initial["status"] != "GEOMETRY_PASS":
+                child, repair = repair_portal_defect(model, brief)
+                if child is not None:
+                    rejected = output / f"rejected-parent-{index}"
+                    rejected.mkdir()
+                    write_json(rejected / "model.json", model.model_dump(mode="json"))
+                    write_json(rejected / "validation.json", initial)
+                    model = child
+                write_json(output / f"repair-{index}.json", repair)
+                record["repair_status"] = repair["status"]
             passed, checked, cad = _publish(model, brief, output / f"option-{index}")
             record.update(
                 accepted=passed,

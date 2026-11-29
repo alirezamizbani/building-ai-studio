@@ -595,3 +595,40 @@ def test_quality_review_is_bound_and_not_professional_approval(brief, models):
         assert 0 < Decimal(item["circulation_ratio"]) < Decimal(item["net_clear_ratio"]) < 1
         assert all(Decimal(value) >= 0 for value in item["facade_contact_m"].values())
     assert review_layouts([], brief)["status"] == "NO_ACCEPTED_OPTIONS"
+
+
+def test_same_problem_portal_repair(brief, models):
+    from building_ai.design.portal_repair import repair_portal_defect
+
+    parent = models[0]
+    access = parent.floor.accesses[0]
+    points = access.opening.polygon.vertices
+    x0, x1 = min(p.x for p in points), max(p.x for p in points)
+    y0, y1 = min(p.y for p in points), max(p.y for p in points)
+    assert x1 - x0 > y1 - y0
+    narrow = access.opening.model_copy(
+        update={"polygon": rectangle(x0, y0, x0 + Decimal("0.2"), y1)}
+    )
+    bad = parent.model_copy(update={"floor": parent.floor.model_copy(update={
+        "accesses": (access.model_copy(update={"opening": narrow}), *parent.floor.accesses[1:])
+    })})
+    digest = bad.digest()
+    assert verify_plan(bad, brief)["status"] == "INVALID"
+    child, evidence = repair_portal_defect(bad, brief)
+    assert child is not None and evidence["status"] == "SCOPED_REPAIR_PASS"
+    assert evidence["parent_digest"] == digest
+    assert bad.digest() == digest
+    assert child.brief_sha256 == bad.brief_sha256
+    assert child.design_version.parent_version_id == bad.design_version.version_id
+    assert child.design_version.version_id != bad.design_version.version_id
+    assert child.floor.spaces == bad.floor.spaces and child.floor.walls == bad.floor.walls
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    assert repair_portal_defect(child, brief)[0] is None
+
+
+def test_portal_repair_never_accepts_unrelated_room_defect(brief, models):
+    from building_ai.design.portal_repair import repair_portal_defect
+
+    bad = replace_space(models[0], "bedroom_a", ("1", "1", "4.5", "4.5"))
+    child, evidence = repair_portal_defect(bad, brief)
+    assert child is None and evidence["status"] == "NOT_REPAIRED"
