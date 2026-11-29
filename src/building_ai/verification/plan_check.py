@@ -16,6 +16,51 @@ def shape(boundary):
     return Polygon([(float(p.x), float(p.y)) for p in boundary.polygon.vertices])
 
 
+def rectangular_bounds(boundary):
+    """Exact SI bounds for the supported four-corner rectangular profile."""
+    points = [(p.x, p.y) for p in boundary.polygon.vertices]
+    if len(points) != 4:
+        return None
+    x0, y0 = min(x for x, _ in points), min(y for _, y in points)
+    x1, y1 = max(x for x, _ in points), max(y for _, y in points)
+    if x0 >= x1 or y0 >= y1:
+        return None
+    if set(points) != {(x0, y0), (x0, y1), (x1, y0), (x1, y1)}:
+        return None
+    if any(
+        a[0] != b[0] and a[1] != b[1]
+        for a, b in zip(points, points[1:] + points[:1], strict=True)
+    ):
+        return None
+    return x0, y0, x1, y1
+
+
+def _portal_dimensions(bounds, first, second, exterior):
+    """Full opposing rectangular faces, not total perimeter or max side."""
+    if bounds is None or second is None:
+        return None
+    x0, y0, x1, y1 = bounds
+    a, b, c, d = second
+    if exterior:
+        if y0 == 0 and b == y1 and a <= x0 < x1 <= c:
+            return x1 - x0, y1 - y0
+        return None
+    if first is None:
+        return None
+    e, f, g, h = first
+    if (
+        ((g == x0 and a == x1) or (c == x0 and e == x1))
+        and max(f, b) <= y0 < y1 <= min(h, d)
+    ):
+        return y1 - y0, x1 - x0
+    if (
+        ((h == y0 and b == y1) or (d == y0 and f == y1))
+        and max(e, a) <= x0 < x1 <= min(g, c)
+    ):
+        return x1 - x0, y1 - y0
+    return None
+
+
 def verify_plan(model: BuildingPlan, brief: PlanBrief):
     from shapely.geometry import Point, box
     from shapely.ops import unary_union
@@ -41,6 +86,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         errors.append("Project identity or site differs from the brief")
     spaces = {s.element.element_id: shape(s.boundary) for s in model.floor.spaces}
     roles = {s.element.element_id: s.role for s in model.floor.spaces}
+    bounds = {s.element.element_id: rectangular_bounds(s.boundary) for s in model.floor.spaces}
     if set(roles.values()) != {r.role for r in brief.spaces}:
         errors.append("Required room program is incomplete")
     for space in model.floor.spaces:
@@ -50,15 +96,23 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             errors.append(f"{space.role}: invalid or outside geometry")
         x0, y0, x1, y1 = p.bounds
         short, long = sorted((x1 - x0, y1 - y0))
-        if p.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
+        exact = bounds[space.element.element_id]
+        if exact is None or p.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
             errors.append(f"{space.role}: unsupported nonrectangular clear space")
-        if not float(rule.min_area_m2) - TOL <= p.area <= float(rule.max_area_m2) + TOL:
+        if not rule.min_area_m2 <= space.area_m2() <= rule.max_area_m2:
             errors.append(f"{space.role}: actual area outside brief limits")
-        if (
-            short < float(rule.min_side_m) - TOL
-            or long / short > float(rule.max_aspect) + TOL
-        ):
-            errors.append(f"{space.role}: actual width/aspect outside brief limits")
+        if exact is not None:
+            sx, sy, ex, ey = exact
+            short_exact, long_exact = sorted((ex - sx, ey - sy))
+            if (
+                short_exact < rule.min_side_m
+                or long_exact > short_exact * rule.max_aspect
+            ):
+                errors.append(f"{space.role}: actual width/aspect outside brief limits")
+            if space.role == "circulation" and brief.corridor_clear_width_m not in (
+                ex - sx, ey - sy
+            ):
+                errors.append("Circulation clear width differs from the brief")
         if abs(p.area - float(space.area_m2())) > TOL:
             errors.append(f"{space.role}: independent shoelace area mismatch")
         schedule.append(
@@ -74,6 +128,31 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     for a, b in combinations(spaces, 2):
         if spaces[a].intersection(spaces[b]).area > TOL:
             errors.append(f"Rooms overlap: {roles[a]} / {roles[b]}")
+    width, height = brief.project.site.width_m, brief.project.site.length_m
+    thickness = brief.exterior_wall_m
+    exterior_strips = {
+        (0, 0, thickness, height),
+        (width - thickness, 0, width, height),
+        (thickness, 0, width - thickness, thickness),
+        (thickness, height - thickness, width - thickness, height),
+    }
+    observed_walls = [rectangular_bounds(w) for w in model.floor.walls]
+    for strip in exterior_strips:
+        if observed_walls.count(strip) != 1:
+            errors.append("Exterior wall strip/thickness differs from the brief")
+    for rect in observed_walls:
+        if rect in exterior_strips:
+            continue
+        if rect is None:
+            errors.append("Unsupported nonrectangular wall strip")
+            continue
+        x0, y0, x1, y1 = rect
+        if (
+            brief.partition_m not in (x1 - x0, y1 - y0)
+            or not thickness <= x0 < x1 <= width - thickness
+            or not thickness <= y0 < y1 <= height - thickness
+        ):
+            errors.append("Interior wall strip/thickness differs from the brief")
     raw_walls = unary_union([shape(w) for w in model.floor.walls])
     for p in spaces.values():
         if p.intersection(raw_walls).area > TOL:
@@ -81,6 +160,8 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     if not floor.covers(raw_walls):
         errors.append("Declared wall leaves the floor")
     doors = [shape(a.opening) for a in model.floor.accesses]
+    if any(a.intersection(b).area > TOL for a, b in combinations(doors, 2)):
+        errors.append("Access apertures overlap")
     net_walls = raw_walls.difference(unary_union(doors))
     coverage = unary_union([*spaces.values(), raw_walls])
     if coverage.symmetric_difference(floor).area > TOL:
@@ -102,15 +183,25 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         x0, y0, x1, y1 = opening.bounds
         if opening.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
             errors.append("Access aperture must be an explicit rectangular opening")
-        actual_width = max(x1 - x0, y1 - y0)
-        required = float(
+        exact_width = (
             brief.entry_clear_width_m if access.exterior else brief.door_clear_width_m
         )
+        required = float(exact_width)
+        dims = _portal_dimensions(
+            rectangular_bounds(access.opening),
+            bounds.get(source),
+            bounds.get(target),
+            access.exterior and source == brief.project.site.site_id,
+        )
+        actual_width = float(dims[0]) if dims else 0.0
+        expected_depth = brief.exterior_wall_m if access.exterior else brief.partition_m
         if (
-            actual_width < required - TOL
-            or abs(actual_width - float(access.clear_width_m)) > TOL
+            dims is None
+            or dims[0] != exact_width
+            or dims[0] != access.clear_width_m
+            or dims[1] != expected_depth
         ):
-            errors.append("Access clear width is invalid")
+            errors.append("Access clear width is invalid or has no opposing host faces")
         if opening.intersection(net_walls).area > TOL:
             errors.append("Opening is blocked by wall material")
         contacts = []
@@ -119,7 +210,12 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
                 exterior_count += 1
                 boundary_contact = opening.boundary.intersection(site.boundary).length
                 center = brief.entry_center
-                if not opening.covers(Point(float(center.x), float(center.y))):
+                aperture_bounds = rectangular_bounds(access.opening)
+                if (
+                    aperture_bounds is None
+                    or aperture_bounds[0] + aperture_bounds[2] != 2 * center.x
+                    or not opening.covers(Point(float(center.x), float(center.y)))
+                ):
                     errors.append("Entrance is not at the brief's entry point")
             elif node in spaces:
                 boundary_contact = opening.boundary.intersection(
@@ -128,7 +224,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             else:
                 boundary_contact = 0
             contacts.append(boundary_contact)
-        if any(length < required - TOL for length in contacts):
+        if dims is None or any(length < required - TOL for length in contacts):
             errors.append(
                 "Access has point-only/short contact or misses its target space"
             )

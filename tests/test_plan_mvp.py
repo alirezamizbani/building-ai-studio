@@ -520,3 +520,59 @@ def test_exact_area_report_matches_original_targets(brief):
         for space in model.floor.spaces
     )
     assert Decimal(report["objective_area_deviation_m2"]) == expected
+
+
+def test_corridor_width_is_independently_bound_to_brief(brief, models):
+    import hashlib
+
+    changed = brief.model_copy(
+        update={"corridor_clear_width_m": brief.corridor_clear_width_m + Decimal("0.1")}
+    )
+    rebound = models[0].model_copy(
+        update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()}
+    )
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    assert any("Circulation clear width" in e for e in report["errors"])
+
+
+def test_wall_thickness_is_independently_bound_to_brief(brief, models):
+    import hashlib
+
+    changed = brief.model_copy(
+        update={"partition_m": brief.partition_m + Decimal("0.1")}
+    )
+    rebound = models[0].model_copy(
+        update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()}
+    )
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    assert any("Interior wall strip/thickness" in e for e in report["errors"])
+
+
+def test_duplicate_aperture_cannot_pass(brief, models):
+    from building_ai.building_model.plan import stable_id
+
+    model = models[0]
+    access = model.floor.accesses[0]
+    pid = model.project.project_id
+    duplicated = access.model_copy(
+        update={
+            "relation": access.relation.model_copy(
+                update={"relation_id": stable_id(pid, "test", "duplicate-access")}
+            ),
+            "opening": access.opening.model_copy(
+                update={
+                    "element": access.opening.element.model_copy(
+                        update={"element_id": stable_id(pid, "test", "duplicate-opening")}
+                    )
+                }
+            ),
+        }
+    )
+    bad = model.model_copy(
+        update={"floor": model.floor.model_copy(
+            update={"accesses": (*model.floor.accesses, duplicated)}
+        )}
+    )
+    assert any("apertures overlap" in e for e in verify_plan(bad, brief)["errors"])
