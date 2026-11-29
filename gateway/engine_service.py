@@ -48,19 +48,31 @@ class EngineService:
         for entry in catalog():
             item = dict(entry)
             item["enabled"] = entry["id"] in self.enabled
+            # Historical sample evidence does not establish current runtime health.
             item["proof_level"] = "DISCOVERED" if item["enabled"] else "BLOCKED"
+            item["current_availability"] = (
+                "CONFIGURED_NOT_VERIFIED" if item["enabled"] else "DISABLED"
+            )
+            item["historical_proof_level"] = None
+            item["product_qualification"] = "NOT_ESTABLISHED_BY_PROBE"
             records = sorted(
                 self.root.glob(entry["id"] + "/*/exchange.json"),
                 key=lambda p: p.stat().st_mtime_ns,
             )
             if records:
                 try:
-                    item["last_execution"] = json.loads(
-                        records[-1].read_text(encoding="utf-8")
-                    )
-                    item["proof_level"] = item["last_execution"]["level"]
+                    history = json.loads(records[-1].read_text(encoding="utf-8"))
+                    if (
+                        not isinstance(history, dict)
+                        or history.get("engine_id") != entry["id"]
+                        or history.get("level")
+                        not in ("FAILED", "HANDSHAKE_OK", "SAMPLE_OK")
+                    ):
+                        raise ValueError("Invalid historical exchange")
+                    item["last_execution"] = history
+                    item["historical_proof_level"] = history["level"]
                 except (OSError, ValueError):
-                    item["proof_level"] = "FAILED"
+                    item["historical_proof_level"] = "UNREADABLE"
             if not item["enabled"]:
                 item["reason"] = entry.get(
                     "connection_blocker",

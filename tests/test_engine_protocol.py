@@ -129,3 +129,64 @@ def test_supported_frame_unsupported_operation_returns_error(tmp_path):
     )
     reply = validate_reply(sent, done.stdout)
     assert reply.status == "ERROR" and reply.error and reply.result is None
+
+
+def test_historical_sample_is_not_current_availability(tmp_path):
+    from gateway.engine_service import EngineService
+
+    for engine in ("qwen_local", "shapely"):
+        saved = tmp_path / engine / "prior" / "exchange.json"
+        saved.parent.mkdir(parents=True)
+        saved.write_text(
+            json.dumps({"engine_id": engine, "level": "SAMPLE_OK"}),
+            encoding="utf-8",
+        )
+    inventory = {e["id"]: e for e in EngineService(tmp_path).inventory()["engines"]}
+    disabled = inventory["qwen_local"]
+    assert disabled["current_availability"] == "DISABLED"
+    assert disabled["proof_level"] == "BLOCKED"
+    assert disabled["historical_proof_level"] == "SAMPLE_OK"
+    configured = inventory["shapely"]
+    assert configured["current_availability"] == "CONFIGURED_NOT_VERIFIED"
+    assert configured["proof_level"] == "DISCOVERED"
+    assert configured["historical_proof_level"] == "SAMPLE_OK"
+
+
+def test_malformed_history_never_promotes_engine(tmp_path):
+    from gateway.engine_service import EngineService
+
+    saved = tmp_path / "shapely" / "prior" / "exchange.json"
+    saved.parent.mkdir(parents=True)
+    saved.write_text("[]", encoding="utf-8")
+    inventory = {e["id"]: e for e in EngineService(tmp_path).inventory()["engines"]}
+    assert inventory["shapely"]["historical_proof_level"] == "UNREADABLE"
+    assert inventory["shapely"]["proof_level"] == "DISCOVERED"
+
+
+def test_rectangle_response_semantic_binding():
+    sent = request("shapely", "validate").model_copy(
+        update={"payload": {"width_m": 7, "height_m": 3}}
+    )
+    result = {
+        "source_dimensions": sent.payload,
+        "valid": True,
+        "area_m2": 21,
+        "geometry": {
+            "type": "Polygon",
+            "coordinates": [[[0, 0], [7, 0], [7, 3], [0, 3], [0, 0]]],
+        },
+    }
+    reply = sent.model_copy(update={"status": "OK", "result": result})
+    assert validate_reply(sent, reply.model_dump_json().encode()).status == "OK"
+    for change in (
+        {"area_m2": 22},
+        {"valid": False},
+        {"source_dimensions": {"width_m": 3, "height_m": 7}},
+        {"geometry": {"type": "Polygon", "coordinates": []}},
+    ):
+        bad = reply.model_copy(update={"result": {**result, **change}})
+        with pytest.raises(ValueError):
+            validate_reply(sent, bad.model_dump_json().encode())
+    bad = reply.model_copy(update={"payload": {"width_m": 3, "height_m": 7}})
+    with pytest.raises(ValueError, match="payload"):
+        validate_reply(sent, bad.model_dump_json().encode())

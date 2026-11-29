@@ -9,7 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from building_ai.design.engine_protocol import EngineMessage
+from building_ai.design.engine_protocol import EngineMessage, rectangle_dimensions
 from building_ai.foundation.process_usage import process_usage
 
 MODULES = {
@@ -32,23 +32,6 @@ OPERATIONS = {
     "ifcopenshell": "convert",
     "aeclib": "validate",
 }
-
-
-def rectangle_dimensions(payload):
-    import math
-
-    if not isinstance(payload, dict) or set(payload) != {"width_m", "height_m"}:
-        raise ValueError("Only rectangle dimensions accepted")
-    values = tuple(payload[k] for k in ("width_m", "height_m"))
-    if any(
-        isinstance(v, bool)
-        or not isinstance(v, (int, float))
-        or not math.isfinite(v)
-        or not 0 < v <= 100
-        for v in values
-    ):
-        raise ValueError("Dimensions must be finite positive metres <=100")
-    return values
 
 
 def sample(engine, output, payload=None):

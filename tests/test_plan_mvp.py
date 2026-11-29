@@ -482,3 +482,153 @@ def test_ci_cannot_claim_success_for_unreadable_svg(
     with pytest.raises(ValueError, match="Exported"):
         run_job(brief, root)
     assert not (root / "run.json").exists()
+
+
+def test_exact_area_target_orders_fractional_grid_values():
+    from ortools.sat.python import cp_model
+
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    [(numerator, denominator, weight, bound)] = _area_objective_terms(
+        Decimal("0.1"), [Decimal("10.009")], [(1000, 1001)]
+    )
+    assert (numerator, denominator) == (10009, 10)
+    model = cp_model.CpModel()
+    area = model.NewIntVar(1000, 1001, "area")
+    deviation = model.NewIntVar(0, bound, "deviation")
+    model.AddAbsEquality(deviation, denominator * area - numerator)
+    model.Minimize(weight * deviation)
+    solver = cp_model.CpSolver()
+    assert solver.Solve(model) == cp_model.OPTIMAL
+    assert solver.Value(area) == 1001
+
+
+def test_exact_area_target_rejects_unsupported_coefficients():
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    with pytest.raises(ValueError, match="integer range"):
+        _area_objective_terms(
+            Decimal("0.1"), [Decimal("10.00000000000000000001")], [(1000, 1001)]
+        )
+
+
+def test_exact_area_report_matches_original_targets(brief):
+    report, model = solve(brief, FAMILIES[0])
+    assert report["status"] in {"OPTIMAL", "FEASIBLE"}
+    expected = sum(
+        abs(space.area_m2() - brief.rule(space.role).target_area_m2)
+        for space in model.floor.spaces
+    )
+    assert Decimal(report["objective_area_deviation_m2"]) == expected
+
+
+def test_corridor_width_is_independently_bound_to_brief(brief, models):
+    import hashlib
+
+    changed = brief.model_copy(
+        update={"corridor_clear_width_m": brief.corridor_clear_width_m + Decimal("0.1")}
+    )
+    rebound = models[0].model_copy(
+        update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()}
+    )
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    assert any("Circulation clear width" in e for e in report["errors"])
+
+
+def test_wall_thickness_is_independently_bound_to_brief(brief, models):
+    import hashlib
+
+    changed = brief.model_copy(
+        update={"partition_m": brief.partition_m + Decimal("0.1")}
+    )
+    rebound = models[0].model_copy(
+        update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()}
+    )
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    assert any("Interior wall strip/thickness" in e for e in report["errors"])
+
+
+def test_duplicate_aperture_cannot_pass(brief, models):
+    from building_ai.building_model.plan import stable_id
+
+    model = models[0]
+    access = model.floor.accesses[0]
+    pid = model.project.project_id
+    duplicated = access.model_copy(
+        update={
+            "relation": access.relation.model_copy(
+                update={"relation_id": stable_id(pid, "test", "duplicate-access")}
+            ),
+            "opening": access.opening.model_copy(
+                update={
+                    "element": access.opening.element.model_copy(
+                        update={"element_id": stable_id(pid, "test", "duplicate-opening")}
+                    )
+                }
+            ),
+        }
+    )
+    bad = model.model_copy(
+        update={"floor": model.floor.model_copy(
+            update={"accesses": (*model.floor.accesses, duplicated)}
+        )}
+    )
+    assert any("apertures overlap" in e for e in verify_plan(bad, brief)["errors"])
+
+
+def test_quality_review_is_bound_and_not_professional_approval(brief, models):
+    from building_ai.verification.plan_compare import review_layouts
+
+    review = review_layouts(models, brief)
+    assert review["status"] == "CONCEPT_METRICS_ONLY"
+    assert len(review["metrics"]) == len(models)
+    assert any(item["nondominated"] for item in review["metrics"])
+    for model, item in zip(models, review["metrics"], strict=True):
+        assert item["model_digest"] == model.digest()
+        assert item["version_id"] == model.design_version.version_id
+        assert Decimal(item["area_target_deviation_m2"]) == sum(
+            abs(s.area_m2() - brief.rule(s.role).target_area_m2)
+            for s in model.floor.spaces
+        )
+        assert 0 < Decimal(item["circulation_ratio"]) < Decimal(item["net_clear_ratio"]) < 1
+        assert all(Decimal(value) >= 0 for value in item["facade_contact_m"].values())
+    assert review_layouts([], brief)["status"] == "NO_ACCEPTED_OPTIONS"
+
+
+def test_same_problem_portal_repair(brief, models):
+    from building_ai.design.portal_repair import repair_portal_defect
+
+    parent = models[0]
+    access = parent.floor.accesses[0]
+    points = access.opening.polygon.vertices
+    x0, x1 = min(p.x for p in points), max(p.x for p in points)
+    y0, y1 = min(p.y for p in points), max(p.y for p in points)
+    assert x1 - x0 > y1 - y0
+    narrow = access.opening.model_copy(
+        update={"polygon": rectangle(x0, y0, x0 + Decimal("0.2"), y1)}
+    )
+    bad = parent.model_copy(update={"floor": parent.floor.model_copy(update={
+        "accesses": (access.model_copy(update={"opening": narrow}), *parent.floor.accesses[1:])
+    })})
+    digest = bad.digest()
+    assert verify_plan(bad, brief)["status"] == "INVALID"
+    child, evidence = repair_portal_defect(bad, brief)
+    assert child is not None and evidence["status"] == "SCOPED_REPAIR_PASS"
+    assert evidence["parent_digest"] == digest
+    assert bad.digest() == digest
+    assert child.brief_sha256 == bad.brief_sha256
+    assert child.design_version.parent_version_id == bad.design_version.version_id
+    assert child.design_version.version_id != bad.design_version.version_id
+    assert child.floor.spaces == bad.floor.spaces and child.floor.walls == bad.floor.walls
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    assert repair_portal_defect(child, brief)[0] is None
+
+
+def test_portal_repair_never_accepts_unrelated_room_defect(brief, models):
+    from building_ai.design.portal_repair import repair_portal_defect
+
+    bad = replace_space(models[0], "bedroom_a", ("1", "1", "4.5", "4.5"))
+    child, evidence = repair_portal_defect(bad, brief)
+    assert child is None and evidence["status"] == "NOT_REPAIRED"

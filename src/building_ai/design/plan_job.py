@@ -14,10 +14,11 @@ from building_ai.building_model.history import ChangeSet
 from building_ai.exporters.plan_files import write_dxf, write_svg
 from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
-from building_ai.verification.plan_compare import compare_options
+from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
 
 from .plan_solver import FAMILIES, solve
+from .portal_repair import repair_portal_defect
 
 
 def write_json(path, value):
@@ -80,6 +81,17 @@ def run_job(brief: PlanBrief, output: Path):
             "accepted": False,
         }
         if model is not None:
+            initial = verify_plan(model, brief)
+            if initial["status"] != "GEOMETRY_PASS":
+                child, repair = repair_portal_defect(model, brief)
+                if child is not None:
+                    rejected = output / f"rejected-parent-{index}"
+                    rejected.mkdir()
+                    write_json(rejected / "model.json", model.model_dump(mode="json"))
+                    write_json(rejected / "validation.json", initial)
+                    model = child
+                write_json(output / f"repair-{index}.json", repair)
+                record["repair_status"] = repair["status"]
             passed, checked, cad = _publish(model, brief, output / f"option-{index}")
             record.update(
                 accepted=passed,
@@ -90,6 +102,7 @@ def run_job(brief: PlanBrief, output: Path):
                 accepted.append(model)
         results.append(record)
     comparison = compare_options(accepted, brief)
+    comparison["quality_review"] = review_layouts(accepted, brief)
     write_json(output / "comparison.json", comparison)
     undo = {"status": "NOT_MET", "reason": "No accepted base version"}
     sample_edit = any(
@@ -173,6 +186,7 @@ def run_job(brief: PlanBrief, output: Path):
         "status": status,
         "accepted_plan_count": len(accepted),
         "three_options_acceptance": comparison["three_options_acceptance"],
+        "quality_review": comparison["quality_review"],
         "undo_acceptance": undo["status"],
         "options": results,
         "regulatory_approval": False,

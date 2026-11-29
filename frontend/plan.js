@@ -21,12 +21,24 @@ function show(job){
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
-  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);
+  card.append(text("h3",`گزینه ${option.option}`));
+  const q=job.result.quality_review?.metrics?.find(m=>m.version_id===option.version_id);
+  const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);
+  if(q){
+   const note=text("p",q.nondominated?"گزینه غیرمغلوب در معیارهای محدود":"گزینه مغلوب در معیارهای محدود");note.className="quality-caption";card.append(note);
+   const metrics=document.createElement("div");metrics.className="metric-grid";
+   for(const [label,value] of [["اختلاف از مساحت هدف",`${Number(q.area_target_deviation_m2).toFixed(2)} m²`],["سهم گردش",`${(Number(q.circulation_ratio)*100).toFixed(1)}٪`],["نسبت بیشینه اضلاع",Number(q.worst_noncirculation_aspect).toFixed(2)],["فضاهای اصلی بدون تماس با نما",String(q.habitable_rooms_without_facade_contact)]]){
+    const metric=document.createElement("div");metric.className="metric";metric.append(text("small",label),text("strong",value));metrics.append(metric);
+   }
+   card.append(metrics);const caveat=text("p","تماس با نما به معنی تأیید نورگیری نیست.");caveat.className="quality-caption";card.append(caveat);
+  }
+  const details=document.createElement("details");details.append(text("summary","ابعاد، مساحت و فایل‌های فنی"));
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
-  for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
+  for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}details.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
-  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
-  card.append(downloads);
+  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
+  details.append(downloads);card.append(details);
+  const dxf=text("a","دانلود DXF");dxf.href=fileURL(job.id,`option-${option.option}/plan.dxf`);dxf.download=`option-${option.option}-plan.dxf`;dxf.className="primary-download";card.append(dxf);
   const build=text("button","ساخت در AutoCAD");build.type="button";build.disabled=!cadEnabled;
   build.addEventListener("click",async()=>{
    build.disabled=true;

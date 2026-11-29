@@ -17,6 +17,7 @@ from gateway.neural_chain import qwen_dimensions
         {"width_m": True, "height_m": 8},
         {"width_m": "10", "height_m": 8},
         {"width_m": float("nan"), "height_m": 8},
+        {"width_m": 10**400, "height_m": 8},
         {"width_m": 10, "height_m": 8, "command": "x"},
     ],
 )
