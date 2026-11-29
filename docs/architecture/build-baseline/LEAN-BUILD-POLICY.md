@@ -1,0 +1,38 @@
+# Lean implementation policy — approved design direction 2026-11-29
+
+## Scope and precedence
+Keep MASTER-INTEGRATED-TECHNICAL.mmd, the ten product modules, MFEB 150 functional families, 400 proposed function entries, L0–L6 and existing FIX/R corrections. Do not introduce a parallel architecture, new top-level modules, extra agents, blanket scaffolding, NASA-style document suites or additional formal review bureaucracy. The 400 entries are a capability inventory, not an obligation to implement 400 distinct functions. Use this policy to sequence construction within the existing architecture; safety, independent verification and authorization invariants remain binding. This is a docs-only design decision, not implementation or integration acceptance.
+
+## Five lightweight engineering rules
+1. Ownership: each state/side effect has one authoritative owner; preserve module boundaries. Reuse existing implementations and libraries; a component may satisfy multiple registry entries when evidence supports each mapping.
+2. Contract: freeze typed input/output, units, subject/version/scope, status/error and authority at each active interface; use additive adapters to existing Foundation contracts rather than incompatible changes. No global schema rewrite.
+3. Trace: for each active capability record actual file/symbol, reuse/modify/missing/blocked decision, exact test and evidence. Leave unaudited entries open. No mass creation of empty classes or speculative signatures.
+4. Proof: demonstrate an end-to-end behavior independently before adding complexity. Report exact scope, negatives, unknowns and resource use; no PASS based on names, generated code, or claimed engine success.
+5. Change control: preserve working behavior, immutable problem and accepted artifacts, run relevant regressions, isolate changes and keep rollback possible.
+
+## S0 — reconcile before building
+Separate authorized local desktop mission: inventory local H project HEAD, branches, staged/unstaged/untracked files and evidence; inspect corresponding GitHub heads/PR dependencies; preserve both histories and local work (backup refs and working-tree evidence); compare and classify each delta, propose integration sequence and conflicts. Do not reset, overwrite, force push, indiscriminately merge or send private files to external providers. H and GitHub reconciliation not performed here. Main snapshot d3dec60599a558304c089347352204d129c878fd contains PlanBrief/BuildingPlan, bounded three-family CP-SAT solver, geometry checker, DXF export/readback and MVP undo. Local code may already extend these. Reuse confirmed implementations; verify actual combined source before deciding work. No assumption that a missing package in main is absent on H.
+
+## Next active vertical slice — S1/S2
+Target: one bounded single-storey orthogonal residential concept-design workflow, existing supported brief/grid/families first. Confirm current implementation capabilities and numerical profile; no invented regulatory minima or universal quality claim.
+- 01/05 preserve canonical SI, original problem hash, immutable candidate/parent refs; bind exact evidence. Record diagnostic assignment separately if it cannot safely be represented as a canonical candidate.
+- 02/06 minimal broker and Coordinator adapter: typed request/result, exact attempt/subject, deadline and budget; settle and route result once. Separate execution failure from domain verdict. Reuse durable facilities already present; avoid distributed services.
+- 08 existing planner generates candidate; internal evaluator identifies a typed defect and proposes permitted deterministic repair or bounded re-solve under same P. Avoid mandatory LLM calls; use qualified local model only for optional hypotheses. No change to requirements merely to pass.
+- 10 independent original-P checker, required matrix coverage, exact subject binding and unit witness. Legacy GEOMETRY_PASS maps only to its proven checked scope; missing required result -> BLOCKED. PASS for eligible scope, FAIL proven defect, BLOCKED unavailable evidence, runtime error separate. No false acceptance or blanket rejection of valid candidates.
+- 03/04 preserve existing Studio and DXF import. CAD export after selected verified candidate and exact authorization when required, actual DXF readback and explicit limitations. Existing scoped DXF path remains regression baseline.
+- 07 independent lab supplies public development cases and separate protected evaluation. B configuration (planner + Coordinator + Verifier without full critic/repair) must actually run; A is existing planner, C full scoped loop. Equal inputs/limits; missing B is unavailable not zero. One official daily run per established protocol, development tests separate; final holdout not tuned on.
+
+## Acceptance before increasing scope
+Predeclare supported case, rules, allowed repair operators, resource/attempt/time bounds, test oracles and expected status. Choose fixtures from actual supported profile after S0; no new arbitrary thresholds.
+1. Valid candidate from existing solver receives independent scoped PASS and can advance; malformed/unbound/duplicate/stale results cannot advance.
+2. A deliberate 1000x scale error with independent physical dimension witness fails; missing required witness blocks. Equivalent m/mm input with known scale gives equivalent geometry.
+3. A structurally valid V1 with a demonstrable repairable defect under confirmed P fails independent check. The machine diagnoses, selects an allowed action, runs it without manual geometry edit or changing P, produces immutable V2 linked to V1, removes target defect, independently checks all required predicates, achieves scoped PASS and preserves V1 evidence. Synthetic fault repair and naturally generated defect repair must be labeled separately. Existing Undo that changes bedroom area requirement is not proof of same-P repair.
+4. BLOCKED routes to missing evidence/capability; runtime error to bounded recovery; timeout not infeasibility; exhausted search stops with honest partial/blocked result. Accepted pointer never overwritten by invalid draft.
+5. Preserve existing known healthy bounded solver, comparison, DXF readback, history/Undo and Studio tests. Actual tests and performance evidence required, not assumed.
+6. Compare A/B/C on predeclared development protocol before protected official benchmark. Record per-case valid plans, correct adversarial handling, false accept/reject, independently proven repair denominator and time/RAM. No overall improvement claim from one repair example; require matched evidence before promoting broader capabilities.
+
+## Expansion gates
+Correctness -> diagnosis -> same-P repair -> reasoning/strategy -> valid diversity/creative quality -> controlled learning. Add one capability/profile at a time based on observed gaps. Existing lab and verification accompany each slice; do not defer independent checks until product completion. Preserve CAD outputs already qualified; expand Revit/IFC, irregular/multi-floor, structures and MEP only after relevant bounded acceptance. Module 09 remains future, not deleted. Local/free-first, no paid API or unauthorized private-code egress. FCC/Codex are development tooling, not required runtime brain. Resource settings based on actual local measurement. 
+
+## Status
+Design priority fixed. No code, main branch, local H, runtime tests, parser/render, or benchmark changed/executed. Remaining work is S0 source reconciliation, active-slice contract/code mapping and measured implementation. Do not restart global architecture research unless a concrete blocking defect requires a scoped revision.
