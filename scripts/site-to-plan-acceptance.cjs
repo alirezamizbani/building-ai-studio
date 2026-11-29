@@ -19,6 +19,7 @@ const out=process.env.SITE_EVIDENCE||'site-evidence';
   await page.locator('#question-value').fill('5.5');await page.locator('#answer-next').click();await page.locator('#brief-review').waitFor({state:'visible'});
   await page.screenshot({path:path.join(out,'02-confirm-brief.png'),fullPage:true});
   await page.locator('#confirm-brief').click();await page.locator('#site-feasibility').waitFor({state:'visible'});assert.match(await page.locator('#feasibility-result').textContent(),/UNKNOWN/);
+  await page.locator('#technical-rules > summary').click();
   const firstRule=page.locator('#site-space-rules input').first();const originalRule=await firstRule.inputValue();await firstRule.fill('21');assert.ok(await page.locator('#site-generate').isDisabled());await firstRule.fill(originalRule);await page.locator('#confirm-brief').click();await page.locator('#site-generate:not([disabled])').waitFor();
   const generated=page.waitForResponse(r=>r.url()===base+'/plan/design'&&r.request().postDataJSON().action==='generate');
   await page.locator('#site-generate').click();const submitted=await(await generated).json();assert.ok(submitted.job.id);

@@ -20,9 +20,10 @@ def dimension(value):
     return str(number)
 
 
-def prepare_brief(template, session_id, source, answers, spaces=None):
+def prepare_brief(template, session_id, source, answers, spaces=None, *, footprint_policy="FULL_SITE"):
     """Validate the single canonical Brief using measured site dimensions."""
     data = template
+    data["footprint_policy"] = footprint_policy
     site = data["project"]["site"]
     identity = (
         session_id
