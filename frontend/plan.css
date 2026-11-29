@@ -98,3 +98,13 @@ pre { direction: ltr; text-align: left; overflow: auto; max-height: 350px; font-
   .plan-card img { height: 330px; }
   td input[type=number] { width: 76px; }
 }
+
+/* Compact conversation-first presentation, preserving technical controls. */
+#assistant-box { background: #f7faf9; border: 1px solid var(--line); border-radius: .85rem; padding: 1rem; margin: .85rem 0; }
+.assistant-label { font-weight: bold; color: var(--accent); }
+.assistant-label small { font-weight: normal; font-size: .72rem; color: var(--muted); }
+#assistant-message { background: white; border-radius: .65rem; padding: .8rem; }
+.composer { display: flex; align-items: stretch; gap: .5rem; }
+.composer input { flex: 1; min-width: 0; }
+#assistant-feedback { font-size: .85rem; color: var(--muted); }
+#assistant-feedback:empty { display: none; }

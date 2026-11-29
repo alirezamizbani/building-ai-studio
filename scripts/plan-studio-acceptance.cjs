@@ -10,7 +10,12 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'/plan/');await page.locator('#legacy-mode > summary').click();await page.locator('#generate').waitFor({state:'visible'});
+  await page.goto(base+'/plan/');
+  const chat=await browser.newPage();
+  await chat.goto(base+'/plan/');await chat.locator('#assistant-reply').fill('۱۰ در ۸');await chat.locator('#assistant-send').click();await chat.locator('#assistant-message').filter({hasText:'10 × 8'}).waitFor();
+  await chat.locator('#assistant-reply').fill('بله');await chat.locator('#assistant-send').click();await chat.locator('#assistant-message').filter({hasText:'کاربری'}).waitFor();
+  await chat.locator('#assistant-reply').fill('مسکونی');await chat.locator('#assistant-send').click();await chat.locator('#assistant-message').filter({hasText:'چند طبقه'}).waitFor();await chat.close();
+  await page.locator('#legacy-mode > summary').click();await page.locator('#generate').waitFor({state:'visible'});
   await page.locator('#generate:not([disabled])').waitFor();
   await page.screenshot({path:path.join(out,'01-brief.png'),fullPage:true});
   assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');
@@ -33,6 +38,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await fs.writeFile(path.join(out,'visible-rooms.json'),JSON.stringify(visible,null,2));
   for(const option of job.options){
    const card=page.locator(`.plan-card[data-option="${option.option}"]`);
+   await card.locator("details > summary").click();
    for(const file of option.files){
     const pending=page.waitForEvent('download');await card.locator(`a[href$="/${file}"]`).click();const download=await pending;
     assert.equal(await download.failure(),null);await download.saveAs(path.join(out,'downloads',file.replaceAll('/','-')));

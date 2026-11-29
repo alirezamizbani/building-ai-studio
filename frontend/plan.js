@@ -36,7 +36,7 @@ function show(job){
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}details.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
-  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
+  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   details.append(downloads);card.append(details);
   const dxf=text("a","دانلود DXF");dxf.href=fileURL(job.id,`option-${option.option}/plan.dxf`);dxf.download=`option-${option.option}-plan.dxf`;dxf.className="primary-download";card.append(dxf);
   const build=text("button","ساخت در AutoCAD");build.type="button";build.disabled=!cadEnabled;
