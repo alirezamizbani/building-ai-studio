@@ -95,7 +95,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         if not p.is_valid or p.is_empty or not floor.covers(p):
             errors.append(f"{space.role}: invalid or outside geometry")
         x0, y0, x1, y1 = p.bounds
-        short, long = sorted((x1 - x0, y1 - y0))
+        short = min(x1 - x0, y1 - y0)
         exact = bounds[space.element.element_id]
         if exact is None or p.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
             errors.append(f"{space.role}: unsupported nonrectangular clear space")
