@@ -355,19 +355,19 @@ def test_universal_input_validated_brief_and_pending_formats(server):
     raw = (ROOT / "fixtures/plan_mvp/brief.json").read_bytes()
     h = headers(server)
     h["Content-Type"] = "application/octet-stream"
-    h["X-Input-Filename"] = "brief.json".encode().hex()
+    h["X-Input-Filename"] = b"brief.json".hex()
     status, _, body = request(server, "POST", "/plan/inputs", raw, h)
     assert status == 200
     result = json.loads(body)
     assert result["status"] == "BRIEF_READY"
     assert result["brief"]["project"]["site"]["width_m"] == "10"
     assert len(result["source"]["sha256"]) == 64
-    h["X-Input-Filename"] = "sample.pdf".encode().hex()
+    h["X-Input-Filename"] = b"sample.pdf".hex()
     status, _, body = request(server, "POST", "/plan/inputs", b"%PDF-1.7", h)
     assert status == 200 and json.loads(body)["status"] == "ADAPTER_REQUIRED"
-    h["X-Input-Filename"] = "../bad.txt".encode().hex()
+    h["X-Input-Filename"] = b"../bad.txt".hex()
     assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 400
-    h["X-Input-Filename"] = "notes.txt".encode().hex()
+    h["X-Input-Filename"] = b"notes.txt".hex()
     status, _, body = request(server, "POST", "/plan/inputs", b"explicit notes", h)
     assert status == 200 and json.loads(body)["evidence"]["text_preview"] == "explicit notes"
     h["X-CSRF-Token"] = "wrong"

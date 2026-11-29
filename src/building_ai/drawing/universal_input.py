@@ -79,7 +79,7 @@ def metadata(data, filename):
 def _xml(data):
     # Only UTF-8 XML; reject declarations capable of entity expansion.
     text = data.decode("utf-8-sig")
-    if re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.IGNORECASE):
+    if "\x00" in text or re.search(r"<!\s*(DOCTYPE|ENTITY)", text, re.IGNORECASE):
         raise ValueError("XML DTD/entities are unsupported")
     return ElementTree.fromstring(text)
 
@@ -124,7 +124,7 @@ def _site_candidate(analysis):
     if len(shapes) != 1:
         return None
     shape = shapes[0]
-    scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal("1")}.get(
+    scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal(1)}.get(
         analysis.get("drawing_units", {}).get("insunits_code")
     )
     if scale is None or not shape.get("closed") or not shape.get("previewable"):
@@ -145,6 +145,10 @@ def _site_candidate(analysis):
     return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION"}
 
 
+def _reject_constant(value):
+    raise ValueError(f"Nonfinite JSON constant: {value}")
+
+
 def inspect_input(data, filename, *, dxf_reader, brief_validator):
     report = {"source": metadata(data, filename), "status": "EXTRACTED", "evidence": {},
               "brief": None, "site_candidate": None, "dxf_outputs": None}
@@ -163,7 +167,7 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator):
                                   "drawing_units": analysis["drawing_units"]}
             report["site_candidate"] = _site_candidate(analysis)
         elif ext == ".json":
-            value = json.loads(data, parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Nonfinite JSON")))
+            value = json.loads(data, parse_constant=_reject_constant)
             report["evidence"] = {"json_type": type(value).__name__,
                                   "keys": list(value)[:50] if isinstance(value, dict) else []}
             if isinstance(value, dict) and {"project", "spaces", "entry_center"} <= value.keys():
@@ -187,6 +191,6 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator):
                 tag = node.tag.split("}")[-1]
                 counts[tag] = counts.get(tag, 0) + 1
             report["evidence"] = {"viewBox": root.get("viewBox"), "element_counts": counts}
-    except (BadZipFile, ElementTree.ParseError, csv.Error, UnicodeError, RecursionError, OSError) as error:
+    except (BadZipFile, ElementTree.ParseError, csv.Error, UnicodeError, RecursionError, OSError, RuntimeError, NotImplementedError) as error:
         raise ValueError("Invalid or unsupported file content") from error
     return report
