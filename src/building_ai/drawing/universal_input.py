@@ -118,8 +118,6 @@ def _csv(data):
 
 def _site_candidate(analysis):
     # An explicit proposal only, never a confirmed site or an inferred entrance.
-    if analysis.get("modelspace_entity_count") != 1:
-        return None
     shapes = analysis.get("polylines", [])
     if len(shapes) != 1:
         return None
@@ -142,7 +140,9 @@ def _site_candidate(analysis):
     width, length = (max(xs) - min(xs)) * scale, (max(ys) - min(ys)) * scale
     if not all(4 <= value <= 20 and value % Decimal("0.1") == 0 for value in (width, length)):
         return None
-    return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION"}
+    return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
+            "origin_raw": [str(min(xs)), str(min(ys))], "scale_to_m": str(scale),
+            "layer": shape["layer"], "orientation": "NORTH_POSITIVE_Y"}
 
 
 def _reject_constant(value):

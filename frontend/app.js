@@ -41,6 +41,7 @@ function preview(analysis) {
   get("preview-note").textContent = count > segments.length
     ? `نمایش ۲۰۰۰ قطعه از ${count} قطعه.`
     : segments.length ? "" : "خطی برای نمایش وجود ندارد.";
+  svg.classList.toggle("empty-preview", !segments.length);
   if (!segments.length) return;
   const {min, max} = analysis.preview_bounding_box;
   // Normalize before subtraction to avoid overflow for extreme finite coordinates.

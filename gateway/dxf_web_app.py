@@ -200,7 +200,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
 
                 try:
                     result = inspect_input(data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate)
-                    self._json(200, result)
+                    self._json(200, plans.register_site(result))
                 except (ValueError, TypeError, OverflowError, RecursionError):
                     self._error(400, "نام فایل یا محتوای آن معتبر نیست.")
                 return

@@ -79,3 +79,6 @@ STUDIO-UX-V2-01 IN_REVIEW on `feature/studio-ux-v2-01`; [UX contract](architectu
 
 
 BRAIN-STUDIO-INTEGRATION-01 IN_REVIEW on `feature/brain-studio-integration-01`. No main merge, no complete brain claim; see roadmap and research note.
+
+
+STUDIO-SITE-BOUND-DESIGN-01 IN_REVIEW on `feature/studio-site-bound-design-01`; no main merge. See roadmap.

@@ -50,13 +50,15 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator('#submit').click();
   await page.locator('#input-summary').filter({hasText:'موتور استخراج نصب/متصل نیست'}).waitFor();
   assert.equal(await page.locator('#apply-input').isVisible(),false);
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  await page.locator('#manual-design').click();
   assert.equal(await page.locator('#canvas-empty').isVisible(),true);
   assert.equal(await page.locator('#drawing-surface pre').count(),0);
   await page.locator('#file').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('Room requirements')});
   await page.locator('#submit').click();
   await page.locator('#document-view').waitFor({state:'visible'});
   assert.equal(await page.locator('#document-content').textContent(),'Room requirements');
-  assert.match(await page.locator('#design-source').textContent(),/brief.json/);
+  assert.match(await page.locator('#design-source').textContent(),/قیود دستی/);
   await page.screenshot({path:path.join(out,'01-brief.png'),fullPage:true});
   assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');
   async function run(){

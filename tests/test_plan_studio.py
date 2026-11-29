@@ -372,3 +372,35 @@ def test_universal_input_validated_brief_and_pending_formats(server):
     assert status == 200 and json.loads(body)["evidence"]["text_preview"] == "explicit notes"
     h["X-CSRF-Token"] = "wrong"
     assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 403
+
+def test_bound_site_rejects_mismatched_dimensions(server):
+    import io
+
+    import ezdxf
+
+    doc = ezdxf.new()
+    doc.units = 6
+    doc.modelspace().add_lwpolyline([(100, 200), (110, 200), (110, 208), (100, 208)], close=True)
+    doc.modelspace().add_line((101, 201), (102, 201))
+    stream = io.StringIO()
+    doc.write(stream)
+    h = headers(server)
+    h.update({"Content-Type": "application/octet-stream", "X-Input-Filename": b"site.dxf".hex()})
+    status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert status == 200
+    report = json.loads(raw)
+    candidate = report["site_candidate"]
+    data = payload(server)
+    data["site_ref"] = candidate["site_ref"]
+    data["project"]["site"]["width_m"] = "11"
+    assert submit(server, data)[0] == 400
+    data["project"]["site"]["width_m"] = "10"
+    data["site_ref"] = "invented"
+    assert submit(server, data)[0] == 400
+    data["site_ref"] = candidate["site_ref"]
+    code, start = submit(server, data)
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    assert job["site_binding"]["source_sha256"] == report["source"]["sha256"]
+    assert job["site_binding"]["orientation"] == "NORTH_POSITIVE_Y"

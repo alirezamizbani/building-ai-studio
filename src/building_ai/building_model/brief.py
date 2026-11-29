@@ -48,6 +48,17 @@ class SpaceRule(FrozenModel):
         return self
 
 
+class SiteBinding(FrozenModel):
+    source_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    filename: str
+    layer: str
+    origin_raw: tuple[Measure, Measure]
+    scale_to_m: Positive
+    width_m: Positive
+    length_m: Positive
+    orientation: Literal["NORTH_POSITIVE_Y"]
+
+
 class PlanBrief(FrozenModel):
     brief_version: Literal["mvp-plan-01.1"] = "mvp-plan-01.1"
     project: ProjectSpec
@@ -67,6 +78,7 @@ class PlanBrief(FrozenModel):
     min_changed_spatial_relations: Annotated[int, Field(ge=1)] = 3
     min_layout_difference_m2: Positive = Decimal(5)
     regulatory_approval: bool = False
+    site_binding: SiteBinding | None = None
     layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS"] = "BASELINE"
 
     @model_validator(mode="after")
@@ -86,6 +98,11 @@ class PlanBrief(FrozenModel):
                 "MVP supports exactly living, two bedrooms, kitchen, bathroom and circulation"
             )
         site = self.project.site
+        if self.site_binding is not None and (
+            self.site_binding.width_m != site.width_m
+            or self.site_binding.length_m != site.length_m
+        ):
+            raise ValueError("Source boundary and Brief dimensions differ")
         if site.boundary_kind != "RECTANGLE" or self.project.storey_count != 1:
             raise ValueError("MVP supports one floor in an explicitly rectangular site")
         if self.entry_center.y != 0 or not 0 < self.entry_center.x < site.width_m:
