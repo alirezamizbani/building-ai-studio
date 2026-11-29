@@ -85,3 +85,6 @@ STUDIO-SITE-BOUND-DESIGN-01 IN_REVIEW on `feature/studio-site-bound-design-01`; 
 
 
 STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-architect-01`; no main merge. See roadmap; local model execution unverified.
+
+
+SYSTEM-INTEGRATION-AND-RECONCILIATION-01 slice A IN_REVIEW on `integration/system-reconciliation-01`; no main merge; see roadmap. No claim of fully reconciled MFEB or ML activation.

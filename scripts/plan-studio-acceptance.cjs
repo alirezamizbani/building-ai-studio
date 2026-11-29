@@ -138,6 +138,18 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(explore.result.options[2].family,'horizontal_split_bedrooms');
   assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
   await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
+  await page.locator('#layout-strategy').selectOption('EXPLORE');
+  const dynamicResponse=await run();assert.equal(dynamicResponse.status(),202);
+  const dynamicStart=await dynamicResponse.json();
+  await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const dynamic=await (await page.request.get(base+'/plan/jobs/'+dynamicStart.id)).json();
+  assert.equal(dynamic.result.strategy.policy,'EXPLORE');
+  assert.equal(dynamic.result.strategy.families.length,6);
+  assert.ok(dynamic.result.strategy.hypothesis_pool_count>6);
+  assert.ok(dynamic.options.every(x=>x.family.startsWith('search-')));
+  assert.ok(dynamic.result.distinct_access_graph_count>=1);
+  assert.match(await page.locator('#graph-evidence').textContent(),/ortools/);
+  await page.screenshot({path:path.join(out,'08-dynamic.png'),fullPage:true});
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:23,
    real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',

@@ -20,6 +20,7 @@ from building_ai.verification.plan_dxf import verify_dxf
 from .layout_strategy import select_layout_strategy
 from .plan_solver import solve
 from .portal_repair import repair_portal_defect
+from .topology_search import access_edges
 
 
 def write_json(path, value):
@@ -105,11 +106,13 @@ def run_job(brief: PlanBrief, output: Path):
         results.append(record)
     comparison = compare_options(accepted, brief)
     comparison["quality_review"] = review_layouts(accepted, brief)
+    graphs = [{"family": model.family, "edges": access_edges(model)} for model in accepted]
     write_json(output / "comparison.json", comparison)
     undo = {"status": "NOT_MET", "reason": "No accepted base version"}
-    sample_edit = brief.rule("bedroom_a").min_area_m2 < 14 <= brief.rule("bedroom_a").max_area_m2
+    sample_edit = (brief.layout_strategy != "EXPLORE"
+                   and brief.rule("bedroom_a").min_area_m2 < 14 <= brief.rule("bedroom_a").max_area_m2)
     if accepted and not sample_edit:
-        undo = {"status": "NOT_APPLICABLE", "reason": "Sample edit is outside the active Brief"}
+        undo = {"status": "NOT_APPLICABLE", "reason": "Legacy sample edit not applicable to this search/Brief"}
     if accepted and sample_edit:
         original = accepted[0]
         payload = brief.model_dump(mode="json")
@@ -175,13 +178,15 @@ def run_job(brief: PlanBrief, output: Path):
         "accepted_plan_count": len(accepted),
         "three_options_acceptance": comparison["three_options_acceptance"],
         "strategy": strategy,
+        "access_graphs": graphs,
+        "distinct_access_graph_count": len({json.dumps(g["edges"]) for g in graphs}),
         "diversity_pairs": comparison["pairs"],
         "quality_review": comparison["quality_review"],
         "undo_acceptance": undo["status"],
         "options": results,
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
-        "scope": "Three selected orthogonal spine families on the brief grid, not all possible architectural plans",
+        "scope": "Bounded orthogonal spine hypotheses on the brief grid; not unrestricted architectural plans",
         "acceptance_environment": "GitHub Actions"
         if is_ci
         else "local; MVP_PASS requires Actions evidence",
