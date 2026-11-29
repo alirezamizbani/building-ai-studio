@@ -151,6 +151,27 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(dynamic.result.distinct_access_graph_count>=1);
   assert.match(await page.locator('#graph-evidence').textContent(),/ortools/);
   await page.screenshot({path:path.join(out,'08-dynamic.png'),fullPage:true});
+  await page.locator('#file').setInputFiles('gateway/fixtures/site-view-11x8.dxf');
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  assert.equal(await page.locator('.plan-card').count(),0);
+  await page.locator('#submit').click();
+  await page.locator('#results').waitFor({state:'visible'});
+  assert.equal(await page.locator('#preview .site-selected').count(),4);
+  assert.equal(await page.locator('#preview polyline').count(),1);
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  await page.screenshot({path:path.join(out,'09-site-visible.png'),fullPage:true});
+  await page.locator('#apply-input').click();
+  assert.equal(await page.locator('#width').inputValue(),'11.0');
+  assert.equal(await page.locator('#layout-strategy').inputValue(),'EXPLORE');
+  await page.locator('#entry').fill('2');
+  const boundResponse=await run();assert.equal(boundResponse.status(),202);
+  const boundStart=await boundResponse.json();
+  await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const bound=await (await page.request.get(base+'/plan/jobs/'+boundStart.id)).json();
+  assert.equal(bound.site_binding.width_m,'11.0');
+  assert.equal(bound.result.strategy.policy,'EXPLORE');
+  assert.match(await page.locator('#focused-title').textContent(),/site-view-11x8.dxf/);
+  await page.screenshot({path:path.join(out,'10-bound-design.png'),fullPage:true});
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:23,
    real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',

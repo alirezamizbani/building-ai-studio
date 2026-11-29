@@ -44,14 +44,15 @@ def supplementary_preview(data):
                 return
             if depth == 0 and kind == "LINE":
                 return
-            if depth == 0 and kind == "LWPOLYLINE":
-                if (not entity.has_arc and entity.dxf.elevation == 0
-                        and tuple(entity.dxf.extrusion) == (0, 0, 1)):
-                    return
+            if (depth == 0 and kind == "LWPOLYLINE" and not entity.has_arc
+                    and entity.dxf.elevation == 0
+                    and tuple(entity.dxf.extrusion) == (0, 0, 1)):
+                return
             if kind not in {"LINE", "LWPOLYLINE", "POLYLINE", "ARC", "CIRCLE", "ELLIPSE"}:
                 omitted[kind] += 1
                 return
-            if kind in {"LWPOLYLINE", "POLYLINE"} and len(entity) > 512:
+            if ((kind == "LWPOLYLINE" and len(entity) > 512)
+                    or (kind == "POLYLINE" and len(entity.vertices) > 512)):
                 omitted["vertex_budget"] += 1
                 return
             path = make_path(entity)

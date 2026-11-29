@@ -49,10 +49,10 @@ $("plan-form").addEventListener("submit",async event=>{
  event.preventDefault();if(polling||!template||siteMode==="pending")return;clearResults();polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
  const brief=currentDraft(),epoch=sourceEpoch;
  try{
-  let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});show(job);
-  while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${job.id}`);if(["QUEUED","RUNNING"].includes(job.state))show(job);}
+  let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});if(epoch===sourceEpoch)show(job);
+  while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${job.id}`);if(epoch===sourceEpoch&&["QUEUED","RUNNING"].includes(job.state))show(job);}
   if(epoch===sourceEpoch)show(job);
- }catch(error){$("job-status").textContent="REQUEST_ERROR";$("job-error").textContent=error.message;}
+ }catch(error){if(epoch===sourceEpoch){$("job-status").textContent="REQUEST_ERROR";$("job-error").textContent=error.message;}}
  finally{polling=false;updateGenerate();}
 });
 (async()=>{
@@ -158,7 +158,7 @@ $("apply-input").addEventListener("click",()=>{
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
   $("input-confirmation").textContent="مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
  }
- $("manual-design").hidden=true;updateGenerate();$("design-controls").scrollIntoView({block:"nearest"});
+ $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound")$("entry").focus();
 });
 (async()=>{
  try{
