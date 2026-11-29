@@ -6,6 +6,7 @@ import json
 import os
 import time
 from html import escape
+from itertools import combinations
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -112,6 +113,26 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             if passed:
                 accepted.append(model)
         results.append(record)
+    if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
+        # Select at most three independently valid, pairwise distinct options.
+        # Among equal-size sets, use explicit target-area error, not invented taste.
+        for count in range(min(3, len(accepted)), 0, -1):
+            distinct = [group for group in combinations(accepted, count)
+                        if all(p["distinct"] for p in compare_options(group, brief)["pairs"])]
+            if distinct:
+                selected = min(distinct, key=lambda group: (
+                    sum(abs(space.area_m2() - brief.rule(space.role).target_area_m2)
+                        for model in group for space in model.floor.spaces),
+                    tuple(model.family for model in group),
+                ))
+                break
+        selected_families = {model.family for model in selected}
+        for record in results:
+            if record["accepted"]:
+                record["geometry_and_dxf_valid"] = True
+                record["accepted"] = record["family"] in selected_families
+                record["selection_status"] = "SELECTED" if record["accepted"] else "VALID_NOT_SELECTED"
+        accepted = list(selected)
     comparison = compare_options(accepted, brief)
     comparison["quality_review"] = review_layouts(accepted, brief)
     write_json(output / "comparison.json", comparison)
@@ -195,7 +216,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         "options": results,
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
-        "scope": "Three selected orthogonal spine families on the brief grid, not all possible architectural plans",
+        "scope": strategy["scope"],
         "acceptance_environment": "GitHub Actions"
         if is_ci
         else "local; MVP_PASS requires Actions evidence",
@@ -205,6 +226,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         "resource_limits": {
             "solver_workers": 1,
             "seconds_per_family": brief.solve_seconds_per_family,
+            "max_solver_attempts": strategy["max_solver_attempts"],
         },
     }
     write_json(output / "run.json", run)

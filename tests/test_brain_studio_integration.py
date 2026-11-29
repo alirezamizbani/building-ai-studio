@@ -156,16 +156,23 @@ def test_graph_proposals_compile_to_real_verified_candidates(tmp_path):
         **brief.model_dump(mode="json"), "layout_strategy": "GRAPH_SEARCH",
     })
     strategy = select_layout_strategy(alternate)
-    assert strategy["generated_candidate_count"] == 24
-    assert len(strategy["families"]) == 3
-    assert len(strategy["selected_graphs"]) == 2
-    assert len({tuple(p["bands"][0]) for p in strategy["selected_graphs"]}) == 2
+    assert strategy["generated_candidate_count"] == 240
+    assert len(strategy["families"]) == 6
+    assert len(strategy["selected_graphs"]) == 5
+    assert len({frozenset(p["bands"][0]) for p in strategy["selected_graphs"]}) == 5
+    from building_ai.design.topology import decode_family
+
+    for proposal in strategy["selected_graphs"]:
+        assert decode_family(proposal["family"]) == tuple(tuple(g) for g in proposal["bands"])
     run = plan_job.run_job(alternate, tmp_path / "graph")
     assert run["strategy"] == strategy
     assert run["undo_acceptance"] == "DEFERRED"
     assert not (tmp_path / "graph/version-2").exists()
     accepted = [r for r in run["options"] if r["accepted"]]
     assert any(r["family"].startswith("graph_h__") for r in accepted)
+    assert 1 <= len(accepted) <= 3
+    assert len(run["options"]) == 6
+    assert all(p["distinct"] for p in run["diversity_pairs"])
     for record in accepted:
         root = tmp_path / "graph" / f"option-{record['option']}"
         model = BuildingPlan.model_validate_json((root / "model.json").read_bytes())
