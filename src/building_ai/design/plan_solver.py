@@ -25,12 +25,14 @@ from building_ai.building_model.plan import (
 from building_ai.contracts.elements import ElementRecord, RelationRecord
 
 FAMILIES = ("horizontal_services_north", "vertical_spine", "horizontal_kitchen_north")
+EXPLORATION_FAMILY = "horizontal_split_bedrooms"
+SUPPORTED_FAMILIES = (*FAMILIES, EXPLORATION_FAMILY)
 
 
 def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None):
     from ortools.sat.python import cp_model
 
-    if family not in FAMILIES:
+    if family not in SUPPORTED_FAMILIES:
         raise ValueError("Unknown topology family")
     q = brief.grid_m
     o, t, c = (
@@ -78,6 +80,8 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             if family == FAMILIES[0]
             else (("living", "bathroom"), ("bedroom_a", "bedroom_b", "kitchen"))
         )
+        if family == EXPLORATION_FAMILY:
+            groups = (("living", "kitchen"), ("bedroom_a", "bathroom", "bedroom_b"))
         for group, band_height, yy in (
             (groups[0], south, o),
             (groups[1], north, o + south + c + 2 * t),

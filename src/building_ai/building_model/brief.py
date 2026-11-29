@@ -67,6 +67,7 @@ class PlanBrief(FrozenModel):
     min_changed_spatial_relations: Annotated[int, Field(ge=1)] = 3
     min_layout_difference_m2: Positive = Decimal(5)
     regulatory_approval: bool = False
+    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS"] = "BASELINE"
 
     @model_validator(mode="after")
     def scope(self) -> Self:

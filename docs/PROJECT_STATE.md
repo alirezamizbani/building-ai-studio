@@ -76,3 +76,6 @@ STUDIO-UNIVERSAL-INPUT-01 IN_REVIEW, branch `feature/studio-universal-input-01`;
 
 
 STUDIO-UX-V2-01 IN_REVIEW on `feature/studio-ux-v2-01`; [UX contract](architecture/UX-ARCHITECTURE-V2.md). Acceptance pending; advanced brain remains separate.
+
+
+BRAIN-STUDIO-INTEGRATION-01 IN_REVIEW on `feature/brain-studio-integration-01`. No main merge, no complete brain claim; see roadmap and research note.

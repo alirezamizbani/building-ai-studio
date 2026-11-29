@@ -16,6 +16,25 @@ def shape(boundary):
     return Polygon([(float(p.x), float(p.y)) for p in boundary.polygon.vertices])
 
 
+def rectangular_bounds(boundary):
+    """Exact SI bounds for the supported four-corner rectangular profile."""
+    points = [(p.x, p.y) for p in boundary.polygon.vertices]
+    if len(points) != 4:
+        return None
+    x0, y0 = min(x for x, _ in points), min(y for _, y in points)
+    x1, y1 = max(x for x, _ in points), max(y for _, y in points)
+    if x0 >= x1 or y0 >= y1:
+        return None
+    if set(points) != {(x0, y0), (x0, y1), (x1, y0), (x1, y1)}:
+        return None
+    if any(
+        a[0] != b[0] and a[1] != b[1]
+        for a, b in zip(points, points[1:] + points[:1], strict=True)
+    ):
+        return None
+    return x0, y0, x1, y1
+
+
 def verify_plan(model: BuildingPlan, brief: PlanBrief):
     from shapely.geometry import Point, box
     from shapely.ops import unary_union

@@ -70,6 +70,10 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   for(const img of await page.locator('.plan-card img').all()){await img.waitFor({state:'visible'});assert.ok(await img.evaluate(i=>i.complete&&i.naturalWidth>0));}
   const job=await (await page.request.get(base+'/plan/jobs/'+start.id)).json();
   assert.equal(job.options.length,3);
+  assert.equal(job.result.strategy.policy,'BASELINE');
+  assert.equal(await page.locator('#strategy-evidence').isVisible(),true);
+  assert.equal(job.result.quality_review.metrics.length,3);
+  assert.equal(await page.locator('.quality-metrics').count(),3);
   await page.locator('[data-focus-option="2"]').click();
   assert.equal(await page.locator('#focused-image').getAttribute('src'),'/plan/jobs/'+start.id+'/files/option-2/plan.svg');
   assert.equal(await page.locator('#view-plan').getAttribute('aria-pressed'),'true');
@@ -120,6 +124,18 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator('.plan-card').count(),0);
   await fs.writeFile(path.join(out,'infeasible-job.json'),JSON.stringify(await (await page.request.get(base+'/plan/jobs/'+impossible.id)).json(),null,2));
   await page.screenshot({path:path.join(out,'06-infeasible.png'),fullPage:true});
+  await page.locator('#living-min_area_m2').fill('20');
+  await page.locator('#living-target_area_m2').fill('24');
+  await page.locator('#living-max_area_m2').fill('28');
+  await page.locator('#layout-strategy').selectOption('SPLIT_BEDROOMS');
+  const exploreResponse=await run();assert.equal(exploreResponse.status(),202);
+  const exploreStart=await exploreResponse.json();
+  await page.locator('#job-status').filter({hasText:/^COMPLETED/}).waitFor({timeout:90000});
+  const explore=await (await page.request.get(base+'/plan/jobs/'+exploreStart.id)).json();
+  assert.equal(explore.result.strategy.policy,'SPLIT_BEDROOMS');
+  assert.equal(explore.result.options[2].family,'horizontal_split_bedrooms');
+  assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
+  await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:23,
    real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
