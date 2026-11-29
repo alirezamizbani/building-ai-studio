@@ -482,3 +482,41 @@ def test_ci_cannot_claim_success_for_unreadable_svg(
     with pytest.raises(ValueError, match="Exported"):
         run_job(brief, root)
     assert not (root / "run.json").exists()
+
+
+def test_exact_area_target_orders_fractional_grid_values():
+    from ortools.sat.python import cp_model
+
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    [(numerator, denominator, weight, bound)] = _area_objective_terms(
+        Decimal("0.1"), [Decimal("10.009")], [(1000, 1001)]
+    )
+    assert (numerator, denominator) == (10009, 10)
+    model = cp_model.CpModel()
+    area = model.NewIntVar(1000, 1001, "area")
+    deviation = model.NewIntVar(0, bound, "deviation")
+    model.AddAbsEquality(deviation, denominator * area - numerator)
+    model.Minimize(weight * deviation)
+    solver = cp_model.CpSolver()
+    assert solver.Solve(model) == cp_model.OPTIMAL
+    assert solver.Value(area) == 1001
+
+
+def test_exact_area_target_rejects_unsupported_coefficients():
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    with pytest.raises(ValueError, match="integer range"):
+        _area_objective_terms(
+            Decimal("0.1"), [Decimal("10.00000000000000000001")], [(1000, 1001)]
+        )
+
+
+def test_exact_area_report_matches_original_targets(brief):
+    report, model = solve(brief, FAMILIES[0])
+    assert report["status"] in {"OPTIMAL", "FEASIBLE"}
+    expected = sum(
+        abs(space.area_m2() - brief.rule(space.role).target_area_m2)
+        for space in model.floor.spaces
+    )
+    assert Decimal(report["objective_area_deviation_m2"]) == expected
