@@ -218,3 +218,7 @@ main انجام شود؛ کیفیت معماری تأیید نشده و Undo ت�
 
 ## STUDIO-WORKBENCH-01 — 2026-11-29 — IN_REVIEW
 مالک 03 و اصلاح محدود مسیر صفحه در 02، پایهٔ PR50. محیط مرکزی نمایش DXF و پلان منتخب، پنل فایل، قیود و شواهد، زوم/جابجایی نمای DXF، نمایش صریح قابلیت‌های غیرفعال و حفظ API موجود. گیت: Chrome upload/zoom/selection و تولید/دانلود سابق، API URL query regression؛ CI و پذیرش محلی در انتظار. بدون چت فعال، اتصال CAD، تغییر مغز یا ذخیره پروژه.
+
+
+## STUDIO-UNIVERSAL-INPUT-01 — 2026-11-29 — IN_REVIEW
+Owners 02/03/04; reuses 05 Brief and 08/10 planner. Single upload dispatch, source hash, explicit format catalog, bounded DXF/JSON/CSV/TXT/DOCX/SVG extraction; unsupported adapters explicitly reported; validated JSON Brief or limited rectangle candidate can be confirmed into the existing planner form. No full semantic reconstruction, new coordinator, persistent provenance graph, CAD/BIM binaries or OCR. CI pending; based on tested PR51; no merge.

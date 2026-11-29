@@ -3,38 +3,38 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Building AI Studio — محیط کار مهندسی</title><link rel="stylesheet" href="/plan/style.css"><script src="/plan/app.js" defer></script><script src="/app.js" type="module"></script></head>
 <body class="workbench">
-<header class="topbar"><div><strong>Building AI Studio</strong><span class="subhead">محیط کار مهندسی · نسخه محلی</span></div><nav aria-label="محیط نرم‌افزار"><span class="active-tool">پلان و DXF</span><span class="offline-tool">AutoCAD · غیرفعال</span><span class="offline-tool">Revit · غیرفعال</span><span class="offline-tool">ETABS / SAFE · غیرفعال</span></nav></header>
+<header class="topbar"><div><strong>Building AI Studio</strong><span class="subhead">محیط کار مهندسی · نسخه محلی</span></div><nav aria-label="محیط نرم‌افزار"><span class="active-tool">طراحی و ورودی فایل</span><span class="offline-tool">AutoCAD · غیرفعال</span><span class="offline-tool">Revit · غیرفعال</span><span class="offline-tool">ETABS / SAFE · غیرفعال</span></nav></header>
 <main class="workspace">
 <aside class="project-panel" aria-label="فایل‌های پروژه"><h2>فایل‌های نشست</h2><p class="muted">ذخیره دائمی پروژه هنوز فعال نیست.</p>
-<section id="cad-upload" aria-label="بارگذاری فایل CAD"><h3>ورودی CAD</h3>  <form id="form">
-    <label for="file">فایل DXF</label>
-    <input id="file" type="file" accept=".dxf" required>
-    <p id="dxf-drop" tabindex="0" role="button">فایل DXF را اینجا رها کنید یا از انتخاب فایل استفاده کنید.</p>
-    <button id="submit" type="submit">تحلیل نقشه</button>
+<section id="cad-upload" aria-label="بارگذاری فایل پروژه"><h3>ورودی چندفرمتی</h3>  <form id="form">
+    <label for="file">فایل پروژه</label>
+    <input id="file" type="file" required>
+    <p id="dxf-drop" tabindex="0" role="button">فایل را اینجا رها کنید یا برای انتخاب کلیک کنید.</p>
+    <button id="submit" type="submit">بررسی فایل</button>
   </form>
   <p id="status" role="status" aria-live="polite"></p>
-<p class="muted">DXF تا ۲٬۰۰۰٬۰۰۰ بایت. برای DWG ابتدا در AutoCAD به DXF تبدیل کنید.</p><p id="source-file" aria-live="polite">فایلی انتخاب نشده است.</p></section>
+<p class="muted">سقف فعلی ۲٬۰۰۰٬۰۰۰ بایت. وضعیت پشتیبانی هر فرمت را ببینید.</p><p id="source-file" aria-live="polite">فایلی انتخاب نشده است.</p></section>
 <nav class="jump-links" aria-label="بخش‌های محیط"><a href="#drawing-canvas">نمای نقشه</a><a href="#design-controls">قیود طراحی</a><a href="#engineering-inspector">کنترل و شواهد</a></nav>
-<p class="boundary">نقشه ورودی فعلاً مستقل از Brief طراحی تحلیل می‌شود؛ انتقال خودکار هنوز موجود نیست.</p></aside>
+<details><summary>فرمت‌ها و وضعیت موتور خواندن</summary><ul id="input-catalog"></ul></details><p class="boundary">تنها Brief معتبر یا ابعاد زمین تأییدشده به فرم طراحی منتقل می‌شود.</p></aside>
 <section class="canvas-panel" id="drawing-canvas" aria-label="محیط نمایش نقشه">
 <div class="panel-heading"><h1>نمای نقشه</h1><span class="muted">XY · پیش‌نمایش، نه ویرایش CAD</span></div>
 <div class="canvas-toolbar" role="group" aria-label="کنترل نمایش"><button id="zoom-in" type="button" disabled aria-label="بزرگ‌نمایی">+</button><button id="zoom-out" type="button" disabled aria-label="کوچک‌نمایی">−</button><button id="zoom-fit" type="button" disabled>نمای کامل</button><span id="zoom-label" aria-live="polite">۱۰۰٪</span></div>
 <div class="drawing-surface" id="drawing-surface">
-<p id="canvas-empty">برای دیدن نقشه، DXF را بارگذاری و تحلیل کنید یا با قیود سمت راست پلان بسازید.</p>
-<div id="focused-plan" hidden><h3 id="focused-title"></h3><img id="focused-image" alt="پلان انتخاب‌شده از خروجی واقعی"></div>
+<p id="canvas-empty">فایل پروژه را بارگذاری کنید یا با قیود سمت راست پلان بسازید.</p>
+<section id="input-evidence" hidden><h3>اطلاعات استخراج‌شده از فایل</h3><p id="input-summary" role="status"></p><pre id="input-details"></pre><button id="apply-input" type="button" hidden>تأیید و انتقال به طراحی</button><p id="input-confirmation" role="status"></p></section><div id="focused-plan" hidden><h3 id="focused-title"></h3><img id="focused-image" alt="پلان انتخاب‌شده از خروجی واقعی"></div>
 <section id="results" hidden><h3>نقشه ورودی</h3><p id="preview-note"></p><svg id="preview" viewBox="0 0 800 440" role="img" aria-label="پیش‌نمایش دوبعدی خطوط"></svg><p id="candidate-preview" role="status"></p><details open><summary>مشخصات استخراج‌شده</summary><dl id="metrics"></dl><div id="downloads"></div></details></section>
 </div>
 <section id="plan-results" hidden><h2>مقایسهٔ گزینه‌های پذیرفته‌شدهٔ هندسی</h2><p id="acceptance-note"></p><div id="plan-cards"></div></section>
 
 </section>
-<aside id="design-controls" class="design-panel" aria-label="تنظیمات طراحی"><h2>قیود و طراحی</h2><p class="muted">فعلاً یک طبقه و زمین مستطیلی؛ قیود به‌صورت دستی وارد می‌شوند.</p>
+<aside id="design-controls" class="design-panel" aria-label="تنظیمات طراحی"><h2>قیود و طراحی</h2><p class="muted">فعلاً یک طبقه و زمین مستطیلی؛ قیود دستی یا Brief واردشده.</p>
 <form id="plan-form"><fieldset><legend>زمین و ورودی — واحد متر</legend><div class="inputs">
 <label>عرض زمین <input id="width" type="number" min="4" max="20" step="0.1" required></label>
 <label>طول زمین <input id="length" type="number" min="4" max="20" step="0.1" required></label>
 <label>مختصات X ورودی در لبهٔ Y=0 <input id="entry" type="number" min="0.1" max="20" step="0.1" required></label>
 <label>بودجهٔ هر خانواده (ثانیه، حداکثر ۵) <input id="budget" type="number" min="0.000000001" max="5" step="any" required></label></div></fieldset>
 <fieldset><legend>قیود صریح فضاها — فرض آزمایشی، نه ضابطهٔ ساختمانی</legend><div class="scroll"><table><thead><tr><th>فضا</th><th>حداقل m²</th><th>هدف m²</th><th>حداکثر m²</th><th>حداقل ضلع m</th><th>حداکثر نسبت</th></tr></thead><tbody id="space-inputs"></tbody></table></div></fieldset>
-<details><summary>فرض‌ها و محدودیت‌های ثابت این مسیر</summary><ul id="assumptions"></ul><p>شبکه ۰٫۱ متر؛ دیوار بیرونی ۰٫۲ و داخلی ۰٫۱ متر؛ راهروی ۱٫۲ متر و دهانهٔ ۱ متر. این اندازه‌ها تأیید دسترس‌پذیری نیستند. حافظه موقت: حداکثر ۸ Job، یک اجرا در هر لحظه؛ پس از توقف سرور داده‌ها حذف می‌شوند. خروجی‌ها را دانلود کنید.</p></details>
+<details><summary>فرض‌ها و محدودیت‌های ثابت این مسیر</summary><ul id="assumptions"></ul><p>ابعاد دیوار و راهرو از Brief فعال خوانده می‌شوند. این اندازه‌ها تأیید دسترس‌پذیری نیستند. حافظه موقت: حداکثر ۸ Job، یک اجرا در هر لحظه؛ پس از توقف سرور داده‌ها حذف می‌شوند. خروجی‌ها را دانلود کنید.</p></details>
 <button id="generate" type="submit" disabled>تولید پلان</button></form>
 
 <section class="assistant-boundary"><h3>دستیار معماری</h3><p>اتصال چت به Coordinator هنوز پیاده‌سازی نشده است.</p></section></aside>

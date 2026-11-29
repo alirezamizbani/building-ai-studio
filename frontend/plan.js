@@ -60,8 +60,8 @@ $("plan-form").addEventListener("submit",async event=>{
 let zoom=1, panX=0, panY=0, drag=null;
 const inputView=$("preview"), focusView=$("focused-image");
 function refreshCanvas(){
- const hasInput=!$("results").hidden, hasPlan=!$("focused-plan").hidden;
- $("canvas-empty").hidden=hasInput||hasPlan;
+ const hasInput=!$("results").hidden, hasPlan=!$("focused-plan").hidden, hasEvidence=!$("input-evidence").hidden;
+ $("canvas-empty").hidden=hasInput||hasPlan||hasEvidence;
  for(const id of ["zoom-in","zoom-out","zoom-fit"])$(id).disabled=!(hasInput||hasPlan);
  const w=800/zoom,h=440/zoom;
  inputView.setAttribute("viewBox",`${400-w/2+panX} ${220-h/2+panY} ${w} ${h}`);
@@ -93,3 +93,42 @@ function focusOption(job,option){
  resetCanvasZoom();
 }
 refreshCanvas();
+
+let currentInput=null;
+function clearInputEvidence(){
+ currentInput=null;$("input-evidence").hidden=true;$("apply-input").hidden=true;
+ $("input-summary").textContent="";$("input-details").textContent="";$("input-confirmation").textContent="";refreshCanvas();
+}
+document.addEventListener("studio-input-reset",clearInputEvidence);
+document.addEventListener("studio-input",event=>{
+ const report=event.detail;currentInput=report;
+ const source=report.source;
+ $("input-evidence").hidden=false;
+ const statuses={EXTRACTED:"اطلاعات محدود استخراج شد؛ معنا و ضوابط هنوز بررسی نشده",BRIEF_READY:"Brief معتبر و آماده تأیید",ADAPTER_REQUIRED:"فرمت شناسایی‌شده بر اساس پسوند؛ موتور استخراج نصب/متصل نیست",UNSUPPORTED:"فرمت پشتیبانی نمی‌شود"};
+ $("input-summary").textContent=`${source.filename} · ${statuses[report.status]||report.status}`;
+ $("input-details").textContent=JSON.stringify({source,evidence:report.evidence,adapter:report.adapter,site_candidate:report.site_candidate,brief:report.brief},null,2);
+ $("apply-input").hidden=!(report.brief||report.site_candidate);
+ refreshCanvas();
+});
+$("apply-input").addEventListener("click",()=>{
+ if(!currentInput||!template||polling){$("input-confirmation").textContent="ابتدا تا آماده شدن سرویس یا پایان اجرای جاری صبر کنید.";return;}
+ const report=currentInput;
+ clearResults();
+ if(report.brief){
+  template=structuredClone(report.brief);
+  $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;
+  for(const rule of template.spaces)for(const field of fields)$(`${rule.role}-${field}`).value=rule[field];
+  $("assumptions").replaceChildren(...template.assumptions.map(a=>text("li",a)));
+  $("input-confirmation").textContent="Brief به فرم واقعی حل‌گر منتقل شد. قیود را مرور و تولید پلان را انتخاب کنید.";
+ }else if(report.site_candidate){
+  $("width").value=report.site_candidate.width_m;$("length").value=report.site_candidate.length_m;$("entry").value="";
+  $("input-confirmation").textContent="ابعاد پیشنهادی منتقل شد. مختصات ورودی را خودتان تعیین کنید؛ مدل پیش‌فرض و قیود آزمایشی هنوز نیاز به مرور دارند.";
+ }
+ $("design-controls").scrollIntoView({block:"nearest"});
+});
+(async()=>{
+ try{
+  const data=await api("/plan/inputs/catalog");
+  for(const row of data.formats)$("input-catalog").append(text("li",`${row.extension} · ${row.adapter} · ${row.status==="AVAILABLE"?"فعال (استخراج محدود)":"در انتظار آداپتور"}`));
+ }catch(error){$("input-catalog").append(text("li","فهرست موتورهای ورودی در دسترس نیست."));}
+})();

@@ -9,6 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from re import fullmatch
 
+from building_ai.drawing.universal_input import catalog, inspect_input
+
 from .dxf_crosscheck_job import build_crosscheck_outputs
 from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
 
@@ -86,7 +88,9 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 from .plan_service import JOB_ROUTE, PlanError, default_brief
 
                 try:
-                    if self.path == "/plan/brief":
+                    if self.path == "/plan/inputs/catalog":
+                        self._json(200, catalog())
+                    elif self.path == "/plan/brief":
                         self._json(
                             200,
                             {"brief": default_brief(), "interactive_undo": "DEFERRED"},
@@ -122,7 +126,8 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if not self._valid_host():
                 return
             is_plan = plans is not None and self.path == "/plan/jobs"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan:
+            is_input = plans is not None and self.path == "/plan/inputs"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -173,13 +178,13 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if self.headers.get_all("Content-Type") != ["application/octet-stream"]:
                 self._error(415, "بدنهٔ درخواست باید بایت‌های فایل باشد.")
                 return
-            names = self.headers.get_all("X-DXF-Filename", [])
+            names = self.headers.get_all("X-Input-Filename" if is_input else "X-DXF-Filename", [])
             try:
                 if len(names) != 1:
                     raise ValueError
                 filename = bytes.fromhex(names[0]).decode("utf-8")
             except ValueError:
-                self._error(400, "نام فایل DXF معتبر نیست.")
+                self._error(400, "نام فایل معتبر نیست.")
                 return
 
             try:
@@ -189,6 +194,15 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             if len(data) != length:
                 self._error(400, "دریافت فایل کامل نشد.")
+                return
+            if is_input:
+                from .plan_service import validate
+
+                try:
+                    result = inspect_input(data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate)
+                    self._json(200, result)
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    self._error(400, "نام فایل یا محتوای آن معتبر نیست.")
                 return
             try:
                 if self.path == "/crosscheck":

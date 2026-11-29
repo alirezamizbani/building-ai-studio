@@ -83,15 +83,24 @@ get("form").addEventListener("submit", async (event) => {
     const {csrf} = await session.json();
     const filename = Array.from(new TextEncoder().encode(file.name),
       (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const response = await fetch("/analyze", {
+    const universal = Boolean(get("input-evidence"));
+    const response = await fetch(universal ? "/plan/inputs" : "/analyze", {
       method: "POST",
       headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": csrf,
-        "X-DXF-Filename": filename},
+        [universal ? "X-Input-Filename" : "X-DXF-Filename"]: filename},
       body: file,
     });
-    const outputs = await response.json();
-    if (!response.ok) throw new Error(outputs.error);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
     if (current !== generation) return;
+    if (universal) {
+      document.dispatchEvent(new CustomEvent("studio-input", {detail: result}));
+      if (!result.dxf_outputs) {
+        get("status").textContent = result.status === "ADAPTER_REQUIRED" || result.status === "UNSUPPORTED" ? "موتور خواندن این فرمت هنوز فعال نیست." : "بررسی فایل انجام شد.";
+        return;
+      }
+    }
+    const outputs = universal ? result.dxf_outputs : result;
     const {analysis, source_artifact: source} = JSON.parse(outputs["dxf-analysis.json"]);
     metric("تعداد LINE", analysis.line_count);
     metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count - analysis.polylines.length);
@@ -158,6 +167,7 @@ function clearReview() {
 function resetAnalysis() {
   generation += 1;
   analyzed = null;
+  if (get("input-evidence")) document.dispatchEvent(new Event("studio-input-reset"));
   clearReview();
   get("review").hidden = true;
   get("review-submit").disabled = false;
@@ -274,8 +284,8 @@ if (drop) {
   drop.addEventListener("drop", (e) => {
     e.preventDefault(); drop.classList.remove("dragging");
     const incoming = e.dataTransfer.files;
-    if (incoming.length !== 1 || !/\.dxf$/i.test(incoming[0].name)) {
-      get("status").textContent = "فقط یک فایل DXF انتخاب کنید.";
+    if (incoming.length !== 1) {
+      get("status").textContent = "فقط یک فایل انتخاب کنید.";
       return;
     }
     get("file").files = incoming;
