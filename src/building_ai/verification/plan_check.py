@@ -105,9 +105,9 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         if spaces[a].intersection(spaces[b]).area > TOL:
             reject("SPACES_OVERLAP", f"Rooms overlap: {roles[a]} / {roles[b]}", element_ids=[a, b], roles=[roles[a], roles[b]])
     raw_walls = unary_union([shape(w) for w in model.floor.walls])
-    for p in spaces.values():
+    for element_id, p in spaces.items():
         if p.intersection(raw_walls).area > TOL:
-            reject("SPACE_WALL_OVERLAP", "Clear space overlaps a declared wall")
+            reject("SPACE_WALL_OVERLAP", "Clear space overlaps a declared wall", element_id=element_id, role=roles[element_id])
     if not floor.covers(raw_walls):
         reject("WALL_OUTSIDE_FLOOR", "Declared wall leaves the floor")
     doors = [shape(a.opening) for a in model.floor.accesses]

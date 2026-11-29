@@ -42,3 +42,8 @@ GRAPH_SEARCH ranks 24 ordered room-band proposals and compiles two partitions pl
 
 ## Separate product execution from development acceptance
 Normal generation no longer runs the fixed 14 m² sample edit. Explicit --acceptance-demo retains the legacy version/diff/undo fixture in the product acceptance workflow. A one-option run cannot claim MVP_PASS from the CI environment flag. API, browser and independent readback tests require no implicit sample edit. Interactive revision remains deferred; no claims of completion.
+
+## Scoped diagnostic/UI continuation
+- Stable issue codes now accompany every existing geometry error branch, retaining legacy messages and subject identifiers where applicable. Unsolved candidates explicitly report NOT_RUN; solved candidate verdicts bind original brief hash, model digest and version. Independent CLI acceptance recomputes this evidence from files.
+- Studio exposes the actual diagnostic/repair outcome, distinguishes UNKNOWN from scoped INFEASIBLE, and marks accepted results stale after form or source changes. Browser tests exercise the stale/restored indicator and actual UNKNOWN evidence. An invalid upload requires explicit manual design selection, including in browser acceptance.
+- These changes are a scoped evidence adapter, not a complete per-predicate VerificationResult implementation, R2/R3 repair, or general room-program support.

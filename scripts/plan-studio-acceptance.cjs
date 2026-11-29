@@ -38,6 +38,9 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal((await invalidUpload).status(),400);
   await page.locator('#status').filter({hasText:'نام فایل یا محتوای آن معتبر نیست.'}).waitFor();
   assert.equal(await page.locator('#results').isVisible(),false);
+  // A failed source upload must never silently fall back to manual design.
+  assert.equal(await page.locator("#generate").isDisabled(),true);
+  await page.locator("#manual-design").click();
   await page.locator('#layout-strategy').selectOption('GRAPH_SEARCH');
   const graphResponse=await run();assert.equal(graphResponse.status(),202);
   const graphStart=await graphResponse.json();

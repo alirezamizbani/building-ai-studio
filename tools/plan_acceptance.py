@@ -54,6 +54,17 @@ def check_product(root):
             "model_digest": model.digest(),
         }
         if name.startswith("option-"):
+            index = int(name.split("-")[1])
+            record = next(r for r in run["options"] if r["option"] == index)
+            assert record["accepted"] is True
+            assert record["verification"] == {
+                "status": geometry["status"],
+                "model_digest": model.digest(),
+                "problem_hash": hashlib.sha256(active_brief.model_dump_json().encode()).hexdigest(),
+                "version_id": model.design_version.version_id,
+                "issues": geometry["issues"],
+                "dxf_errors": cad.get("errors", []),
+            }, "Candidate verification evidence does not match independent readback"
             models.append(model)
         checks.append(
             {
