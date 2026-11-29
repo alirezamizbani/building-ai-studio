@@ -9,8 +9,7 @@ import sys
 import time
 from pathlib import Path
 
-from building_ai.design.engine_protocol import EngineMessage
-from building_ai.design.engine_protocol import rectangle_dimensions as rectangle_dimensions
+from building_ai.design.engine_protocol import EngineMessage, rectangle_dimensions
 from building_ai.foundation.process_usage import process_usage
 
 MODULES = {
