@@ -1,0 +1,37 @@
+{
+  "status": "DESIGN_STRUCTURAL_CHECKS_PASS_RENDER_NOT_RUN",
+  "base_commit": "00a271d6f08b8c7116343150e04336513a64e1b5",
+  "source_master_blob": "97ee9851f838b3d50080374879b90e03b84b78b1",
+  "source_prefix_preserved": true,
+  "family_count": 150,
+  "function_entry_count": 400,
+  "unique_function_ids": 400,
+  "subsystems": 16,
+  "external_lab": 1,
+  "invariants": 20,
+  "test_groups": 20,
+  "repair_operators": 12,
+  "transition_rows": 37,
+  "master": {
+    "lines": 4567,
+    "characters": 390559,
+    "explicit_definitions": 932,
+    "duplicates": 0,
+    "subgraphs": 98,
+    "ends": 98,
+    "edges_lexical": 1371
+  },
+  "overview": {
+    "lines": 43,
+    "characters": 2137,
+    "explicit_definitions": 2,
+    "duplicates": 0,
+    "subgraphs": 0,
+    "ends": 0,
+    "edges_lexical": 41
+  },
+  "mermaid_parser": "NOT_RUN",
+  "full_render": "NOT_RUN",
+  "source_implementation_audit": "NOT_RUN",
+  "runtime_tests": "NOT_RUN"
+}

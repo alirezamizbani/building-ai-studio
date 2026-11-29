@@ -3049,43 +3049,68 @@ SW02 -.->|functional trace| MFEB_S16_INDEX
 SW06 -.->|functional trace| MFEB_S16_INDEX
 SW07 -.->|functional trace| MFEB_LAB_INDEX
 
-subgraph MFEB_LOOP["Integrated operational mechanism — functional view (not a second product architecture)"]
+subgraph MFEB_LOOP["Integrated operational mechanism — FIX-02 / FIX-03 authoritative functional view"]
     MFEB_OP_INPUT["Human / Studio 03: source, authority, intended use"]
-    MFEB_OP_PROBLEM["04/05: confirmed immutable ProblemSpec"]
-    MFEB_OP_COORD["06 Coordinator + 02 admission/budget/result broker"]
-    MFEB_OP_REASON["08 designer: knowledge / hypotheses / alternative strategies"]
-    MFEB_OP_COMP["08 FCM: abstract formulation, representation, required coverage, native validation"]
-    MFEB_OP_SOLVE["08 H0-H5: solve, realize, fit, typed result"]
-    MFEB_OP_CANON["05 canonical candidate: stage / consistency / CAS / immutable PlanRef"]
-    MFEB_OP_EVAL["08 PM: matched metrics / critique / cause hypotheses"]
-    MFEB_OP_RETAIN{"08 provisional retention or repair"}
-    MFEB_OP_ROM["ROM: typed R1 / R2 / R3 repair plan"]
-    MFEB_OP_VER["10 independent check matrix from original P"]
-    MFEB_OP_DEC{"Exact independent pre-export verdict"}
-    MFEB_OP_SELECT["Human design selection and required professional review"]
-    MFEB_OP_MAP["08 target mapping and required loss check"]
-    MFEB_OP_AUTH["Exact approved external operation / destination / target state"]
-    MFEB_OP_EXPORT["02 admitted execution / 08 adapter / no unapproved write"]
-    MFEB_OP_POST["10 readback actual artifact and compare exact required scope"]
-    MFEB_OP_RELEASE{"Bound pre and post evidence, current authorization, required review"}
-    MFEB_OP_PUBLISH["05 atomic local manifest / 03 released deliverable"]
-    MFEB_OP_RECOVER["Typed recovery / reconcile actual destination before retry"]
+    MFEB_OP_PROBLEM["04/05 confirmed immutable ProblemSpec"]
+    MFEB_OP_COORD["06 Coordinator / 02 single authoritative broker + budget ledger"]
+    MFEB_OP_REASON["08 designer: knowledge / hypotheses / strategies"]
+    MFEB_OP_COMP["08 FCM: abstract formulation / required coverage / native validation"]
+    MFEB_OP_SOLVE["08 H0-H5 solve and physical fit"]
+    MFEB_OP_SOLVERGATE{"Typed solve and fit outcome"}
+    MFEB_OP_CANON["05 stage / consistency / CAS / immutable candidate"]
+    MFEB_OP_EVAL["08 PM evaluation / critique / provisional ranking"]
+    MFEB_OP_RETAIN{"08 internal retention or repair"}
+    MFEB_OP_ROM["ROM: typed R1 / R2 / R3 repair proposal; no direct canonical write"]
+    MFEB_OP_VER["10 independent original-P check matrix"]
+    MFEB_OP_DEC{"Independent pre-export verdict"}
+    MFEB_OP_EVIDENCE["Clarification / missing evidence / unsupported capability"]
+    MFEB_OP_SELECT{"Exact design selection / required professional review"}
+    MFEB_OP_ACCEPTED["Accepted design head; not artifact release"]
+    MFEB_OP_DESIGNONLY["Completed design-only scope"]
+    MFEB_OP_MAP["08 read-only mapping / required loss check / exact preview"]
+    MFEB_OP_AUTH{"Separate operation approval / exact target state"}
+    MFEB_OP_EXPORT["02 admitted operation / 08 adapter"]
+    MFEB_OP_POST["10 actual readback and required post checks"]
+    MFEB_OP_RELEASE{"Bound pre/post evidence, fresh authorization, required review"}
+    MFEB_OP_PUBLISH["05 CAS publication manifest / 03 output"]
+    MFEB_OP_RECOVER["External operation fence / readback before retry"]
+    MFEB_OP_RUNTIME["Runtime failure / bounded checkpoint recovery; no domain verdict"]
     MFEB_OP_STOP["Scoped partial / blocked / failed / cancelled; retain valid evidence"]
-    MFEB_OP_LEARN["07 qualified experiences / candidate policy, not active"]
+    MFEB_OP_LEARN["07 qualified non-holdout experiences / candidate policy"]
     MFEB_OP_POLICY["Separate policy evaluation and explicit approval"]
-    MFEB_OP_HOLDOUT["External protected benchmark: blind input only; no hidden answers or evaluator feedback to solver"]
-    MFEB_OP_INPUT --> MFEB_OP_PROBLEM --> MFEB_OP_COORD --> MFEB_OP_REASON --> MFEB_OP_COMP --> MFEB_OP_SOLVE --> MFEB_OP_CANON --> MFEB_OP_EVAL --> MFEB_OP_RETAIN
+    MFEB_OP_HOLDOUT["External protected benchmark: blind input only; no hidden answer access"]
+    MFEB_OP_INPUT --> MFEB_OP_PROBLEM --> MFEB_OP_COORD --> MFEB_OP_REASON --> MFEB_OP_COMP --> MFEB_OP_SOLVE --> MFEB_OP_SOLVERGATE
+    MFEB_OP_SOLVERGATE -->|complete valid assignment and fit| MFEB_OP_CANON --> MFEB_OP_EVAL --> MFEB_OP_RETAIN
+    MFEB_OP_SOLVERGATE -->|scoped proof or UNKNOWN; bounded alternative| MFEB_OP_COORD
+    MFEB_OP_SOLVERGATE -->|unsupported or needs input| MFEB_OP_EVIDENCE
     MFEB_OP_RETAIN -->|repair proposal| MFEB_OP_ROM --> MFEB_OP_COORD
     MFEB_OP_RETAIN -->|provisional shortlist| MFEB_OP_VER --> MFEB_OP_DEC
-    MFEB_OP_DEC -->|FAIL or BLOCKED| MFEB_OP_COORD
-    MFEB_OP_DEC -->|PASS within exact scope| MFEB_OP_SELECT --> MFEB_OP_MAP --> MFEB_OP_AUTH --> MFEB_OP_EXPORT --> MFEB_OP_POST --> MFEB_OP_RELEASE
+    MFEB_OP_DEC -->|FAIL proven violation| MFEB_OP_ROM
+    MFEB_OP_DEC -->|BLOCKED missing evidence| MFEB_OP_EVIDENCE
+    MFEB_OP_EVIDENCE -->|resolved same or newly confirmed P| MFEB_OP_PROBLEM
+    MFEB_OP_EVIDENCE -->|unresolved| MFEB_OP_STOP
+    MFEB_OP_DEC -->|PASS exact checked scope| MFEB_OP_SELECT
+    MFEB_OP_SELECT -->|rejected; alternative if admitted| MFEB_OP_COORD
+    MFEB_OP_SELECT -->|approved| MFEB_OP_ACCEPTED
+    MFEB_OP_ACCEPTED -->|design-only scope| MFEB_OP_DESIGNONLY
+    MFEB_OP_ACCEPTED -->|export requested| MFEB_OP_MAP --> MFEB_OP_AUTH
+    MFEB_OP_AUTH -->|denied or expired| MFEB_OP_STOP
+    MFEB_OP_AUTH -->|approved exact operation| MFEB_OP_EXPORT --> MFEB_OP_POST --> MFEB_OP_RELEASE
+    MFEB_OP_EXPORT -->|uncertain external effect| MFEB_OP_RECOVER
     MFEB_OP_RELEASE -->|all required evidence| MFEB_OP_PUBLISH
-    MFEB_OP_RELEASE -->|FAIL or uncertain external state| MFEB_OP_RECOVER --> MFEB_OP_COORD
+    MFEB_OP_RELEASE -->|FAIL or BLOCKED| MFEB_OP_RECOVER
+    MFEB_OP_RECOVER -->|known complete| MFEB_OP_POST
+    MFEB_OP_RECOVER -->|known absent or safe compensation| MFEB_OP_MAP
+    MFEB_OP_RECOVER -->|unsafe or unresolved| MFEB_OP_STOP
+    MFEB_OP_COORD -->|runtime error; no uncertain external effect| MFEB_OP_RUNTIME
+    MFEB_OP_RUNTIME -->|valid pinned checkpoint| MFEB_OP_COORD
+    MFEB_OP_RUNTIME -->|unrecoverable| MFEB_OP_STOP
     MFEB_OP_COORD -->|bounded stop| MFEB_OP_STOP
-    MFEB_OP_EVAL -.->|qualified experience only| MFEB_OP_LEARN --> MFEB_OP_POLICY
-    MFEB_OP_POLICY -.->|authorized pinned version for future mission| MFEB_OP_COORD
+    MFEB_OP_EVAL -.->|qualified non-holdout experience| MFEB_OP_LEARN --> MFEB_OP_POLICY
+    MFEB_OP_POLICY -.->|approved version for future mission| MFEB_OP_COORD
     MFEB_OP_HOLDOUT -.->|blind input| MFEB_OP_INPUT
     MFEB_OP_PUBLISH -.->|sealed output| MFEB_OP_HOLDOUT
+    MFEB_OP_DESIGNONLY -.->|sealed design evidence| MFEB_OP_HOLDOUT
     MFEB_OP_STOP -.->|sealed terminal evidence| MFEB_OP_HOLDOUT
 end
 MFEB_S01_INDEX -.-> MFEB_OP_INPUT
@@ -4500,3 +4525,42 @@ MFEB_IEM_ROOT -.-> MFEB_SOURCE_NOTES
 %% MFEB_PDF | MFEB / 14 | نقشه طراحی هدف • نه گزارش پیادهسازی یا تأیید مهندسی
 
 %% Integrated coverage: original master source preserved as prefix; 150/150 MFEB family IDs; 400/400 registry function entries (including repeated names); S01-S16 plus LAB; INV-01..20; T01..20; all five L3/L4 models. Design targets, not implemented or accepted.
+
+
+%% FIX-01..05 normative correction overlay; see AUDIT-CORRECTIONS.md and TRACEABILITY.json.
+subgraph MFEB_FREEZE_FIXES["Audit corrections — normative design freeze / exact executable evidence remains open"]
+    MFEB_FIX_01["FIX-01<br/>Traceability: 150 families and 400 registry function entries; family I/O, L3/L4 and planned tests indexed; actual source and exact function contracts NOT_AUDITED"]
+    MFEB_FIX_02["FIX-02<br/>Typed outcome envelope; broker 02 single authoritative ledger; execution distinct from solver/check/release; FAIL to repair, BLOCKED to evidence, ERROR to recovery"]
+    MFEB_FIX_03["FIX-03<br/>Guarded state machine and 12 repair contracts; stage/fit/CAS child; verify original P; bounded stop; no accepted-head mutation"]
+    MFEB_FIX_04["FIX-04<br/>S0 reconcile; S1 minimum durable contracts and end-to-end slice; S2 minimum Coordinator before proven repair; S3 expand; S4 harden; S5 accept; S6 conditional expansion"]
+    MFEB_FIX_05["FIX-05<br/>Offline render configuration; overview view; structural checks only; actual Mermaid parser and render NOT_RUN"]
+    MFEB_REPAIR_SPEC_01["MOVE_SPACE<br/>Parameters: space_id, dx_m, dy_m<br/>Preconditions: same parent; movable; finite translation; within authorized change scope<br/>Effect: translated footprint; rebuild incident walls/openings, topology, circulation and metrics<br/>Tests: T10,T03,T04,T05,T06,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_01
+    MFEB_REPAIR_SPEC_02["RESIZE_SPACE<br/>Parameters: space_id, target_area_m2 or typed boundary change<br/>Preconditions: positive area; allowed dimension range; unlocked boundary<br/>Effect: re-solve shared boundaries and adjoining spaces; recompute net area<br/>Tests: T10,T03,T05,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_02
+    MFEB_REPAIR_SPEC_03["RESHAPE_SPACE<br/>Parameters: space_id, target polygon or boundary edit<br/>Preconditions: valid frame/rings; allowed profile; no unauthorized split<br/>Effect: realize and validate geometry/hosts/clearances<br/>Tests: T10,T03,T04,T06,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_03
+    MFEB_REPAIR_SPEC_04["REALLOCATE_SPACE<br/>Parameters: space_id, permitted_zone_id, strategy_ref<br/>Preconditions: zone permitted by same problem; movable space<br/>Effect: reallocate affected neighborhood; recompute required relationships<br/>Tests: T11,T03,T05,T06"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_04
+    MFEB_REPAIR_SPEC_05["REPACK_REGION<br/>Parameters: region_id, affected_space_ids, profile_ref<br/>Preconditions: region and scope authorized; fixed neighbors pinned<br/>Effect: bounded re-solve with unchanged outside region; verify boundary interfaces<br/>Tests: T11,T03,T04,T05,T06,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_05
+    MFEB_REPAIR_SPEC_06["INSERT_CONNECTION<br/>Parameters: space_pair, portal_type, width_m<br/>Preconditions: connection permitted; feasible host or documented open boundary<br/>Effect: create hosted portal; rebuild access and clearance; verify privacy<br/>Tests: T10,T05,T06,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_06
+    MFEB_REPAIR_SPEC_07["RELOCATE_OPENING<br/>Parameters: opening_id, host_id, offset_m<br/>Preconditions: valid permitted host; opening fits and is authorized<br/>Effect: rebuild opening/host geometry and actual routes<br/>Tests: T10,T06,T07"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_07
+    MFEB_REPAIR_SPEC_08["REBUILD_CIRCULATION<br/>Parameters: route_scope, endpoints, clearance_profile<br/>Preconditions: same required access and scenario; approved region<br/>Effect: reserve path; reallocate affected geometry; check all endpoints<br/>Tests: T11,T03,T06"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_08
+    MFEB_REPAIR_SPEC_09["CHANGE_TOPOLOGY<br/>Parameters: strategy_ref, typed_graph_delta<br/>Preconditions: mandatory edges preserved or independently satisfied; same P<br/>Effect: compile and solve new topology; not direct canonical mutation<br/>Tests: T11,T05,T06"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_09
+    MFEB_REPAIR_SPEC_10["CHANGE_STRATEGY<br/>Parameters: strategy_ref, profile_ref, seed<br/>Preconditions: qualified strategy and profile; budget; same P<br/>Effect: new bounded solve; compare matched metrics<br/>Tests: T12,T13"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_10
+    MFEB_REPAIR_SPEC_11["RESOLVE_CONSTRAINTS<br/>Parameters: conflict_ref, equivalent_encoding_or_clarification<br/>Preconditions: no unauthorized requirement relaxation; if semantic change request new confirmed P<br/>Effect: recompile equivalent encoding or WAITING_INPUT; never silently alter same P<br/>Tests: T11,T01,T09"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_11
+    MFEB_REPAIR_SPEC_12["REBUILD_ELEMENTS<br/>Parameters: element_ids, host_profile, realization_policy<br/>Preconditions: target elements and hosts valid; same P and authorized scope<br/>Effect: regenerate elements, invalidate dependent views and checks<br/>Tests: T10,T07,T06"]
+    MFEB_FIX_03 -.-> MFEB_REPAIR_SPEC_12
+end
+MFEB_IS_ROOT -.-> MFEB_FIX_01
+MFEB_IS_ROOT -.-> MFEB_FIX_02
+MFEB_OP_ROM -.-> MFEB_FIX_03
+MFEB_IEM_ROOT -.-> MFEB_FIX_04
+MFEB_IEM_ROOT -.-> MFEB_FIX_05
