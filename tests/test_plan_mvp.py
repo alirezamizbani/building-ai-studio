@@ -108,7 +108,10 @@ def replace_space(model, role, coordinates):
 
 def test_reject_actual_overlap(brief, models):
     bad = replace_space(models[0], "bedroom_a", ("1", "1", "4.5", "4.5"))
-    assert any("Rooms overlap" in e for e in verify_plan(bad, brief)["errors"])
+    report = verify_plan(bad, brief)
+    assert any("Rooms overlap" in e for e in report["errors"])
+    assert len(report["issues"]) == len(report["errors"])
+    assert any(i["code"] == "SPACES_OVERLAP" and "bedroom_a" in i["roles"] for i in report["issues"])
 
 
 def test_reject_outside_floor(brief, models):

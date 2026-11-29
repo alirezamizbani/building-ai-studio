@@ -79,6 +79,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             "family": family,
             "solver": solver,
             "accepted": False,
+            "verification": {"status": "NOT_RUN", "issues": []},
         }
         if model is not None:
             initial = verify_plan(model, brief)
@@ -99,6 +100,14 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
                 accepted=passed,
                 geometry_status=checked["status"],
                 dxf_status=cad["status"] if cad else "NOT_EXPORTED",
+                verification={
+                    "status": checked["status"],
+                    "model_digest": model.digest(),
+                    "problem_hash": strategy["problem_hash"],
+                    "version_id": model.design_version.version_id,
+                    "issues": checked["issues"],
+                    "dxf_errors": cad.get("errors", []) if cad else [],
+                },
             )
             if passed:
                 accepted.append(model)

@@ -40,14 +40,19 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     from shapely.ops import unary_union
 
     errors, schedule, issues = [], [], []
+
+    def reject(code, message, **subject):
+        errors.append(message)
+        issues.append({"code": code, **subject})
+
     site, floor = shape(model.site_boundary), shape(model.floor.boundary)
     if (
         model.brief_sha256
         != hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
     ):
-        errors.append("Model is not bound to the supplied brief")
+        reject("BRIEF_HASH_MISMATCH", "Model is not bound to the supplied brief")
     if model.floor.elevation_m != brief.floor_elevation_m:
-        errors.append("Floor elevation differs from the brief")
+        reject("FLOOR_ELEVATION_MISMATCH", "Floor elevation differs from the brief")
     expected_site = box(
         0, 0, float(brief.project.site.width_m), float(brief.project.site.length_m)
     )
@@ -55,31 +60,37 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         site.symmetric_difference(expected_site).area > TOL
         or floor.symmetric_difference(site).area > TOL
     ):
-        errors.append("Site/floor boundary differs from the brief")
+        reject("SITE_BOUNDARY_MISMATCH", "Site/floor boundary differs from the brief")
     if model.project != brief.project:
-        errors.append("Project identity or site differs from the brief")
+        reject("PROJECT_MISMATCH", "Project identity or site differs from the brief")
     spaces = {s.element.element_id: shape(s.boundary) for s in model.floor.spaces}
     roles = {s.element.element_id: s.role for s in model.floor.spaces}
     if set(roles.values()) != {r.role for r in brief.spaces}:
-        errors.append("Required room program is incomplete")
+        reject("PROGRAM_MISMATCH", "Required room program is incomplete")
     for space in model.floor.spaces:
         p = spaces[space.element.element_id]
+        if space.role not in {r.role for r in brief.spaces}:
+            reject("UNEXPECTED_SPACE_ROLE", f"{space.role}: unexpected role", role=space.role, element_id=space.element.element_id)
+            continue
         rule = brief.rule(space.role)
         if not p.is_valid or p.is_empty or not floor.covers(p):
-            errors.append(f"{space.role}: invalid or outside geometry")
+            reject("SPACE_GEOMETRY_INVALID", f"{space.role}: invalid or outside geometry", role=space.role, element_id=space.element.element_id)
         x0, y0, x1, y1 = p.bounds
         short, long = sorted((x1 - x0, y1 - y0))
+        if short <= 0:
+            reject("SPACE_DEGENERATE", f"{space.role}: zero width", role=space.role, element_id=space.element.element_id)
+            continue
         if p.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
-            errors.append(f"{space.role}: unsupported nonrectangular clear space")
+            reject("SPACE_NONRECTANGULAR", f"{space.role}: unsupported nonrectangular clear space", role=space.role, element_id=space.element.element_id)
         if not float(rule.min_area_m2) - TOL <= p.area <= float(rule.max_area_m2) + TOL:
-            errors.append(f"{space.role}: actual area outside brief limits")
+            reject("SPACE_AREA_INVALID", f"{space.role}: actual area outside brief limits", role=space.role, element_id=space.element.element_id)
         if (
             short < float(rule.min_side_m) - TOL
             or long / short > float(rule.max_aspect) + TOL
         ):
-            errors.append(f"{space.role}: actual width/aspect outside brief limits")
+            reject("SPACE_DIMENSIONS_INVALID", f"{space.role}: actual width/aspect outside brief limits", role=space.role, element_id=space.element.element_id)
         if abs(p.area - float(space.area_m2())) > TOL:
-            errors.append(f"{space.role}: independent shoelace area mismatch")
+            reject("SPACE_AREA_CHECK_MISMATCH", f"{space.role}: independent shoelace area mismatch", role=space.role, element_id=space.element.element_id)
         schedule.append(
             {
                 "element_id": space.element.element_id,
@@ -92,18 +103,18 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         )
     for a, b in combinations(spaces, 2):
         if spaces[a].intersection(spaces[b]).area > TOL:
-            errors.append(f"Rooms overlap: {roles[a]} / {roles[b]}")
+            reject("SPACES_OVERLAP", f"Rooms overlap: {roles[a]} / {roles[b]}", element_ids=[a, b], roles=[roles[a], roles[b]])
     raw_walls = unary_union([shape(w) for w in model.floor.walls])
     for p in spaces.values():
         if p.intersection(raw_walls).area > TOL:
-            errors.append("Clear space overlaps a declared wall")
+            reject("SPACE_WALL_OVERLAP", "Clear space overlaps a declared wall")
     if not floor.covers(raw_walls):
-        errors.append("Declared wall leaves the floor")
+        reject("WALL_OUTSIDE_FLOOR", "Declared wall leaves the floor")
     doors = [shape(a.opening) for a in model.floor.accesses]
     net_walls = raw_walls.difference(unary_union(doors))
     coverage = unary_union([*spaces.values(), raw_walls])
     if coverage.symmetric_difference(floor).area > TOL:
-        errors.append("Unaccounted floor area or material outside floor")
+        reject("FLOOR_COVERAGE_INVALID", "Unaccounted floor area or material outside floor")
     graph = {key: set() for key in [*spaces, brief.project.site.site_id]}
     access_report = []
     exterior_count = 0
@@ -117,10 +128,10 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             or opening.is_empty
             or opening.difference(raw_walls).area > TOL
         ):
-            errors.append("Access aperture is not contained in a real wall")
+            reject("ACCESS_OUTSIDE_WALL", "Access aperture is not contained in a real wall", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         x0, y0, x1, y1 = opening.bounds
         if opening.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
-            errors.append("Access aperture must be an explicit rectangular opening")
+            reject("ACCESS_NONRECTANGULAR", "Access aperture must be an explicit rectangular opening", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         actual_width = max(x1 - x0, y1 - y0)
         required = float(
             brief.entry_clear_width_m if access.exterior else brief.door_clear_width_m
@@ -129,14 +140,9 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             actual_width < required - TOL
             or abs(actual_width - float(access.clear_width_m)) > TOL
         ):
-            errors.append("Access clear width is invalid")
-            issues.append({
-                "code": "ACCESS_CLEAR_WIDTH_INVALID",
-                "relation_id": access.relation.relation_id,
-                "opening_id": access.opening.element.element_id,
-            })
+            reject("ACCESS_CLEAR_WIDTH_INVALID", "Access clear width is invalid", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         if opening.intersection(net_walls).area > TOL:
-            errors.append("Opening is blocked by wall material")
+            reject("ACCESS_BLOCKED", "Opening is blocked by wall material", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         contacts = []
         for node in (source, target):
             if node == brief.project.site.site_id and access.exterior:
@@ -144,7 +150,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
                 boundary_contact = opening.boundary.intersection(site.boundary).length
                 center = brief.entry_center
                 if not opening.covers(Point(float(center.x), float(center.y))):
-                    errors.append("Entrance is not at the brief's entry point")
+                    reject("ENTRY_POSITION_MISMATCH", "Entrance is not at the brief's entry point", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
             elif node in spaces:
                 boundary_contact = opening.boundary.intersection(
                     spaces[node].boundary
@@ -153,9 +159,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
                 boundary_contact = 0
             contacts.append(boundary_contact)
         if any(length < required - TOL for length in contacts):
-            errors.append(
-                "Access has point-only/short contact or misses its target space"
-            )
+            reject("ACCESS_CONTACT_INVALID", "Access has point-only/short contact or misses its target space", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         else:
             graph[source].add(target)
             graph[target].add(source)
@@ -170,7 +174,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             }
         )
     if exterior_count != 1:
-        errors.append("Exactly one exterior entry is required")
+        reject("ENTRY_COUNT_INVALID", "Exactly one exterior entry is required")
     reached, pending = {brief.project.site.site_id}, deque([brief.project.site.site_id])
     while pending:
         for node in graph[pending.popleft()]:
@@ -181,7 +185,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         r.required_access and not any(roles[n] == r.role for n in reached if n in roles)
         for r in brief.spaces
     ):
-        errors.append("A required space is unreachable from the entrance")
+        reject("REQUIRED_SPACE_UNREACHABLE", "A required space is unreachable from the entrance")
     # Independent continuous clearance test. An explicit exterior approach is a test
     # assumption, not land ownership or a space added to the model/area schedule.
     entry = next((a for a in model.floor.accesses if a.exterior), None)
@@ -206,14 +210,14 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             connected.covers(p.centroid) for p in spaces.values()
         )
     if not clearance_ok:
-        errors.append("Positive-diameter passage probe cannot reach all space centres")
+        reject("PASSAGE_CLEARANCE_INVALID", "Positive-diameter passage probe cannot reach all space centres")
     # Adjacency must have facing line contacts with both clear-space boundaries.
     adjacency_report = []
     for adjacency in model.floor.adjacencies:
         interface = shape(adjacency.interface)
         face_lengths = []
         if interface.difference(raw_walls).area > TOL:
-            errors.append("Adjacency interface does not lie in a declared wall")
+            reject("ADJACENCY_OUTSIDE_WALL", "Adjacency interface does not lie in a declared wall", relation_id=adjacency.relation.relation_id)
         for node in (
             adjacency.relation.source_element_id,
             adjacency.relation.target_element_id,
@@ -225,9 +229,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             )
             face_lengths.append(length)
             if length <= TOL:
-                errors.append(
-                    "Adjacency is only a point or has no facing wall interface"
-                )
+                reject("ADJACENCY_CONTACT_INVALID", "Adjacency is only a point or has no facing wall interface", relation_id=adjacency.relation.relation_id)
         adjacency_report.append(
             {
                 "relation_id": adjacency.relation.relation_id,

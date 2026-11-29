@@ -97,6 +97,9 @@ def test_pipeline_persists_rejected_parent_and_verified_child(tmp_path, monkeypa
     run = plan_job.run_job(brief, output)
     assert run["options"][0]["accepted"]
     assert run["options"][0]["repair"]["status"] == "SCOPED_REPAIR_PASS"
+    verification = run["options"][0]["verification"]
+    assert verification["status"] == "GEOMETRY_PASS"
+    assert verification["issues"] == []
     parent = BuildingPlan.model_validate_json(
         (output / "rejected-parent-1/model.json").read_bytes()
     )
@@ -107,6 +110,9 @@ def test_pipeline_persists_rejected_parent_and_verified_child(tmp_path, monkeypa
     assert verify_plan(parent, brief)["status"] == "INVALID"
     assert child.design_version.parent_version_id == parent.design_version.version_id
     assert child.brief_sha256 == parent.brief_sha256
+    assert verification["model_digest"] == child.digest()
+    assert verification["problem_hash"] == child.brief_sha256
+    assert verification["version_id"] == child.design_version.version_id
     assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
     assert verify_dxf(child, output / "option-1/plan.dxf")["status"] == "DXF_PASS"
 
