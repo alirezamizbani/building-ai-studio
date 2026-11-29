@@ -26,7 +26,7 @@ function preview(analysis) {
   const segments = [];
   for (const line of analysis.lines) {
     if (segments.length === 2000) break;
-    segments.push([line.start, line.end, segments.length]);
+    segments.push([line.start, line.end, segments.length, line.layer]);
   }
   let count = analysis.line_count;
   for (const polyline of analysis.polylines) {
@@ -35,7 +35,7 @@ function preview(analysis) {
     const size = vertices.length - (closed ? 0 : 1);
     count += size;
     for (let i = 0; i < size && segments.length < 2000; i += 1) {
-      segments.push([vertices[i], vertices[(i + 1) % vertices.length]]);
+      segments.push([vertices[i], vertices[(i + 1) % vertices.length], undefined, polyline.layer]);
     }
   }
   get("preview-note").textContent = count > segments.length
@@ -57,7 +57,7 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
-  for (const [start, end, index] of segments) {
+  for (const [start, end, index, layer] of segments) {
     const [x1, y1] = project(start);
     const [x2, y2] = project(end);
     const samePoint = x1 === x2 && y1 === y2;
@@ -65,7 +65,19 @@ function preview(analysis) {
     const attrs = samePoint ? {cx: x1, cy: y1, r: 3} : {x1, y1, x2, y2};
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
     if (index !== undefined) element.dataset.lineIndex = index;
+    if (get("layer-filter")) element.dataset.layer = layer ?? "";
     svg.append(element);
+  }
+  if (get("layer-filter")) {
+    const filter = get("layer-filter");
+    filter.replaceChildren(new Option("همه لایه‌ها", ""));
+    for (const layer of [...new Set(segments.map(segment => segment[3]))].sort()) {
+      if (layer) filter.append(new Option(layer, layer));
+    }
+    get("layer-controls").hidden = false;
+    const omitted = Object.entries(analysis.unsupported_entity_counts).map(([kind, n]) => `${kind}: ${n}`).join("، ");
+    const unsupportedPolys = analysis.polylines.filter(poly => !poly.previewable).length;
+    if (omitted || unsupportedPolys) get("preview-note").textContent += ` پیش‌نمایش ناقص است؛ عناصر خارج از پوشش: ${omitted || "—"}؛ پلی‌لاین غیرقابل نمایش: ${unsupportedPolys}.`;
   }
 }
 
@@ -176,6 +188,7 @@ function resetAnalysis() {
   get("downloads").replaceChildren();
   get("metrics").replaceChildren();
   get("preview").replaceChildren();
+  if (get("layer-controls")) get("layer-controls").hidden = true;
   return generation;
 }
 
@@ -212,6 +225,11 @@ function showFindings(report) {
         button.type = "button";
         button.textContent = "نمایش خط در پیش‌نمایش";
         button.addEventListener("click", () => {
+          if (get("view-source")) {
+            get("view-source").click();
+            get("layer-filter").value = "";
+            get("layer-filter").dispatchEvent(new Event("change"));
+          }
           get("preview").querySelector(".selected")?.classList.remove("selected");
           segment.classList.add("selected");
           get("candidate-preview").textContent = `خط انتخاب‌شده: ${line.handle ?? index + 1}`;

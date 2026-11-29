@@ -222,3 +222,7 @@ main انجام شود؛ کیفیت معماری تأیید نشده و Undo ت�
 
 ## STUDIO-UNIVERSAL-INPUT-01 — 2026-11-29 — IN_REVIEW
 Owners 02/03/04; reuses 05 Brief and 08/10 planner. Single upload dispatch, source hash, explicit format catalog, bounded DXF/JSON/CSV/TXT/DOCX/SVG extraction; unsupported adapters explicitly reported; validated JSON Brief or limited rectangle candidate can be confirmed into the existing planner form. No full semantic reconstruction, new coordinator, persistent provenance graph, CAD/BIM binaries or OCR. CI pending; based on tested PR51; no merge.
+
+
+## STUDIO-UX-V2-01 — 2026-11-29 — IN_REVIEW
+Owner 03, based on green PR52. Separate actual file/plan views from collapsed evidence; explicit understanding/coverage and design source; bounded DXF layer selection, text/table/Brief presentation. [UX contract](architecture/UX-ARCHITECTURE-V2.md). Browser acceptance added; current CI and real user CAD pending. Persistent project, broader CAD rendering and semantic brain integration remain open. No merge.
