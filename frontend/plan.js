@@ -47,8 +47,7 @@ function show(job){
 }
 $("plan-form").addEventListener("submit",async event=>{
  event.preventDefault();if(polling||!template||siteMode==="pending")return;clearResults();polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
- const brief=structuredClone(template);delete brief.site_binding;if(siteRef)brief.site_ref=siteRef;brief.project.site.width_m=$("width").value;brief.project.site.length_m=$("length").value;brief.entry_center.x=$("entry").value;brief.solve_seconds_per_family=Number($("budget").value);brief.layout_strategy=$("layout-strategy").value;
- for(const rule of brief.spaces)for(const field of fields)rule[field]=$(`${rule.role}-${field}`).value;
+ const brief=currentDraft();
  try{
   let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});show(job);
   while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${job.id}`);if(["QUEUED","RUNNING"].includes(job.state))show(job);}
@@ -62,7 +61,7 @@ $("plan-form").addEventListener("submit",async event=>{
   $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;$("layout-strategy").value=template.layout_strategy||"BASELINE";
   for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min="0.001";input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
   for(const assumption of template.assumptions)$("assumptions").append(text("li",assumption));
-  $("job-status").textContent="آماده؛ هیچ Job اجرا نشده است.";updateGenerate();
+  $("job-status").textContent="آماده؛ هیچ Job اجرا نشده است.";updateGenerate();assistantControls();
  }catch(error){$("job-status").textContent="UNAVAILABLE";$("job-error").textContent=error.message;}
 })();
 
@@ -260,3 +259,73 @@ function renderQuality(card,job,option){
 }
 
 $("manual-design").addEventListener("click",()=>{siteRef=null;siteMode="manual";$("design-source").textContent="منبع طراحی: قیود دستی؛ نقشه فایل به طراحی متصل نیست.";$("manual-design").hidden=true;updateGenerate();});
+
+function currentDraft(){
+ const draft=structuredClone(template);delete draft.site_binding;
+ if(siteRef)draft.site_ref=siteRef;
+ draft.project.site.width_m=$("width").value;draft.project.site.length_m=$("length").value;
+ draft.entry_center.x=$("entry").value;draft.solve_seconds_per_family=Number($("budget").value);
+ draft.layout_strategy=$("layout-strategy").value;
+ for(const rule of draft.spaces)for(const field of fields)rule[field]=$(`${rule.role}-${field}`).value;
+ return draft;
+}
+let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
+function assistantControls(){
+ $("assistant-send").disabled=!assistantReady||assistantBusy||!template;
+ $("assistant-recheck").disabled=assistantBusy;
+}
+async function checkAssistant(){
+ try{
+  const result=await api("/plan/assistant/status");
+  assistantReady=result.status==="READY";
+  $("assistant-status").textContent=assistantReady?"Qwen3:8b · مدل محلی آماده پاسخ":result.status==="MODEL_MISSING"?"مدل qwen3:8b در Ollama پیدا نشد":"Ollama محلی در دسترس نیست";
+ }catch(error){assistantReady=false;$("assistant-status").textContent="بررسی اتصال مدل ناموفق بود.";}
+ assistantControls();
+}
+function chatLine(role,value){
+ const el=text("p",value);el.className=role==="user"?"chat-user":"chat-assistant";$("assistant-history").append(el);
+ $("assistant-history").scrollTop=$("assistant-history").scrollHeight;
+ conversation.push(value.slice(0,2000));conversation=conversation.slice(-6);
+}
+function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=true;$("assistant-changes").replaceChildren();}
+$("assistant-recheck").addEventListener("click",checkAssistant);
+$("assistant-dismiss").addEventListener("click",clearProposal);
+$("assistant-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!assistantReady||assistantBusy||!template)return;
+ const message=$("assistant-message").value.trim();if(!message)return;
+ clearProposal();const before=currentDraft(),mode=siteMode,ref=siteRef,history=conversation.slice();
+ chatLine("user",message);$("assistant-message").value="";assistantBusy=true;assistantControls();
+ $("assistant-status").textContent="در حال فهم خواسته با Qwen محلی…";
+ try{
+  const result=await api("/plan/assistant",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,draft:before,site_mode:mode,history}),signal:AbortSignal.timeout(100000)});
+  chatLine("assistant",result.reply);
+  for(const question of result.questions)chatLine("assistant",question);
+  if(result.proposal){
+   assistantProposal={result,before:JSON.stringify(before),mode,ref};
+   const captions={width_m:"عرض زمین",length_m:"طول زمین",entry_x_m:"ورودی جنوب",layout_strategy:"راهبرد طراحی",min_area_m2:"حداقل مساحت",target_area_m2:"مساحت هدف",max_area_m2:"حداکثر مساحت",min_side_m:"حداقل ضلع",max_aspect:"حداکثر نسبت"};
+   for(const [key,value] of Object.entries(result.updates)){
+    if(key==="spaces"){for(const [role,changes] of Object.entries(value))for(const [field,n] of Object.entries(changes))$("assistant-changes").append(text("li",(labels[role]||role)+" · "+(captions[field]||field)+": "+n));}
+    else $("assistant-changes").append(text("li",(captions[key]||key)+": "+value));
+   }
+   if(result.generate)$("assistant-changes").append(text("li","اجرای حل‌گر با قیود تأییدشده"));
+   $("assistant-apply").textContent=result.generate?"تأیید و اجرای طراحی":"تأیید و اعمال";
+   $("assistant-proposal").hidden=false;
+  }
+  $("assistant-status").textContent="Qwen3:8b · پاسخ واقعی دریافت شد";
+ }catch(error){chatLine("assistant",error.message);$("assistant-status").textContent="پاسخ مدل دریافت نشد؛ تغییری اعمال نشد.";}
+ finally{assistantBusy=false;assistantControls();}
+});
+$("assistant-apply").addEventListener("click",()=>{
+ if(!assistantProposal||polling)return;
+ const {result,before,mode,ref}=assistantProposal;
+ if(mode!==siteMode||ref!==siteRef||before!==JSON.stringify(currentDraft())){
+  clearProposal();chatLine("assistant","اطلاعات پروژه تغییر کرده است؛ پیشنهاد تازه بگیرید.");return;
+ }
+ const d=result.proposal;
+ if(siteMode!=="bound"){$("width").value=d.project.site.width_m;$("length").value=d.project.site.length_m;}
+ $("entry").value=d.entry_center.x;$("layout-strategy").value=d.layout_strategy;
+ for(const rule of d.spaces)for(const field of fields)$(`${rule.role}-${field}`).value=rule[field];
+ clearProposal();chatLine("assistant","قیود تأییدشده به فرم حل‌گر منتقل شدند.");
+ if(result.generate)$("plan-form").requestSubmit();
+});
+checkAssistant();

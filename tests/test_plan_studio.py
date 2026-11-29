@@ -404,3 +404,30 @@ def test_bound_site_rejects_mismatched_dimensions(server):
     assert job["state"] == "COMPLETED"
     assert job["site_binding"]["source_sha256"] == report["source"]["sha256"]
     assert job["site_binding"]["orientation"] == "NORTH_POSITIVE_Y"
+
+def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch):
+    from gateway import architect_assistant
+
+    def fake(path, body=None, timeout=5):
+        if path == "/api/tags":
+            return {"models": [{"name": "qwen3:8b"}]}
+        return {"model": "qwen3:8b", "done": True, "response": json.dumps({
+            "reply": "عرض پیشنهادی", "questions": [], "updates": {"width_m": "11"},
+            "generate": True,
+        })}
+
+    monkeypatch.setattr(architect_assistant, "ollama", fake)
+    draft = payload(server)
+    data = {"message": "عرض را ۱۱ متر کن", "draft": draft, "site_mode": "manual", "history": []}
+    status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
+    assert status == 200
+    result = json.loads(raw)
+    assert result["proposal"]["project"]["site"]["width_m"] == "11"
+    assert result["generate"] is True
+    data["site_mode"] = "bound"
+    status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
+    assert status == 200 and json.loads(raw)["proposal"] is None
+    data["site_mode"] = "pending"
+    status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
+    assert status == 200 and json.loads(raw)["generate"] is False
+    assert request(server, "POST", "/plan/assistant", json.dumps(data))[0] == 403

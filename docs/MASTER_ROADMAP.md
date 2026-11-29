@@ -234,3 +234,7 @@ Bounded strategy→solver→verifier→UI slice, reuses PR49 quality review and 
 
 ## STUDIO-SITE-BOUND-DESIGN-01 — IN_REVIEW
 Explicit server-bound source rectangle (single closed LWPOLYLINE among other entities), hash/origin/units, locked dimensions, no silent manual fallback, +Y north and −Y south. Bounded 4–20m grid; normalized local metres only; full CAD rendering, irregular sites and ML remain pending. CI and actual user drawing pending. Prior comparison readback recomputes quality metrics.
+
+
+## STUDIO-INTERACTIVE-ARCHITECT-01 — IN_REVIEW
+Local Ollama qwen3:8b via fixed loopback, bounded conversational requirements and allowlisted validated Brief proposals; explicit confirmation, stale proposal rejection and immutable bound site. No external API, arbitrary commands, full Coordinator, vision or trained layout model. Mocked contract tests only for model response; actual local Qwen acceptance pending.
