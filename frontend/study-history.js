@@ -1,0 +1,33 @@
+"use strict";
+(() => {
+ const byId=id=>document.getElementById(id);
+ const status=byId("study-history-status"),items=byId("study-history-items"),refresh=byId("study-history-refresh");
+ const names={allocation:"تخصیص برنامه",zoning:"جانمایی طبقات",child:"تقسیم داخلی"};
+ let busy=false,dirty=true;
+ async function load(){
+  if(busy)return;busy=true;refresh.disabled=true;
+  try{
+   const response=await fetch("/plan/studies",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+   if(!response.ok)throw new Error("خواندن تاریخچه ناموفق بود.");
+   const result=await response.json();items.replaceChildren();
+   if(result.status==="DISABLED"){
+    status.textContent="ذخیره دائمی فعال نیست. برای نگهداری تاریخچه، Studio را با گزینه --project-store اجرا کنید.";
+    return;
+   }
+   if(result.status!=="READY"||!Array.isArray(result.studies))throw new Error("پاسخ تاریخچه معتبر نیست.");
+   status.textContent=result.studies.length?"آخرین "+result.studies.length+" مطالعه ذخیره‌شده":"هنوز مطالعه‌ای ذخیره نشده است.";
+   for(const study of result.studies){
+    if(!/^[a-f0-9]{32}$/.test(study.id))continue;
+    const row=document.createElement("p"),label=document.createElement("strong"),link=document.createElement("a");
+    label.textContent=(names[study.kind]||"مطالعه")+" · "+new Date(study.created_at).toLocaleString("fa-IR");
+    link.textContent="مشاهده شواهد JSON";link.href="/plan/studies/"+study.id;link.target="_blank";link.rel="noopener";
+    row.append(label,document.createTextNode(" · "),link);items.append(row);
+   }
+   dirty=false;
+  }catch(error){status.textContent=error.message;dirty=true;}
+  finally{busy=false;refresh.disabled=false;}
+ }
+ refresh.addEventListener("click",load);
+ byId("study-history").addEventListener("toggle",()=>{if(byId("study-history").open&&dirty)load();});
+ document.addEventListener("studio:study-completed",()=>{dirty=true;if(byId("study-history").open)load();});
+})();

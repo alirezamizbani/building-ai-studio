@@ -20,6 +20,10 @@ def verify_dxf(plan, source: Path):
     if doc.units != 6:
         errors.append("DXF units are not metres")
     layers = {name: {} for name in ("ROOMS", "OPENINGS", "SITE", "WALLS")}
+    allowed = {("LWPOLYLINE", layer) for layer in layers} | {("HATCH", "WALLS"), ("TEXT", "LABELS")}
+    for entity in doc.modelspace():
+        if (entity.dxftype(), entity.dxf.layer) not in allowed:
+            errors.append(f"Unexpected CAD entity {entity.dxftype()} on {entity.dxf.layer}")
     for entity in doc.modelspace().query("LWPOLYLINE"):
         layer = entity.dxf.layer
         if layer not in layers:
@@ -81,7 +85,15 @@ def verify_dxf(plan, source: Path):
                 )
     groups = {}
     for key, p in layers["WALLS"].items():
-        component, kind, *_ = key.split(":")
+        fields = key.split(":")
+        if len(fields) not in (2, 3) or (len(fields) == 2 and fields[1] != "outer") or (len(fields) == 3 and fields[1] != "hole"):
+            errors.append("Malformed wall boundary identifier")
+            continue
+        # Invalid identity is a defect, but retain measurable geometry to
+        # independently detect obstruction or unexpected wall material.
+        if not fields[0].isdigit() or (len(fields) == 3 and not fields[2].isdigit()):
+            errors.append("Malformed wall boundary identifier")
+        component, kind, *_ = fields
         groups.setdefault(component, {"holes": []})
         if kind == "outer":
             groups[component]["outer"] = list(p.exterior.coords)
@@ -97,7 +109,11 @@ def verify_dxf(plan, source: Path):
     for hatch in doc.modelspace().query("HATCH"):
         if hatch.dxf.layer != "WALLS":
             continue
-        identifier = hatch.get_xdata(APPID)[0].value
+        try:
+            identifier = hatch.get_xdata(APPID)[0].value
+        except (ezdxf.DXFValueError, IndexError):
+            errors.append("Missing wall hatch identity")
+            continue
         if identifier in fill_ids:
             errors.append("Duplicate wall hatch identity")
         fill_ids.add(identifier)

@@ -1,0 +1,48 @@
+flowchart TB
+  U["Human / Studio / confirmed scope"] --> P["04/05 immutable ProblemSpec"]
+  P --> B["02 broker / 06 Coordinator / manifest + budget"]
+  B --> S["08 strategy / FCM / bounded solve H0-H5"]
+  S --> F{"Typed solve and fit outcome"}
+  F -->|draft available| K{"Structural integrity / representability"}
+  K -->|invalid data| B
+  K -->|valid data| C["05 stage / consistency / CAS candidate"]
+  F -->|scoped proof or UNKNOWN| B
+  F -->|unsupported or missing input| W["Clarification or qualified capability"]
+  W -->|resolved same or new confirmed P| P
+  W -->|unresolved| STOP["BLOCKED / PARTIAL / FAILED / CANCELLED"]
+  C --> FIT{"Physical and design fit"}
+  FIT -->|proven defect| R
+  FIT -->|missing evidence| W
+  FIT -->|valid within scope| E["08 internal evaluation / comparable ranking"]
+  E --> V["10 independent original-P verification"]
+  V --> G{"Independent verdict"}
+  G -->|FAIL| R["Typed repair R1/R2/R3 / same P / bounded"]
+  E -->|defect or exploratory hypothesis| R
+  R --> B
+  G -->|BLOCKED| W
+  G -->|PASS exact scope| Q{"Human selection and required professional review"}
+  Q -->|reject| B
+  Q -->|approve| A["Accepted design head"]
+  A -->|design-only deliverable| D["COMPLETED design scope"]
+  A -->|export requested| M["08 read-only mapping / loss / exact preview"]
+  M --> O{"Separate operation approval / fresh target state"}
+  O -->|denied or expired| STOP
+  O -->|approved| X["02 admitted external operation / 08 adapter"]
+  X --> Y["10 actual readback / required post checks"]
+  X -->|uncertain effect| Z["Fence and reconcile before retry"]
+  Y --> J{"Pre/post evidence / authorization / scope join"}
+  J -->|PASS| PUB["05 CAS publication manifest / 03 released output"]
+  J -->|FAIL or BLOCKED| Z
+  Z -->|known complete and fresh check reason| Y
+  Z -->|permanent failure or no new evidence| STOP
+  Z -->|known absent / safe compensation| M
+  Z -->|unsafe or unresolved| STOP
+  B -->|limits or no admissible action| STOP
+  B -->|runtime error without uncertain external effect| REC["Bounded checkpoint recovery"]
+  REC -->|valid checkpoint| B
+  REC -->|unrecoverable| STOP
+  E -.->|eligible non-holdout experience| L["07 candidate policy / separate qualification"]
+  L -.->|explicit approved version for future missions| B
+  H["Protected external LAB / no hidden answers"] -.->|blind input| P
+  PUB -.->|sealed evidence| H
+  STOP -.->|sealed terminal record| H

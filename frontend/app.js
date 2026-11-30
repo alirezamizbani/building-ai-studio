@@ -88,6 +88,7 @@ get("form").addEventListener("submit", async (event) => {
   if (!file) return;
   const current = resetAnalysis();
   get("submit").disabled = true;
+  if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:true}}));
   get("status").textContent = "در حال تحلیل…";
   try {
     if (file.size > 2000000) throw new Error("حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.");
@@ -155,7 +156,10 @@ get("form").addEventListener("submit", async (event) => {
     if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;
   } finally {
-    if (current === generation) get("submit").disabled = false;
+    if (current === generation) {
+      get("submit").disabled = false;
+      if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:false}}));
+    }
   }
 });
 

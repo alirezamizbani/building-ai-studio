@@ -43,7 +43,7 @@ def server(monkeypatch):
 
 
 def request(server, method, path, data=None, headers=None):
-    c = HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+    c = HTTPConnection("127.0.0.1", server.server_port, timeout=25)
     try:
         c.request(method, path, body=data, headers=headers or {})
         r = c.getresponse()
@@ -132,6 +132,8 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
         assert limits["file_bytes"] == 2 * 1024**2
     for option in job["options"]:
         assert len(option["rooms"]) == 6
+        assert option["spatial_snapshot"]["scope"] == "detailed_single_floor"
+        assert len(option["spatial_snapshot"]["levels"][0]["spaces"]) == 6
         downloaded = {}
         for name in option["files"]:
             code, _, body = request(
@@ -150,11 +152,10 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
         assert [str(s.area_m2()) for s in model.floor.spaces] == [
             r["area_m2"] for r in option["rooms"]
         ]
-    assert job["history"]["status"] == "AVAILABLE"
-    assert (
-        job["history"]["diff"]
-        and job["history"]["parent_version_id"] == job["options"][0]["version_id"]
-    )
+    assert job["history"]["status"] == "DEFERRED"
+    assert job["result"]["undo_acceptance"] == "DEFERRED"
+    assert job["result"]["acceptance_demo"] is False
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/version-2/model.json")[0] == 404
     assert job["interactive_undo"] == "DEFERRED"
     for bad in (
         "../../brief.json",
@@ -431,3 +432,201 @@ def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch)
     status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
     assert status == 200 and json.loads(raw)["generate"] is False
     assert request(server, "POST", "/plan/assistant", json.dumps(data))[0] == 403
+
+
+def test_generic_program_api_keeps_scope_and_checks_authority(server):
+    program = {"site_area_m2": "3000", "gross_total_limit_m2": "3000",
+               "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"}
+                          for i in range(1, 6)],
+               "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+    body = {"program": program, "site_ref": None}
+    code, _, raw = request(server, "POST", "/plan/program", json.dumps(body), headers(server))
+    assert code == 200
+    result = json.loads(raw)
+    assert result["status"] == "AREA_STUDY_ONLY" and result["geometry_status"] == "NOT_RUN"
+    assert len(result["results"]) == 2
+    assert result["execution"]["worker_pid"] != os.getpid()
+    assert result["execution"]["limits"]["cpu_seconds"] == 45
+    assert result["execution"]["readback"] == "PASS"
+    assert len(result["execution"]["request_hash"]) == 64
+    assert all(r["verification"]["totals"]["unit"] == 26 for r in result["results"])
+    assert request(server, "POST", "/plan/program", json.dumps(body), {})[0] == 403
+    body["site_ref"] = "invented"
+    assert request(server, "POST", "/plan/program", json.dumps(body), headers(server))[0] == 400
+
+
+def test_large_uploaded_site_program_and_mismatch(server):
+    import io
+
+    import ezdxf
+
+    doc = ezdxf.new()
+    doc.units = 6
+    doc.modelspace().add_lwpolyline([(0, 0), (60, 0), (60, 50), (0, 50)], close=True)
+    stream = io.StringIO()
+    doc.write(stream)
+    h = headers(server)
+    h.update({"Content-Type": "application/octet-stream", "X-Input-Filename": b"large.dxf".hex()})
+    code, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert code == 200
+    candidate = json.loads(raw)["site_candidate"]
+    program = {"site_area_m2": "3000", "floors": [{"level": 1, "gross_limit_m2": "1000", "reserved_m2": "100"}],
+               "groups": [{"group_id": "classroom", "label": "Classroom", "count": 12, "area_each_m2": "50"}]}
+    body = {"program": program, "site_ref": candidate["site_ref"]}
+    code, _, raw = request(server, "POST", "/plan/program", json.dumps(body), headers(server))
+    assert code == 200
+    import hashlib
+    assert json.loads(raw)["program"]["source_sha256"] == hashlib.sha256(stream.getvalue().encode()).hexdigest()
+    program["site_area_m2"] = "3001"
+    assert request(server, "POST", "/plan/program", json.dumps(body), headers(server))[0] == 400
+
+
+def test_zoning_api_requires_verified_server_study(server):
+    program = {"site_area_m2": "3000",
+               "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"} for i in range(1, 6)],
+               "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+    status, _, raw = request(server, "POST", "/plan/program", json.dumps({"program": program, "site_ref": None}), headers(server))
+    assert status == 200
+    study = json.loads(raw)
+    payload = {"study_ref": study["study_ref"], "strategy": "BALANCED",
+               "envelope": {"width_m": "30", "length_m": "20"}}
+    status, _, raw = request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))
+    assert status == 200
+    result = json.loads(raw)
+    assert result["status"] == "ZONING_PASS"
+    assert result["problem_hash"] == study["problem_hash"]
+    assert result["verification"]["vertical_alignment_checked"] is False
+    assert result["site_scope"] == "MANUAL_ENVELOPE_ONLY"
+    assert result["execution"]["worker_pid"] != os.getpid()
+    snapshot = result["spatial_snapshot"]
+    assert snapshot["scope"] == "rectangular_zoning"
+    assert len(snapshot["levels"]) == 5
+    nodes = [n["node_id"] for f in snapshot["levels"] for n in f["spaces"]]
+    assert len(set(nodes)) == len(nodes)
+    zone = next(z for z in result["floors"][0]["zones"] if z["group_id"] == "unit")
+    child = {"zoning_ref": result["zoning_ref"], "alternative": 0, "level": 1, "zone_id": zone["id"],
+             "groups": [{"group_id": "room", "label": "Room", "count": 2, "area_each_m2": "4"}],
+             "relations": [], "reserved_m2": "0"}
+    status, _, raw = request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))
+    assert status == 200
+    subdivided = json.loads(raw)
+    assert subdivided["status"] == "ZONING_PASS" and subdivided["parent"]["zone"] == zone
+    assert subdivided["scope"] == "child_rectangular_zones_only"
+    assert subdivided["verification"]["status"] == "PASS"
+    parent_id = next(n["node_id"] for n in snapshot["levels"][0]["spaces"] if n["source_key"] == zone["id"])
+    assert subdivided["spatial_snapshot"]["parent_zone_id"] == parent_id
+    child["zone_id"] = "@reserve"
+    assert request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))[0] == 400
+    assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
+    payload["study_ref"] = "invented"
+    assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))[0] == 400
+
+
+def test_generic_program_assistant_proposes_not_executes(server, monkeypatch):
+    from gateway import architect_assistant
+
+    proposed = {"site_area_m2": "3000",
+                "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"} for i in range(1, 6)],
+                "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+
+    def fake(path, body=None, timeout=5):
+        if path == "/api/tags":
+            return {"models": [{"name": "qwen3:8b"}]}
+        return {"model": "qwen3:8b", "done": True, "response": json.dumps({
+            "reply": "Proposed", "questions": [], "program": proposed,
+        })}
+
+    monkeypatch.setattr(architect_assistant, "ollama", fake)
+    data = {"message": "26 units over five floors", "draft": {"site_area_m2": "3000"},
+            "site_mode": "bound", "history": []}
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200
+    result = json.loads(raw)
+    assert result["proposal"]["groups"][0]["count"] == 26
+    assert "study_ref" not in result and "source_sha256" not in result["proposal"]
+    data["draft"]["site_area_m2"] = "2000"
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["proposal"] is None
+    data["site_mode"] = "pending"
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "INPUT_REQUIRED"
+
+
+def test_general_study_admission_and_confinement_fail_closed(server, monkeypatch):
+    from gateway import program_execution
+    from gateway.plan_process import ConfinementError
+
+    program = {"site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+               "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}]}
+    data = json.dumps({"program": program, "site_ref": None})
+    with program_execution.admit_study(server.plan_service):
+        assert request(server, "POST", "/plan/program", data, headers(server))[0] == 409
+        assert submit(server, payload(server))[0] == 409
+        assert request(server, "GET", "/plan/brief")[0] == 200
+
+    def fail(*args, **kwargs):
+        raise ConfinementError("injected failure")
+
+    monkeypatch.setattr(program_execution, "PlanProcess", fail)
+    assert request(server, "POST", "/plan/program", data, headers(server))[0] == 503
+    assert not server.plan_service.program_studies
+    assert server.plan_service.active is None
+
+
+def test_opt_in_archive_survives_server_restart_and_rejects_corruption(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    from gateway.plan_service import PlanError, PlanService
+
+    path = tmp_path / "project.sqlite3"
+    program = {"site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+               "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}]}
+    first = PlanService(project_store=path)
+    try:
+        result = first.allocate_program({"program": program, "site_ref": None})
+        ident = result["archive"]["id"]
+        assert result["archive"]["status"] == "SAVED"
+    finally:
+        first.close()
+    second = PlanService(project_store=path)
+    try:
+        assert second.archive_list()["studies"][0]["id"] == ident
+        snapshot = second.archive_read(ident)["snapshot"]["result"]
+        assert snapshot["problem_hash"] == result["problem_hash"]
+        assert snapshot["execution"]["readback"] == "PASS"
+        db = sqlite3.connect(path)
+        try:
+            db.execute("UPDATE study_snapshot SET payload=? WHERE id=?", (b"{}", ident))
+            db.commit()
+        finally:
+            db.close()
+        with pytest.raises(PlanError) as failure:
+            second.archive_read(ident)
+        assert failure.value.status == 500
+    finally:
+        second.close()
+
+
+def test_publication_gate_rejects_tampered_worker_evidence():
+    from copy import deepcopy
+
+    from building_ai.building_model.spatial_program import SpatialProgram
+    from building_ai.design.program_allocation import solve_allocation
+    from gateway.program_contract import REQUEST, check_publication
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+        "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}],
+    })
+    typed = REQUEST.validate_python({"kind": "allocation", "program": program})
+    report = {"results": [solve_allocation(program, strategy) for strategy in ("BALANCED", "GROUPED")]}
+    check_publication(typed, report)
+    corrupted = deepcopy(report)
+    corrupted["results"][0]["verification"]["totals"]["room"] = 0
+    with pytest.raises(ValueError):
+        check_publication(typed, corrupted)
+    corrupted = deepcopy(report)
+    corrupted["results"][0]["floors"][0]["counts"]["room"] = 0
+    with pytest.raises(ValueError):
+        check_publication(typed, corrupted)

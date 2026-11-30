@@ -13,6 +13,7 @@ from building_ai.building_model.plan import BuildingPlan
 from building_ai.verification.plan_check import verify_plan
 from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
+from building_ai.verification.verdict_adapter import validate_verdict_bundle
 
 
 def read(path):
@@ -54,6 +55,18 @@ def check_product(root):
             "model_digest": model.digest(),
         }
         if name.startswith("option-"):
+            index = int(name.split("-")[1])
+            record = next(r for r in run["options"] if r["option"] == index)
+            assert record["accepted"] is True
+            assert record["verification"] == {
+                "status": geometry["status"],
+                "model_digest": model.digest(),
+                "problem_hash": hashlib.sha256(active_brief.model_dump_json().encode()).hexdigest(),
+                "version_id": model.design_version.version_id,
+                "issues": geometry["issues"],
+                "dxf_errors": cad.get("errors", []),
+            }, "Candidate verification evidence does not match independent readback"
+            assert validate_verdict_bundle(record["verdict_bundle"], model, active_brief, folder, geometry, cad) == "PASS"
             models.append(model)
         checks.append(
             {

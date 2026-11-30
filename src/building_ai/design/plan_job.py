@@ -6,6 +6,7 @@ import json
 import os
 import time
 from html import escape
+from itertools import combinations
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -16,10 +17,12 @@ from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
 from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
+from building_ai.verification.verdict_adapter import build_verdict_bundle
 
 from .layout_strategy import select_layout_strategy
 from .plan_solver import solve
 from .portal_repair import repair_portal_defect
+from .search_identity import attempt_signature, search_signature
 
 
 def write_json(path, value):
@@ -66,11 +69,12 @@ def _publish(model, brief, directory):
     return True, checked, cad
 
 
-def run_job(brief: PlanBrief, output: Path):
+def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
     output.mkdir(parents=True, exist_ok=False)
     start = time.monotonic()
     write_json(output / "brief.json", brief.model_dump(mode="json"))
     accepted, results = [], []
+    verified_signatures = {}
     strategy = select_layout_strategy(brief)
     for index, family in enumerate(strategy["families"], 1):
         solver, model = solve(brief, family)
@@ -78,7 +82,9 @@ def run_job(brief: PlanBrief, output: Path):
             "option": index,
             "family": family,
             "solver": solver,
+            "attempt_key": attempt_signature(strategy["problem_hash"], family, brief.solve_seconds_per_family),
             "accepted": False,
+            "verification": {"status": "NOT_RUN", "issues": []},
         }
         if model is not None:
             initial = verify_plan(model, brief)
@@ -99,18 +105,66 @@ def run_job(brief: PlanBrief, output: Path):
                 accepted=passed,
                 geometry_status=checked["status"],
                 dxf_status=cad["status"] if cad else "NOT_EXPORTED",
+                verification={
+                    "status": checked["status"],
+                    "model_digest": model.digest(),
+                    "problem_hash": strategy["problem_hash"],
+                    "version_id": model.design_version.version_id,
+                    "issues": checked["issues"],
+                    "dxf_errors": cad.get("errors", []) if cad else [],
+                },
             )
-            if passed:
-                accepted.append(model)
+            bundle = build_verdict_bundle(model, brief, output / f"option-{index}", checked, cad)
+            record["verdict_bundle"] = bundle
+            signature = search_signature(model, strategy["problem_hash"])
+            record["search_signature"] = signature
+            if passed and bundle["status"] == "PASS":
+                if signature in verified_signatures:
+                    record.update(accepted=False, geometry_and_dxf_valid=True,
+                                  selection_status="VALID_REPEAT",
+                                  repeat_of=verified_signatures[signature])
+                else:
+                    verified_signatures[signature] = index
+                    accepted.append(model)
+            else:
+                record["accepted"] = False
         results.append(record)
+    if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
+        # Compare measured proxies across the complete independently valid pool.
+        # Preserve diversity first, then prefer nondominated candidates without
+        # inventing weights for incomparable architectural qualities.
+        pool_quality = review_layouts(accepted, brief)
+        nondominated = {m["model_digest"] for m in pool_quality["metrics"] if m["nondominated"]}
+        write_json(output / "search-quality.json", pool_quality)
+        for count in range(min(3, len(accepted)), 0, -1):
+            distinct = [group for group in combinations(accepted, count)
+                        if all(p["distinct"] for p in compare_options(group, brief)["pairs"])]
+            if distinct:
+                selected = min(distinct, key=lambda group: (
+                    -sum(model.digest() in nondominated for model in group),
+                    sum(abs(space.area_m2() - brief.rule(space.role).target_area_m2)
+                        for model in group for space in model.floor.spaces),
+                    tuple(model.family for model in group),
+                ))
+                break
+        selected_families = {model.family for model in selected}
+        for record in results:
+            if record["accepted"]:
+                record["geometry_and_dxf_valid"] = True
+                record["pool_nondominated"] = record["verification"]["model_digest"] in nondominated
+                record["accepted"] = record["family"] in selected_families
+                record["selection_status"] = "SELECTED" if record["accepted"] else "VALID_NOT_SELECTED"
+        accepted = list(selected)
     comparison = compare_options(accepted, brief)
     comparison["quality_review"] = review_layouts(accepted, brief)
     write_json(output / "comparison.json", comparison)
-    undo = {"status": "NOT_MET", "reason": "No accepted base version"}
+    undo = {"status": "DEFERRED", "reason": "Interactive revision is not implemented; no automatic sample edit"}
+    if acceptance_demo:
+        undo = {"status": "NOT_MET", "reason": "No accepted base version"}
     sample_edit = brief.rule("bedroom_a").min_area_m2 < 14 <= brief.rule("bedroom_a").max_area_m2
-    if accepted and not sample_edit:
+    if acceptance_demo and accepted and not sample_edit:
         undo = {"status": "NOT_APPLICABLE", "reason": "Sample edit is outside the active Brief"}
-    if accepted and sample_edit:
+    if acceptance_demo and accepted and sample_edit:
         original = accepted[0]
         payload = brief.model_dump(mode="json")
         for rule in payload["spaces"]:
@@ -160,7 +214,8 @@ def run_job(brief: PlanBrief, output: Path):
     )
     status = (
         "MVP_PASS"
-        if accepted and is_ci
+        if acceptance_demo and is_ci and comparison["three_options_acceptance"] == "PASS"
+        and undo["status"] == "PASS"
         else "LOCAL_GEOMETRY_PASS"
         if accepted
         else "INFEASIBLE"
@@ -178,10 +233,12 @@ def run_job(brief: PlanBrief, output: Path):
         "diversity_pairs": comparison["pairs"],
         "quality_review": comparison["quality_review"],
         "undo_acceptance": undo["status"],
+        "acceptance_demo": acceptance_demo,
+        "product_qualification": "INDEPENDENT_ACCEPTANCE_REQUIRED",
         "options": results,
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
-        "scope": "Three selected orthogonal spine families on the brief grid, not all possible architectural plans",
+        "scope": strategy["scope"],
         "acceptance_environment": "GitHub Actions"
         if is_ci
         else "local; MVP_PASS requires Actions evidence",
@@ -191,6 +248,7 @@ def run_job(brief: PlanBrief, output: Path):
         "resource_limits": {
             "solver_workers": 1,
             "seconds_per_family": brief.solve_seconds_per_family,
+            "max_solver_attempts": strategy["max_solver_attempts"],
         },
     }
     write_json(output / "run.json", run)
@@ -247,9 +305,10 @@ def main():
         required=True,
         help="New directory; existing output is never overwritten",
     )
+    parser.add_argument("--acceptance-demo", action="store_true", help="Run the explicit legacy version/undo acceptance fixture")
     args = parser.parse_args()
     brief = PlanBrief.model_validate_json(args.brief.read_text(encoding="utf-8"))
-    report = run_job(brief, args.output)
+    report = run_job(brief, args.output, acceptance_demo=args.acceptance_demo)
     print(json.dumps(report, indent=2))
     return 0 if report["accepted_plan_count"] else 2
 

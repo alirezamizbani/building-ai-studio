@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -17,8 +18,11 @@ from uuid import uuid4
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.plan import BuildingPlan
+from building_ai.building_model.spatial_snapshot import project_plan, project_zoning
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
 from gateway.plan_process import ConfinementError, PlanProcess
+from gateway.program_execution import StudyExecutionError, admit_study, execute_study
+from gateway.study_archive import ArchiveError, StudyArchive
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 65536
@@ -40,6 +44,19 @@ class PlanError(ValueError):
     def __init__(self, status, message):
         super().__init__(message)
         self.status = status
+
+
+def study_errors(method):
+    from functools import wraps
+
+    @wraps(method)
+    def wrapped(self, data):
+        try:
+            return method(self, data)
+        except StudyExecutionError as error:
+            raise PlanError(error.status, str(error)) from error
+
+    return wrapped
 
 
 def default_brief():
@@ -79,29 +96,199 @@ def validate(data):
 
 
 class PlanService:
-    def __init__(self):
+    def __init__(self, project_store=None):
+        self.archive = StudyArchive(project_store) if project_store is not None else None
         self.temp = tempfile.TemporaryDirectory(prefix="building-ai-plan-")
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
         self.jobs = {}
         self.site_refs = {}
+        self.program_studies = {}
+        self.zoning_studies = {}
         self.process = None
         self.active = None
         self.thread = None
+        self.study_thread = None
         self.closed = False
 
     def register_site(self, report):
         candidate = report.get("site_candidate")
-        if candidate is not None:
+        witness = report.get("evidence", {}).get("site_scale_witness", {})
+        if candidate is not None and witness.get("status") == "PASS" and witness.get("source_sha256") == report["source"]["sha256"]:
             with self.lock:
                 ref = uuid4().hex
                 binding = {k: copy.deepcopy(v) for k, v in candidate.items() if k != "status"}
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
-                self.site_refs[ref] = binding
+                self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
+
+    def _archive_study(self, kind, result, provenance):
+        if self.archive is None:
+            return {**result, "archive": {"status": "DISABLED"}}
+        try:
+            stored = self.archive.append(kind, {"result": result, "provenance": provenance})
+        except (ArchiveError, sqlite3.Error, ValueError, OSError) as error:
+            raise PlanError(500, "ذخیره مطالعه ناموفق بود؛ نتیجه جدید منتشر نشد.") from error
+        return {**result, "archive": {"status": "SAVED", **stored}}
+
+    def archive_list(self):
+        if self.archive is None:
+            return {"status": "DISABLED", "studies": []}
+        try:
+            return {"status": "READY", "studies": self.archive.recent()}
+        except (sqlite3.Error, OSError) as error:
+            raise PlanError(500, "خواندن تاریخچه ناموفق بود.") from error
+
+    def archive_read(self, ident):
+        if self.archive is None:
+            raise PlanError(404, "ذخیره‌سازی دائمی فعال نیست.")
+        try:
+            value = self.archive.read(ident)
+        except (ArchiveError, sqlite3.Error, ValueError, OSError) as error:
+            raise PlanError(500, "یکپارچگی یا نسخه مطالعه ذخیره‌شده معتبر نیست.") from error
+        if value is None:
+            raise PlanError(404, "مطالعه ذخیره‌شده پیدا نشد.")
+        return value
+
+    @study_errors
+    def allocate_program(self, data):
+        """Bounded first hierarchical slice, sharing the Studio admission lock."""
+        from building_ai.building_model.spatial_program import SpatialProgram
+        if not isinstance(data, dict) or set(data) != {"program", "site_ref"} or not isinstance(data["program"], dict):
+            raise PlanError(400, "برنامه فضایی معتبر نیست.")
+        draft = copy.deepcopy(data["program"])
+        if draft.get("source_sha256") is not None:
+            raise PlanError(400, "شاهد زمین باید از سرور تأیید شود.")
+        with admit_study(self):
+            ref = data["site_ref"]
+            if ref is not None:
+                stored = self.site_refs.get(ref) if isinstance(ref, str) else None
+                if stored is None:
+                    raise PlanError(400, "زمین تأییدشده پیدا نشد.")
+                binding, witness = stored
+                if witness.get("status") != "PASS":
+                    raise PlanError(400, "مقیاس زمین تأیید نشده است.")
+                area = Decimal(binding["width_m"]) * Decimal(binding["length_m"])
+                if Decimal(str(draft.get("site_area_m2"))) != area:
+                    raise PlanError(400, "مساحت با زمین تأییدشده متفاوت است.")
+                draft["source_sha256"] = binding["source_sha256"]
+            try:
+                program = SpatialProgram.model_validate(draft)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, "قیود برنامه فضایی یا ظرفیت طبقات معتبر نیست.") from error
+            if importlib.util.find_spec("ortools") is None:
+                raise PlanError(503, "موتور محلی CP-SAT در دسترس نیست.")
+            execution = execute_study(self, "allocation", program)
+            results = execution["results"]
+            study_ref = uuid4().hex
+            result = self._archive_study("allocation", {
+                "program": program.model_dump(mode="json"), "problem_hash": program.digest(),
+                "study_ref": study_ref, "results": results, "status": "AREA_STUDY_ONLY",
+                "geometry_status": "NOT_RUN", "execution": execution["execution"],
+            }, {"site": {"binding": binding, "witness": witness} if ref is not None else None})
+            self.program_studies[study_ref] = (program, copy.deepcopy(results), ref)
+            while len(self.program_studies) > 16:
+                del self.program_studies[next(iter(self.program_studies))]
+            return result
+
+    @study_errors
+    def zone_program(self, data):
+        """Realize one previously verified allocation; never accept client geometry."""
+        from building_ai.building_model.zoning import ZoningEnvelope
+
+        if (not isinstance(data, dict) or not {"study_ref", "strategy", "envelope"} <= data.keys()
+                or set(data) - {"study_ref", "strategy", "envelope", "allow_reallocation"}
+                or type(data.get("allow_reallocation", False)) is not bool):
+            raise PlanError(400, "درخواست جانمایی معتبر نیست.")
+        if not isinstance(data["study_ref"], str) or data["strategy"] not in ("BALANCED", "GROUPED"):
+            raise PlanError(400, "شناسه مطالعه یا راهبرد معتبر نیست.")
+        try:
+            envelope = ZoningEnvelope.model_validate(data["envelope"])
+        except (ValueError, TypeError, DecimalException, OverflowError) as error:
+            raise PlanError(400, "ابعاد محدوده جانمایی معتبر نیست؛ شبکه ۰٫۵ متر و ضلع ۱ تا ۱۰۰ متر.") from error
+        with admit_study(self):
+            study = self.program_studies.get(data["study_ref"])
+            if study is None:
+                raise PlanError(400, "مطالعه پیدا نشد؛ تخصیص را دوباره اجرا کنید.")
+            program, results, ref = study
+            allocation = next((r for r in results if r["strategy"] == data["strategy"] and r["status"] == "ALLOCATION_PASS"), None)
+            if allocation is None:
+                raise PlanError(400, "تخصیص پذیرفته‌شده برای این راهبرد وجود ندارد.")
+            if ref is not None:
+                stored = self.site_refs.get(ref)
+                if stored is None or stored[0]["source_sha256"] != program.source_sha256:
+                    raise PlanError(400, "شاهد زمین دیگر موجود نیست؛ فایل را دوباره تأیید کنید.")
+                binding = stored[0]
+                if envelope.width_m > Decimal(binding["width_m"]) or envelope.length_m > Decimal(binding["length_m"]):
+                    raise PlanError(400, "محدوده از ابعاد زمین تأییدشده بزرگ‌تر است.")
+            alternatives = [r for r in results if r["status"] == "ALLOCATION_PASS" and r is not allocation]
+            result = execute_study(self, "zoning", program, allocation=allocation, alternatives=alternatives,
+                                   envelope=envelope.model_dump(mode="json"),
+                                   allow_reallocation=data.get("allow_reallocation", False))
+            zoning_ref = None
+            if result["status"] == "ZONING_PASS":
+                zoning_ref = uuid4().hex
+                result["spatial_snapshot"] = project_zoning(program, result, identity_scope=data["study_ref"]).model_dump(mode="json")
+                for candidate in result.get("alternatives", []):
+                    candidate["spatial_snapshot"] = project_zoning(program, candidate, identity_scope=data["study_ref"]).model_dump(mode="json")
+            response = self._archive_study("zoning", {**result, "study_ref": data["study_ref"],
+                    "strategy": data["strategy"], "zoning_ref": zoning_ref,
+                    "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"},
+                    {"program": program.model_dump(mode="json"), "selected_allocation": allocation,
+                     "site": {"binding": binding, "witness": stored[1]} if ref is not None else None})
+            if zoning_ref is not None:
+                self.zoning_studies[zoning_ref] = (data["study_ref"], copy.deepcopy(result))
+                while len(self.zoning_studies) > 16:
+                    del self.zoning_studies[next(iter(self.zoning_studies))]
+            return response
+
+    @study_errors
+    def subdivide_zone(self, data):
+        """Derive a child program from one accepted parent rectangle."""
+        from building_ai.building_model.spatial_program import SpatialProgram
+        from building_ai.building_model.zoning import ZoningEnvelope
+
+        keys = {"zoning_ref", "alternative", "level", "zone_id", "groups", "relations", "reserved_m2"}
+        if not isinstance(data, dict) or set(data) != keys or not isinstance(data["zoning_ref"], str):
+            raise PlanError(400, "درخواست تقسیم فضای داخلی معتبر نیست.")
+        if type(data["alternative"]) is not int or type(data["level"]) is not int:
+            raise PlanError(400, "شناسه گزینه یا طبقه معتبر نیست.")
+        with admit_study(self):
+            stored = self.zoning_studies.get(data["zoning_ref"])
+            if stored is None or stored[0] not in self.program_studies:
+                raise PlanError(400, "جانمایی والد موجود نیست؛ دوباره اجرا کنید.")
+            result = stored[1]
+            alternatives = result.get("alternatives") or [result]
+            if not 0 <= data["alternative"] < len(alternatives):
+                raise PlanError(400, "گزینه والد معتبر نیست.")
+            candidate = alternatives[data["alternative"]]
+            floor = next((f for f in candidate["floors"] if f["level"] == data["level"]), None)
+            zone = next((z for z in floor["zones"] if z["id"] == data["zone_id"] and not z["group_id"].startswith("@")), None) if floor else None
+            if zone is None:
+                raise PlanError(400, "فضای قابل تقسیم در گزینه و طبقه انتخاب‌شده پیدا نشد.")
+            width, length = Decimal(zone["w"]) / 2, Decimal(zone["h"]) / 2
+            area = width * length
+            try:
+                program = SpatialProgram.model_validate({
+                    "site_area_m2": str(area), "floors": [{"level": 1, "gross_limit_m2": str(area),
+                    "reserved_m2": data["reserved_m2"]}], "groups": data["groups"], "relations": data["relations"],
+                })
+                envelope = ZoningEnvelope(width_m=width, length_m=length)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, "برنامه داخلی با ابعاد فضای والد سازگار نیست.") from error
+            child = execute_study(self, "child", program, envelope=envelope.model_dump(mode="json"))
+            parent = {"zoning_ref": data["zoning_ref"], "alternative": data["alternative"],
+                      "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"]}
+            if child["status"] == "ZONING_PASS":
+                parent_floor = next(f for f in candidate["spatial_snapshot"]["levels"] if f["level"] == data["level"])
+                parent_node = next(n for n in parent_floor["spaces"] if n["source_key"] == zone["id"])
+                child["spatial_snapshot"] = project_zoning(program, child, parent_zone_id=parent_node["node_id"]).model_dump(mode="json")
+            return self._archive_study("child", {**child, "parent": parent,
+                    "program": program.model_dump(mode="json"), "scope": "child_rectangular_zones_only",
+                    "architectural_plan": False}, {"parent_candidate": candidate})
 
     def submit(self, data):
         if not isinstance(data, dict):
@@ -110,14 +297,16 @@ class PlanService:
         ref = data.pop("site_ref", None)
         if data.get("site_binding") is not None:
             raise PlanError(400, "اتصال زمین فقط از شاهد معتبر سرور پذیرفته می‌شود.")
+        site_witness = None
         if ref is not None:
             if not isinstance(ref, str):
                 raise PlanError(400, "شناسه زمین معتبر نیست.")
             with self.lock:
-                binding = self.site_refs.get(ref)
-                if binding is None:
+                stored = self.site_refs.get(ref)
+                if stored is None:
                     raise PlanError(400, "زمین پیدا نشد؛ فایل را دوباره بررسی کنید.")
-                data["site_binding"] = copy.deepcopy(binding)
+                binding, site_witness = copy.deepcopy(stored)
+                data["site_binding"] = binding
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -155,6 +344,7 @@ class PlanService:
                 "transitions": ["QUEUED"],
                 "options": [],
                 "site_binding": brief.site_binding.model_dump(mode="json") if brief.site_binding else None,
+                "site_scale_witness": site_witness,
                 "history": {"status": "DEFERRED"},
                 "interactive_undo": "DEFERRED",
                 "error": None,
@@ -321,6 +511,7 @@ class PlanService:
                     "rooms": rooms,
                     "files": [f"{name}/{f}" for f in FILES],
                     "version_id": model.design_version.version_id,
+                    "spatial_snapshot": project_plan(model).model_dump(mode="json"),
                 }
             )
         history = {"status": "DEFERRED", "interactive_edit": "DEFERRED"}
@@ -376,7 +567,7 @@ class PlanService:
     def close(self):
         with self.lock:
             self.closed = True
-            process, worker = self.process, self.thread
+            process, worker = self.process, self.study_thread or self.thread
             if process and process.poll() is None:
                 try:
                     process.kill_tree()
@@ -384,4 +575,6 @@ class PlanService:
                     pass
         if worker:
             worker.join(timeout=5)
+            if worker.is_alive():
+                return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()

@@ -8,7 +8,6 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from building_ai.building_model.brief import PlanBrief
-from building_ai.building_model.history import ChangeSet
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.contracts.jobs import JobRecord
 from building_ai.verification.plan_check import verify_plan
@@ -74,17 +73,11 @@ def check(root):
             }
         )
     assert compare_options(models, brief)["three_options_acceptance"] == "PASS"
-    change = ChangeSet.model_validate(read(root / "downloads/changeset.json"))
-    edited = BuildingPlan.model_validate(read(root / "downloads/version-2-model.json"))
-    assert change == ChangeSet.between(models[0], edited)
-    assert list(change.differences) == read(root / "downloads/diff.json")
-    assert change.apply(models[0]) == edited
-    assert job["history"]["parent_version_id"] == models[0].design_version.version_id
-    assert job["history"]["version_id"] == edited.design_version.version_id
-    assert (
-        verify_dxf(edited, root / "downloads/version-2-plan.dxf")["status"]
-        == "DXF_PASS"
-    )
+    assert job["history"]["status"] == "DEFERRED"
+    assert job["result"]["acceptance_demo"] is False
+    assert job["result"]["undo_acceptance"] == "DEFERRED"
+    assert browser["no_implicit_sample_edit"] == "PASS"
+    assert not (root / "downloads/version-2-model.json").exists()
     for filename, status in (
         ("unknown-job.json", "UNKNOWN"),
         ("infeasible-job.json", "INFEASIBLE"),
@@ -132,7 +125,8 @@ def check(root):
         "checks": checks,
         "api_resource_tests_passed": len(cases),
         "api_resource_tests_skipped": 0,
-        "backend_sample_version_diff_view": "PASS",
+        "backend_sample_version_diff_view": "DEFERRED",
+        "no_implicit_sample_edit": "PASS",
         "interactive_edit": "DEFERRED",
         "interactive_undo": "DEFERRED",
         "unknown_infeasible_no_fake_views": "PASS",
@@ -148,7 +142,7 @@ def preview(root, report):
     images = [
         ("01-brief.png", "Brief واقعی کاربر"),
         ("02-three-plans.png", "سه پلان واقعی و دانلودها"),
-        ("03-version-diff.png", "نسخه و Diff متصل به Backend"),
+        ("03-version-diff.png", "وضعیت واقعی کنترل و تاریخچه"),
         ("04-invalid-brief.png", "رد Brief نامعتبر"),
         ("05-unknown.png", "UNKNOWN بدون پلان ساختگی"),
         ("06-infeasible.png", "INFEASIBLE بدون پلان ساختگی"),
