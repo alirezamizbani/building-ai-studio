@@ -221,11 +221,21 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator("#program-results .program-floor").first().waitFor();
   assert.equal(await page.locator("#program-results .program-floor").count(),10);
   await page.screenshot({path:path.join(out,"11-program-allocation.png"),fullPage:true});
+  await page.locator("#program-zoning").waitFor({state:"visible"});
+  await page.locator("#zoning-width").fill("8");await page.locator("#zoning-length").fill("8");
+  const zoning=page.waitForResponse(r=>r.url()===base+"/plan/program/zoning");
+  await page.locator("#zoning-run").click();const zoningResponse=await zoning;assert.equal(zoningResponse.status(),200);
+  const zoningData=await zoningResponse.json();assert.equal(zoningData.status,"ZONING_PASS");
+  await page.locator("#zoning-view").waitFor({state:"visible"});
+  assert.equal(await page.locator("#zoning-floor option").count(),5);
+  await page.locator("#zoning-floor").selectOption("3");assert.equal(await page.locator("#zoning-svg .zone-rect").count(),zoningData.floors[2].zones.length);
+  await page.screenshot({path:path.join(out,"12-program-zoning.png"),fullPage:true});
+  await page.locator("#program-total").fill("2999");assert.equal(await page.locator("#program-zoning").isVisible(),false);
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
