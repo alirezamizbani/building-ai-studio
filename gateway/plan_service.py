@@ -18,6 +18,7 @@ from uuid import uuid4
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.plan import BuildingPlan
+from building_ai.building_model.spatial_snapshot import project_plan, project_zoning
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
@@ -230,6 +231,9 @@ class PlanService:
             zoning_ref = None
             if result["status"] == "ZONING_PASS":
                 zoning_ref = uuid4().hex
+                result["spatial_snapshot"] = project_zoning(program, result).model_dump(mode="json")
+                for candidate in result.get("alternatives", []):
+                    candidate["spatial_snapshot"] = project_zoning(program, candidate).model_dump(mode="json")
             response = self._archive_study("zoning", {**result, "study_ref": data["study_ref"],
                     "strategy": data["strategy"], "zoning_ref": zoning_ref,
                     "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"},
@@ -278,6 +282,10 @@ class PlanService:
             child = execute_study(self, "child", program, envelope=envelope.model_dump(mode="json"))
             parent = {"zoning_ref": data["zoning_ref"], "alternative": data["alternative"],
                       "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"]}
+            if child["status"] == "ZONING_PASS":
+                parent_floor = next(f for f in candidate["spatial_snapshot"]["levels"] if f["level"] == data["level"])
+                parent_node = next(n for n in parent_floor["spaces"] if n["source_key"] == zone["id"])
+                child["spatial_snapshot"] = project_zoning(program, child, parent_zone_id=parent_node["node_id"]).model_dump(mode="json")
             return self._archive_study("child", {**child, "parent": parent,
                     "program": program.model_dump(mode="json"), "scope": "child_rectangular_zones_only",
                     "architectural_plan": False}, {"parent_candidate": candidate})
@@ -503,6 +511,7 @@ class PlanService:
                     "rooms": rooms,
                     "files": [f"{name}/{f}" for f in FILES],
                     "version_id": model.design_version.version_id,
+                    "spatial_snapshot": project_plan(model).model_dump(mode="json"),
                 }
             )
         history = {"status": "DEFERRED", "interactive_edit": "DEFERRED"}

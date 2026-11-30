@@ -132,6 +132,8 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
         assert limits["file_bytes"] == 2 * 1024**2
     for option in job["options"]:
         assert len(option["rooms"]) == 6
+        assert option["spatial_snapshot"]["scope"] == "detailed_single_floor"
+        assert len(option["spatial_snapshot"]["levels"][0]["spaces"]) == 6
         downloaded = {}
         for name in option["files"]:
             code, _, body = request(
@@ -496,6 +498,11 @@ def test_zoning_api_requires_verified_server_study(server):
     assert result["verification"]["vertical_alignment_checked"] is False
     assert result["site_scope"] == "MANUAL_ENVELOPE_ONLY"
     assert result["execution"]["worker_pid"] != os.getpid()
+    snapshot = result["spatial_snapshot"]
+    assert snapshot["scope"] == "rectangular_zoning"
+    assert len(snapshot["levels"]) == 5
+    nodes = [n["node_id"] for f in snapshot["levels"] for n in f["spaces"]]
+    assert len(set(nodes)) == len(nodes)
     zone = next(z for z in result["floors"][0]["zones"] if z["group_id"] == "unit")
     child = {"zoning_ref": result["zoning_ref"], "alternative": 0, "level": 1, "zone_id": zone["id"],
              "groups": [{"group_id": "room", "label": "Room", "count": 2, "area_each_m2": "4"}],
@@ -506,6 +513,8 @@ def test_zoning_api_requires_verified_server_study(server):
     assert subdivided["status"] == "ZONING_PASS" and subdivided["parent"]["zone"] == zone
     assert subdivided["scope"] == "child_rectangular_zones_only"
     assert subdivided["verification"]["status"] == "PASS"
+    parent_id = next(n["node_id"] for n in snapshot["levels"][0]["spaces"] if n["source_key"] == zone["id"])
+    assert subdivided["spatial_snapshot"]["parent_zone_id"] == parent_id
     child["zone_id"] = "@reserve"
     assert request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))[0] == 400
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
