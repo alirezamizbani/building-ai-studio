@@ -32,6 +32,7 @@ function resultContext(){
 }
 $("plan-form").addEventListener("input",resultContext);
 $("plan-form").addEventListener("change",resultContext);
+for(const id of ["width","length"])$(id).addEventListener("change",updateGenerate);
 function show(job){
  markStage(["QUEUED","RUNNING"].includes(job.state)?"search":["COMPLETED","NO_SOLUTION"].includes(job.state)?"verify":"input");
  $("job-status").textContent=`${job.state}${job.result?" · "+job.result.status:""}`;
@@ -272,7 +273,7 @@ function renderStrategy(job){
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"گزینه منتخب و معتبر":attempt.selection_status==="VALID_NOT_SELECTED"?"معتبر، خارج از مجموعه گزینه‌های منتخب":attempt.selection_status==="VALID_REPEAT"?"معتبر، تکرار طرح قبلی":"پذیرفته نشد";
   const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · ترمیم محدود موفق":attempt.repair?.status==="NOT_REPAIRED"?" · ترمیم ناموفق":"";
-  $("strategy-attempts").append(text("li",familyLabel(attempt.family)+" · "+status+" · "+attempt.solver.status+repair));
+  $("strategy-attempts").append(text("li",familyLabel(attempt.family)+" · "+status+" · "+attempt.solver.status+repair+(attempt.pool_nondominated?" · غیرمغلوب در معیارهای سنجیده‌شده":"")));
  }
  renderDiagnostics(r.options||[]);
  const table=document.createElement("table"),head=document.createElement("tr");

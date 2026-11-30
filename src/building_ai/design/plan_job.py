@@ -130,13 +130,18 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
                 record["accepted"] = False
         results.append(record)
     if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
-        # Select at most three independently valid, pairwise distinct options.
-        # Among equal-size sets, use explicit target-area error, not invented taste.
+        # Compare measured proxies across the complete independently valid pool.
+        # Preserve diversity first, then prefer nondominated candidates without
+        # inventing weights for incomparable architectural qualities.
+        pool_quality = review_layouts(accepted, brief)
+        nondominated = {m["model_digest"] for m in pool_quality["metrics"] if m["nondominated"]}
+        write_json(output / "search-quality.json", pool_quality)
         for count in range(min(3, len(accepted)), 0, -1):
             distinct = [group for group in combinations(accepted, count)
                         if all(p["distinct"] for p in compare_options(group, brief)["pairs"])]
             if distinct:
                 selected = min(distinct, key=lambda group: (
+                    -sum(model.digest() in nondominated for model in group),
                     sum(abs(space.area_m2() - brief.rule(space.role).target_area_m2)
                         for model in group for space in model.floor.spaces),
                     tuple(model.family for model in group),
@@ -146,6 +151,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         for record in results:
             if record["accepted"]:
                 record["geometry_and_dxf_valid"] = True
+                record["pool_nondominated"] = record["verification"]["model_digest"] in nondominated
                 record["accepted"] = record["family"] in selected_families
                 record["selection_status"] = "SELECTED" if record["accepted"] else "VALID_NOT_SELECTED"
         accepted = list(selected)
