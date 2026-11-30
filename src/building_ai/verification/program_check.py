@@ -1,0 +1,42 @@
+"""Independent exact accounting for the floor allocation profile."""
+
+from decimal import Decimal
+
+
+def verify_allocation(program, report):
+    errors = []
+    if report.get("problem_hash") != program.digest():
+        errors.append("PROBLEM_HASH_MISMATCH")
+    rows = report.get("floors", [])
+    if not isinstance(rows, list) or [r.get("level") for r in rows] != [f.level for f in program.floors]:
+        return {"status": "FAIL", "issues": [*errors, "LEVEL_MATRIX_MISMATCH"], "floors": []}
+    totals = {g.group_id: 0 for g in program.groups}
+    measures = []
+    gross = Decimal(0)
+    for f, row in zip(program.floors, rows, strict=True):
+        counts = row.get("counts")
+        if not isinstance(counts, dict) or counts.keys() != totals.keys():
+            return {"status": "FAIL", "issues": [*errors, "GROUP_MATRIX_MISMATCH"], "floors": []}
+        used = Decimal(0)
+        for g in program.groups:
+            n = counts[g.group_id]
+            if type(n) is not int or not 0 <= n <= g.count:
+                return {"status": "FAIL", "issues": [*errors, "INVALID_COUNT"], "floors": []}
+            if n and g.allowed_levels and f.level not in g.allowed_levels:
+                errors.append("LEVEL_RESTRICTION")
+            totals[g.group_id] += n
+            used += n * g.area_each_m2
+        occupied = used + f.reserved_m2
+        gross += occupied
+        if occupied > f.gross_limit_m2:
+            errors.append("FLOOR_CAPACITY_EXCEEDED")
+        measures.append({"level": f.level, "used_m2": str(used),
+                         "reserved_m2": str(f.reserved_m2), "gross_used_m2": str(occupied),
+                         "remaining_m2": str(f.gross_limit_m2 - occupied)})
+    if any(totals[g.group_id] != g.count for g in program.groups):
+        errors.append("GROUP_COUNT_MISMATCH")
+    if program.gross_total_limit_m2 is not None and gross > program.gross_total_limit_m2:
+        errors.append("TOTAL_GROSS_LIMIT_EXCEEDED")
+    return {"status": "FAIL" if errors else "PASS", "issues": errors,
+            "floors": measures, "totals": totals, "gross_used_m2": str(gross),
+            "scope": "area_budget_only", "geometry_checked": False}
