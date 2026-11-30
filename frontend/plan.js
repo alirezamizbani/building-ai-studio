@@ -337,7 +337,8 @@ function currentDraft(){
 }
 let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
 function assistantControls(){
- $("assistant-send").disabled=!assistantReady||assistantBusy||!template;
+ $("assistant-send").disabled=!assistantReady||assistantBusy||!template||programMode;
+ $("assistant-message").disabled=programMode;$("assistant-scope").hidden=!programMode;
  $("assistant-recheck").disabled=assistantBusy;
 }
 async function checkAssistant(){
@@ -357,7 +358,7 @@ function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=t
 $("assistant-recheck").addEventListener("click",checkAssistant);
 $("assistant-dismiss").addEventListener("click",clearProposal);
 $("assistant-form").addEventListener("submit",async event=>{
- event.preventDefault();if(!assistantReady||assistantBusy||!template)return;
+ event.preventDefault();if(!assistantReady||assistantBusy||!template||programMode)return;
  const message=$("assistant-message").value.trim();if(!message)return;
  clearProposal();const before=currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,history=conversation.slice();
  chatLine("user",message);$("assistant-message").value="";assistantBusy=true;assistantControls();
@@ -366,7 +367,7 @@ $("assistant-form").addEventListener("submit",async event=>{
   const result=await api("/plan/assistant",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,draft:before,site_mode:mode,history}),signal:AbortSignal.timeout(100000)});
   chatLine("assistant",result.reply);
   for(const question of result.questions)chatLine("assistant",question);
-  if(result.proposal){
+  if(result.proposal&&!programMode){
    assistantProposal={result,before:JSON.stringify(before),mode,ref,revision};
    const captions={width_m:"عرض زمین",length_m:"طول زمین",entry_x_m:"ورودی جنوب",layout_strategy:"راهبرد طراحی",min_area_m2:"حداقل مساحت",target_area_m2:"مساحت هدف",max_area_m2:"حداکثر مساحت",min_side_m:"حداقل ضلع",max_aspect:"حداکثر نسبت"};
    for(const [key,value] of Object.entries(result.updates)){
@@ -382,7 +383,7 @@ $("assistant-form").addEventListener("submit",async event=>{
  finally{assistantBusy=false;assistantControls();}
 });
 $("assistant-apply").addEventListener("click",()=>{
- if(!assistantProposal||polling||uploadBusy)return;
+ if(!assistantProposal||polling||programBusy||uploadBusy||programMode)return;
  const {result,before,mode,ref,revision}=assistantProposal;
  if(mode!==siteMode||ref!==siteRef||revision!==inputRevision||before!==JSON.stringify(currentDraft())){
   clearProposal();chatLine("assistant","اطلاعات پروژه تغییر کرده است؛ پیشنهاد تازه بگیرید.");return;
@@ -397,7 +398,8 @@ $("assistant-apply").addEventListener("click",()=>{
 checkAssistant();
 
 function setProgramMode(on){
- programMode=on;
+ if(programMode!==on)clearProposal();
+ programMode=on;assistantControls();
  $("mode-program").setAttribute("aria-pressed",String(on));$("mode-detail").setAttribute("aria-pressed",String(!on));
  $("program-panel").hidden=!on;$("detail-workspace").hidden=on;$("generate").hidden=on;
  $("design-controls").hidden=on;$("nav-constraints").href=on?"#program-panel":"#design-controls";
@@ -429,11 +431,12 @@ function addProgramGroup(label="",count="",area="",levels=""){
 }
 $("mode-program").addEventListener("click",()=>setProgramMode(true));$("mode-detail").addEventListener("click",()=>setProgramMode(false));
 $("program-add").addEventListener("click",()=>{if($("program-groups").children.length<40){addProgramGroup();markProgramStale();}});
-$("program-form").addEventListener("input",()=>{refreshRelationGroups();markProgramStale();});
+$("program-form").addEventListener("input",event=>{if(event.target.dataset.field==="label")refreshRelationGroups();markProgramStale();});
+$("program-levels").addEventListener("change",renderFloorOverrides);
 $("program-example").addEventListener("click",()=>{
  if(siteMode!=="bound")$("program-site").value="3000";
  $("program-levels").value="5";$("program-cap").value="600";$("program-reserve").value="60";$("program-total").value="3000";
- $("program-relations").replaceChildren();$("program-groups").replaceChildren();addProgramGroup("واحد مسکونی","26","90");markProgramStale();
+ $("program-floor-overrides").replaceChildren();renderFloorOverrides();$("program-relations").replaceChildren();$("program-groups").replaceChildren();addProgramGroup("واحد مسکونی","26","90");markProgramStale();
 });
 function refreshRelationGroups(){
  const groups=Array.from($("program-groups").children,(row,i)=>[row.dataset.groupId,row.querySelector('[data-field="label"]').value.trim()||"گروه "+(i+1)]);
@@ -455,6 +458,21 @@ $("program-add-relation").addEventListener("click",()=>{
  }
  const remove=text("button","حذف رابطه");remove.type="button";remove.addEventListener("click",()=>{row.remove();refreshRelationGroups();markProgramStale();});row.append(remove);$("program-relations").append(row);refreshRelationGroups();row.querySelector('[data-field="target"]').selectedIndex=1;markProgramStale();
 });
+function renderFloorOverrides(){
+ const root=$("program-floor-overrides"),levels=Number($("program-levels").value);
+ if(!Number.isInteger(levels)||levels<1||levels>30)return;
+ const saved=new Map(Array.from(root.children,row=>[row.dataset.level,Array.from(row.querySelectorAll("input"),i=>i.value)]));
+ root.replaceChildren();
+ for(let i=1;i<=levels;i++){
+  const row=document.createElement("div");row.className="program-floor-override";row.dataset.level=String(i);row.append(text("strong","طبقه "+i));
+  const old=saved.get(String(i))||[];
+  for(const [key,title,min,index] of [["cap","سقف زیربنا (m²)","0.01",0],["reserve","رزرو مشترک (m²)","0",1]]){
+   const label=text("label",title),input=document.createElement("input");input.type="number";input.min=min;input.max="100000";input.step="0.01";input.dataset.override=key;input.value=old[index]||"";input.placeholder="مقدار عمومی";label.append(input);row.append(label);
+  }
+  root.append(row);
+ }
+}
+renderFloorOverrides();
 addProgramGroup();
 function renderProgram(data){
  const root=$("program-results");root.replaceChildren();
@@ -477,13 +495,16 @@ function renderProgram(data){
 $("program-form").addEventListener("submit",async event=>{
  event.preventDefault();if(programBusy||polling||uploadBusy||siteMode==="pending"||!csrf)return;
  const levels=Number($("program-levels").value),cap=$("program-cap").value,reserve=$("program-reserve").value;
- const groups=Array.from($("program-groups").children,(row,i)=>{
+ const groups=Array.from($("program-groups").children,row=>{
   const get=k=>row.querySelector('[data-field="'+k+'"]').value.trim();
   return {group_id:row.dataset.groupId,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
  });
  const relations=Array.from($("program-relations").children,row=>({relation_id:row.dataset.relationId,source:row.querySelector('[data-field="source"]').value,target:row.querySelector('[data-field="target"]').value,kind:row.querySelector('[data-field="kind"]').value}));
  if(relations.some(r=>r.source===r.target)){$("program-status").textContent="دو گروه متفاوت برای هر رابطه انتخاب کنید.";return;}
- const draft={relations,site_area_m2:$("program-site").value,floors:Array.from({length:levels},(_,i)=>({level:i+1,gross_limit_m2:cap,reserved_m2:reserve})),groups,gross_total_limit_m2:$("program-total").value||null};
+ const overrides=new Map(Array.from($("program-floor-overrides").children,row=>[Number(row.dataset.level),row]));
+ const floors=Array.from({length:levels},(_,i)=>{const row=overrides.get(i+1);return {level:i+1,gross_limit_m2:row?.querySelector('[data-override="cap"]').value||cap,reserved_m2:row?.querySelector('[data-override="reserve"]').value||reserve};});
+ if(floors.some(f=>Number(f.reserved_m2)>=Number(f.gross_limit_m2)||Number(f.gross_limit_m2)>Number($("program-site").value))){$("program-status").textContent="سقف هر طبقه باید از رزرو آن بیشتر و از مساحت زمین بیشتر نباشد.";return;}
+ const draft={relations,site_area_m2:$("program-site").value,floors,groups,gross_total_limit_m2:$("program-total").value||null};
  programBusy=true;const revision=programRevision;updateGenerate();$("program-status").textContent="در حال حل و کنترل مستقل…";$("program-results").replaceChildren();
  try{
   const data=await api("/plan/program",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({program:draft,site_ref:siteMode==="bound"?siteRef:null})});
