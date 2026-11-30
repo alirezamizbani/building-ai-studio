@@ -209,3 +209,29 @@ def test_typed_verdict_binding_rejects_missing_duplicate_and_stale_evidence(tmp_
     (folder / "validation.json").write_text("{}")
     with pytest.raises(ValueError):
         validate_verdict_bundle(bundle, model, brief, folder, geometry, cad)
+
+
+def test_search_signature_separates_lineage_problem_and_access():
+    from building_ai.design.search_identity import search_signature
+    from building_ai.foundation.identifiers import new_uuid
+
+    brief = sample()
+    _, model = solve(brief, FAMILIES[0])
+    original = search_signature(model, model.brief_sha256)
+    version = model.design_version.model_copy(update={
+        "parent_version_id": model.design_version.version_id,
+        "version_id": new_uuid(),
+    })
+    child = model.model_copy(update={"design_version": version})
+    assert child.digest() != model.digest()
+    assert search_signature(child, model.brief_sha256) == original
+    assert search_signature(child, "0" * 64) != original
+    access = model.floor.accesses[0]
+    other = model.floor.spaces[0].element.element_id
+    if other in (access.relation.source_element_id, access.relation.target_element_id):
+        other = next(s.element.element_id for s in model.floor.spaces
+                     if s.element.element_id not in (access.relation.source_element_id, access.relation.target_element_id))
+    changed = access.model_copy(update={"relation": access.relation.model_copy(
+        update={"target_element_id": other})})
+    changed_floor = model.floor.model_copy(update={"accesses": (changed, *model.floor.accesses[1:])})
+    assert search_signature(model.model_copy(update={"floor": changed_floor}), model.brief_sha256) != original

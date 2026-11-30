@@ -22,6 +22,7 @@ from building_ai.verification.verdict_adapter import build_verdict_bundle
 from .layout_strategy import select_layout_strategy
 from .plan_solver import solve
 from .portal_repair import repair_portal_defect
+from .search_identity import attempt_signature, search_signature
 
 
 def write_json(path, value):
@@ -73,6 +74,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
     start = time.monotonic()
     write_json(output / "brief.json", brief.model_dump(mode="json"))
     accepted, results = [], []
+    verified_signatures = {}
     strategy = select_layout_strategy(brief)
     for index, family in enumerate(strategy["families"], 1):
         solver, model = solve(brief, family)
@@ -80,6 +82,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             "option": index,
             "family": family,
             "solver": solver,
+            "attempt_key": attempt_signature(strategy["problem_hash"], family, brief.solve_seconds_per_family),
             "accepted": False,
             "verification": {"status": "NOT_RUN", "issues": []},
         }
@@ -113,8 +116,16 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             )
             bundle = build_verdict_bundle(model, brief, output / f"option-{index}", checked, cad)
             record["verdict_bundle"] = bundle
+            signature = search_signature(model, strategy["problem_hash"])
+            record["search_signature"] = signature
             if passed and bundle["status"] == "PASS":
-                accepted.append(model)
+                if signature in verified_signatures:
+                    record.update(accepted=False, geometry_and_dxf_valid=True,
+                                  selection_status="VALID_REPEAT",
+                                  repeat_of=verified_signatures[signature])
+                else:
+                    verified_signatures[signature] = index
+                    accepted.append(model)
             else:
                 record["accepted"] = False
         results.append(record)
