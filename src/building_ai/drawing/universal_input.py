@@ -11,6 +11,8 @@ from unicodedata import category
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
+from .site_scale_witness import inspect_scale_witness
+
 MAX_BYTES = 2_000_000
 SUPPORTED = {
     ".dxf": "DXF geometry",
@@ -165,7 +167,10 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator):
             analysis = json.loads(outputs["dxf-analysis.json"])["analysis"]
             report["evidence"] = {"modelspace_entity_count": analysis["modelspace_entity_count"],
                                   "drawing_units": analysis["drawing_units"]}
-            report["site_candidate"] = _site_candidate(analysis)
+            candidate = _site_candidate(analysis)
+            witness = inspect_scale_witness(data, candidate)
+            report["evidence"]["site_scale_witness"] = witness
+            report["site_candidate"] = candidate if witness["status"] == "PASS" else None
         elif ext == ".json":
             value = json.loads(data, parse_constant=_reject_constant)
             report["evidence"] = {"json_type": type(value).__name__,

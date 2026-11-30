@@ -92,12 +92,13 @@ class PlanService:
 
     def register_site(self, report):
         candidate = report.get("site_candidate")
-        if candidate is not None:
+        witness = report.get("evidence", {}).get("site_scale_witness", {})
+        if candidate is not None and witness.get("status") == "PASS" and witness.get("source_sha256") == report["source"]["sha256"]:
             with self.lock:
                 ref = uuid4().hex
                 binding = {k: copy.deepcopy(v) for k, v in candidate.items() if k != "status"}
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
-                self.site_refs[ref] = binding
+                self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
@@ -110,14 +111,16 @@ class PlanService:
         ref = data.pop("site_ref", None)
         if data.get("site_binding") is not None:
             raise PlanError(400, "اتصال زمین فقط از شاهد معتبر سرور پذیرفته می‌شود.")
+        site_witness = None
         if ref is not None:
             if not isinstance(ref, str):
                 raise PlanError(400, "شناسه زمین معتبر نیست.")
             with self.lock:
-                binding = self.site_refs.get(ref)
-                if binding is None:
+                stored = self.site_refs.get(ref)
+                if stored is None:
                     raise PlanError(400, "زمین پیدا نشد؛ فایل را دوباره بررسی کنید.")
-                data["site_binding"] = copy.deepcopy(binding)
+                binding, site_witness = copy.deepcopy(stored)
+                data["site_binding"] = binding
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -155,6 +158,7 @@ class PlanService:
                 "transitions": ["QUEUED"],
                 "options": [],
                 "site_binding": brief.site_binding.model_dump(mode="json") if brief.site_binding else None,
+                "site_scale_witness": site_witness,
                 "history": {"status": "DEFERRED"},
                 "interactive_undo": "DEFERRED",
                 "error": None,
