@@ -29,7 +29,7 @@ def verify_allocation(program, report):
             used += n * g.area_each_m2
         for relation in program.relations:
             a, b = counts[relation.source] > 0, counts[relation.target] > 0
-            invalid = (a and not b if relation.kind == "REQUIRES_SAME_LEVEL" else a and b)
+            invalid = (a and not b if relation.kind in {"REQUIRES_SAME_LEVEL", "REQUIRES_ADJACENCY"} else a and b)
             if invalid:
                 errors.append("FLOOR_RELATION_VIOLATION")
                 relation_failures.append({"relation_id": relation.relation_id, "level": f.level})

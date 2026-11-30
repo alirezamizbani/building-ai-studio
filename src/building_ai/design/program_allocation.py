@@ -30,7 +30,7 @@ def solve_allocation(program: SpatialProgram, strategy: str = "BALANCED"):
         for f in floors:
             a = presence[relation.source, f.level]
             b = presence[relation.target, f.level]
-            if relation.kind == "REQUIRES_SAME_LEVEL":
+            if relation.kind in {"REQUIRES_SAME_LEVEL", "REQUIRES_ADJACENCY"}:
                 model.Add(a <= b)
             else:
                 model.Add(a + b <= 1)

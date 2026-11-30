@@ -34,12 +34,12 @@ class SpaceGroup(FrozenModel):
 
 
 class FloorRelation(FrozenModel):
-    """Group presence on a level, not geometric adjacency or access."""
+    """Directional group presence or positive-length boundary contact, never access."""
 
     relation_id: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
     source: str
     target: str
-    kind: Literal["REQUIRES_SAME_LEVEL", "SEPARATE_LEVELS"]
+    kind: Literal["REQUIRES_SAME_LEVEL", "SEPARATE_LEVELS", "REQUIRES_ADJACENCY"]
 
 
 class SpatialProgram(FrozenModel):

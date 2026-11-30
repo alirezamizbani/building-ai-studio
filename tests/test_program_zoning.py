@@ -75,3 +75,29 @@ def test_explicit_vertical_core_reservation_and_independent_alignment():
     assert "CORE_ALIGNMENT_MISMATCH" in verify_zoning(program, allocation, envelope, bad)["issues"]
     excessive = ZoningEnvelope(width_m="30", length_m="20", core={"width_m": "10", "length_m": "7"})
     assert solve_zoning(program, allocation, excessive)["reason"] == "CORE_RESERVE_EXCEEDED"
+
+
+def test_required_adjacency_is_geometric_not_only_same_level():
+    pytest.importorskip("ortools")
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100",
+        "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+        "groups": [{"group_id": "class", "label": "Class", "count": 2, "area_each_m2": "16"},
+                   {"group_id": "service", "label": "Service", "count": 1, "area_each_m2": "9"}],
+        "relations": [{"relation_id": "adj", "source": "class", "target": "service",
+                       "kind": "REQUIRES_ADJACENCY"}],
+    })
+    allocation = solve_allocation(program)
+    envelope = ZoningEnvelope(width_m="10", length_m="10")
+    result = solve_zoning(program, allocation, envelope)
+    assert result["status"] == "ZONING_PASS"
+    assert result["verification"]["adjacency_checked"]
+    bad = deepcopy(result)
+    by_id = {z["id"]: z for z in bad["floors"][0]["zones"]}
+    by_id["class:1"].update(x=0, y=0, w=8, h=8)
+    by_id["class:2"].update(x=0, y=10, w=8, h=8)
+    by_id["service:1"].update(x=14, y=14, w=6, h=6)
+    checked = verify_zoning(program, allocation, envelope, bad)
+    assert "REQUIRED_ADJACENCY_MISSING" in checked["issues"]
+    assert "ZONE_OVERLAP" not in checked["issues"]
+    assert len(checked["adjacency_failures"]) == 2
