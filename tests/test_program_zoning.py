@@ -101,3 +101,23 @@ def test_required_adjacency_is_geometric_not_only_same_level():
     assert "REQUIRED_ADJACENCY_MISSING" in checked["issues"]
     assert "ZONE_OVERLAP" not in checked["issues"]
     assert len(checked["adjacency_failures"]) == 2
+
+
+def test_core_strategy_search_keeps_same_problem_and_verified_distinct_geometry():
+    pytest.importorskip("ortools")
+    from building_ai.design.program_zoning import search_zoning
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100",
+        "floors": [{"level": i, "gross_limit_m2": "100", "reserved_m2": "4"} for i in (1, 2)],
+        "groups": [{"group_id": "space", "label": "Space", "count": 2, "area_each_m2": "16"}],
+    })
+    allocation = solve_allocation(program)
+    envelope = ZoningEnvelope(width_m="10", length_m="10", core={"width_m": "2", "length_m": "2"})
+    result = search_zoning(program, allocation, envelope)
+    assert result["status"] == "ZONING_PASS"
+    assert len(result["alternatives"]) == 3
+    assert {a["core_anchor"] for a in result["alternatives"]} == {"CENTER", "WEST", "NORTH"}
+    for candidate in result["alternatives"]:
+        assert verify_zoning(program, allocation, envelope, candidate)["status"] == "PASS"
+        assert candidate["problem_hash"] == program.digest()

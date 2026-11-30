@@ -147,7 +147,7 @@ class PlanService:
     def zone_program(self, data):
         """Realize one previously verified allocation; never accept client geometry."""
         from building_ai.building_model.zoning import ZoningEnvelope
-        from building_ai.design.program_zoning import solve_zoning
+        from building_ai.design.program_zoning import search_zoning
 
         if not isinstance(data, dict) or set(data) != {"study_ref", "strategy", "envelope"}:
             raise PlanError(400, "درخواست جانمایی معتبر نیست.")
@@ -174,7 +174,7 @@ class PlanService:
                 binding = stored[0]
                 if envelope.width_m > Decimal(binding["width_m"]) or envelope.length_m > Decimal(binding["length_m"]):
                     raise PlanError(400, "محدوده از ابعاد زمین تأییدشده بزرگ‌تر است.")
-            result = solve_zoning(program, allocation, envelope)
+            result = search_zoning(program, allocation, envelope)
             return {**result, "study_ref": data["study_ref"], "strategy": data["strategy"],
                     "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"}
 

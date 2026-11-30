@@ -1,4 +1,6 @@
 """H3 bounded rectangle realization from an independently accepted allocation."""
+from time import monotonic
+
 from building_ai.verification.program_check import verify_allocation
 from building_ai.verification.zoning_check import expected_instances, verify_zoning
 
@@ -20,7 +22,7 @@ def _require_contact(model, source, target, tag):
     return choices
 
 
-def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds_per_floor=1.0):
+def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds_per_floor=1.0, deadline=None):
     from ortools.sat.python import cp_model
 
     report = {"problem_hash": program.digest(), "envelope": envelope.model_dump(mode="json"),
@@ -41,6 +43,8 @@ def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds
     report["core_anchor"] = core_anchor if envelope.core else None
     completed = []
     for f in program.floors:
+        if deadline is not None and monotonic() >= deadline:
+            return {**report, "status": "UNKNOWN", "reason": "SEARCH_BUDGET_EXHAUSTED", "failed_level": f.level}
         model = cp_model.CpModel()
         entries = expected_instances(program, allocation, f.level, envelope)
         variables = {}
@@ -91,7 +95,7 @@ def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds
         solver = cp_model.CpSolver()
         solver.parameters.num_search_workers = 1
         solver.parameters.random_seed = 0
-        solver.parameters.max_time_in_seconds = seconds_per_floor
+        solver.parameters.max_time_in_seconds = seconds_per_floor if deadline is None else min(seconds_per_floor, max(0.001, deadline - monotonic()))
         status = solver.Solve(model)
         report["attempts"].append({"level": f.level, "solver_status": solver.StatusName(status)})
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -107,3 +111,45 @@ def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds
     if report["status"] != "ZONING_PASS":
         report["floors"] = []
     return report
+
+
+def _zone_signature(report):
+    return tuple((f["level"], tuple(sorted((z["group_id"], z["x"], z["y"], z["w"], z["h"])
+                                           for z in f["zones"]))) for f in report["floors"])
+
+
+def search_zoning(program, allocation, envelope):
+    """Bounded same-problem strategy exploration, not a general repair loop."""
+    if envelope.core is None:
+        return solve_zoning(program, allocation, envelope)
+    deadline = monotonic() + 10.0
+    accepted, trace, signatures = [], [], set()
+    first_failure = None
+    for anchor in ("CENTER", "WEST", "NORTH"):
+        if monotonic() >= deadline:
+            trace.append({"anchor": anchor, "status": "NOT_RUN", "reason": "SEARCH_BUDGET_EXHAUSTED"})
+            continue
+        result = solve_zoning(program, allocation, envelope, core_anchor=anchor,
+                              seconds_per_floor=0.75, deadline=deadline)
+        attempt = {"anchor": anchor, "status": result["status"], "reason": result.get("reason")}
+        if result["status"] == "ZONING_PASS":
+            signature = _zone_signature(result)
+            if signature in signatures:
+                attempt["status"] = "VALID_REPEAT"
+            else:
+                signatures.add(signature)
+                result["metrics"] = {"sum_zone_perimeter_m": sum(
+                    z["w"] + z["h"] for f in result["floors"] for z in f["zones"]),
+                    "scope": "rectangular_zone_boundary_length_only"}
+                accepted.append(result)
+        elif first_failure is None:
+            first_failure = result
+        trace.append(attempt)
+    if not accepted:
+        result = dict(first_failure or solve_zoning(program, allocation, envelope, deadline=deadline))
+        if any(a["status"] in {"UNKNOWN", "NOT_RUN"} for a in trace):
+            result.update(status="UNKNOWN", reason="SEARCH_BUDGET_EXHAUSTED")
+        result.update(search_trace=trace, alternatives=[])
+        return result
+    accepted.sort(key=lambda r: (r["metrics"]["sum_zone_perimeter_m"], r["core_anchor"]))
+    return {**accepted[0], "search_trace": trace, "alternatives": accepted}
