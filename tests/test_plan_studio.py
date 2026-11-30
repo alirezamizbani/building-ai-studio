@@ -506,3 +506,33 @@ def test_zoning_api_requires_verified_server_study(server):
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
     payload["study_ref"] = "invented"
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))[0] == 400
+
+
+def test_generic_program_assistant_proposes_not_executes(server, monkeypatch):
+    from gateway import architect_assistant
+
+    proposed = {"site_area_m2": "3000",
+                "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"} for i in range(1, 6)],
+                "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+
+    def fake(path, body=None, timeout=5):
+        if path == "/api/tags":
+            return {"models": [{"name": "qwen3:8b"}]}
+        return {"model": "qwen3:8b", "done": True, "response": json.dumps({
+            "reply": "Proposed", "questions": [], "program": proposed,
+        })}
+
+    monkeypatch.setattr(architect_assistant, "ollama", fake)
+    data = {"message": "26 units over five floors", "draft": {"site_area_m2": "3000"},
+            "site_mode": "bound", "history": []}
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200
+    result = json.loads(raw)
+    assert result["proposal"]["groups"][0]["count"] == 26
+    assert "study_ref" not in result and "source_sha256" not in result["proposal"]
+    data["draft"]["site_area_m2"] = "2000"
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["proposal"] is None
+    data["site_mode"] = "pending"
+    code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "INPUT_REQUIRED"

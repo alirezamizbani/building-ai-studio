@@ -135,7 +135,8 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             is_program = plans is not None and self.path == "/plan/program"
             is_zoning = plans is not None and self.path == "/plan/program/zoning"
             is_child = plans is not None and self.path == "/plan/program/subdivide"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child:
+            is_program_assistant = plans is not None and self.path == "/plan/program/assistant"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -160,7 +161,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan or is_assistant or is_program or is_zoning or is_child:
+            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -178,6 +179,10 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                         from .architect_assistant import propose
 
                         self._json(200, propose(payload))
+                    elif is_program_assistant:
+                        from .architect_assistant import propose_program
+
+                        self._json(200, propose_program(payload))
                     elif is_program:
                         self._json(200, plans.allocate_program(payload))
                     elif is_zoning:
