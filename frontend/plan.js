@@ -337,8 +337,8 @@ function currentDraft(){
 }
 let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
 function assistantControls(){
- $("assistant-send").disabled=!assistantReady||assistantBusy||!template||programMode;
- $("assistant-message").disabled=programMode;$("assistant-scope").hidden=!programMode;
+ $("assistant-send").disabled=!assistantReady||assistantBusy||!template;
+ $("assistant-message").disabled=false;$("assistant-scope").hidden=!programMode;
  $("assistant-recheck").disabled=assistantBusy;
 }
 async function checkAssistant(){
@@ -358,16 +358,24 @@ function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=t
 $("assistant-recheck").addEventListener("click",checkAssistant);
 $("assistant-dismiss").addEventListener("click",clearProposal);
 $("assistant-form").addEventListener("submit",async event=>{
- event.preventDefault();if(!assistantReady||assistantBusy||!template||programMode)return;
+ event.preventDefault();if(!assistantReady||assistantBusy||!template)return;
  const message=$("assistant-message").value.trim();if(!message)return;
- clearProposal();const before=currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,history=conversation.slice();
+ clearProposal();const isProgram=programMode,before=isProgram?readProgramDraft():currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,programRev=programRevision,history=conversation.slice();
  chatLine("user",message);$("assistant-message").value="";assistantBusy=true;assistantControls();
  $("assistant-status").textContent="در حال فهم خواسته با Qwen محلی…";
  try{
-  const result=await api("/plan/assistant",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,draft:before,site_mode:mode,history}),signal:AbortSignal.timeout(100000)});
+  const result=await api(isProgram?"/plan/program/assistant":"/plan/assistant",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,draft:before,site_mode:mode,history}),signal:AbortSignal.timeout(100000)});
   chatLine("assistant",result.reply);
   for(const question of result.questions)chatLine("assistant",question);
-  if(result.proposal&&!programMode){
+  if(result.proposal&&isProgram&&programMode&&programRev===programRevision&&revision===inputRevision&&mode===siteMode&&ref===siteRef){
+   assistantProposal={result,before:JSON.stringify(before),mode,ref,revision,programRev,isProgram:true};
+   const p=result.proposal;$("assistant-changes").append(text("li","زمین "+p.site_area_m2+" m² · "+p.floors.length+" طبقه"));
+   for(const f of p.floors)$("assistant-changes").append(text("li","طبقه "+f.level+" · سقف "+f.gross_limit_m2+" · رزرو "+f.reserved_m2+" m²"));
+   for(const g of p.groups)$("assistant-changes").append(text("li",g.label+" × "+g.count+" · "+g.area_each_m2+" m²"+(g.allowed_levels.length?" · طبقات "+g.allowed_levels.join("، "):"")));
+   for(const r of p.relations)$("assistant-changes").append(text("li",p.groups.find(g=>g.group_id===r.source).label+" → "+p.groups.find(g=>g.group_id===r.target).label+" · "+({REQUIRES_SAME_LEVEL:"همراه",SEPARATE_LEVELS:"جدا",REQUIRES_ADJACENCY:"مجاور"}[r.kind])));
+   if(p.gross_total_limit_m2)$("assistant-changes").append(text("li","سقف کل "+p.gross_total_limit_m2+" m²"));
+   $("assistant-apply").textContent="تأیید و انتقال برنامه";$("assistant-proposal").hidden=false;
+  }else if(result.proposal&&!isProgram&&!programMode){
    assistantProposal={result,before:JSON.stringify(before),mode,ref,revision};
    const captions={width_m:"عرض زمین",length_m:"طول زمین",entry_x_m:"ورودی جنوب",layout_strategy:"راهبرد طراحی",min_area_m2:"حداقل مساحت",target_area_m2:"مساحت هدف",max_area_m2:"حداکثر مساحت",min_side_m:"حداقل ضلع",max_aspect:"حداکثر نسبت"};
    for(const [key,value] of Object.entries(result.updates)){
@@ -383,8 +391,13 @@ $("assistant-form").addEventListener("submit",async event=>{
  finally{assistantBusy=false;assistantControls();}
 });
 $("assistant-apply").addEventListener("click",()=>{
- if(!assistantProposal||polling||programBusy||uploadBusy||programMode)return;
- const {result,before,mode,ref,revision}=assistantProposal;
+ if(!assistantProposal||polling||programBusy||uploadBusy)return;
+ const {result,before,mode,ref,revision,isProgram,programRev}=assistantProposal;
+ if(isProgram){
+  if(!programMode||mode!==siteMode||ref!==siteRef||revision!==inputRevision||programRev!==programRevision||before!==JSON.stringify(readProgramDraft())){clearProposal();chatLine("assistant","برنامه تغییر کرده؛ پیشنهاد تازه بگیرید.");return;}
+  applyProgramDraft(result.proposal);clearProposal();chatLine("assistant","برنامه به فرم منتقل شد؛ قبل از اجرای تخصیص مرور کنید.");return;
+ }
+ if(programMode)return;
  if(mode!==siteMode||ref!==siteRef||revision!==inputRevision||before!==JSON.stringify(currentDraft())){
   clearProposal();chatLine("assistant","اطلاعات پروژه تغییر کرده است؛ پیشنهاد تازه بگیرید.");return;
  }
@@ -498,19 +511,32 @@ function renderProgram(data){
   section.append(text("p","مجموع زیربنای بودجه‌بندی‌شده: "+result.verification.gross_used_m2+" m²"));root.append(section);
  }
 }
-$("program-form").addEventListener("submit",async event=>{
- event.preventDefault();if(programBusy||polling||uploadBusy||siteMode==="pending"||!csrf)return;
+function readProgramDraft(){
  const levels=Number($("program-levels").value),cap=$("program-cap").value,reserve=$("program-reserve").value;
  const groups=Array.from($("program-groups").children,row=>{
   const get=k=>row.querySelector('[data-field="'+k+'"]').value.trim();
   return {group_id:row.dataset.groupId,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
  });
  const relations=Array.from($("program-relations").children,row=>({relation_id:row.dataset.relationId,source:row.querySelector('[data-field="source"]').value,target:row.querySelector('[data-field="target"]').value,kind:row.querySelector('[data-field="kind"]').value}));
- if(relations.some(r=>r.source===r.target)){$("program-status").textContent="دو گروه متفاوت برای هر رابطه انتخاب کنید.";return;}
  const overrides=new Map(Array.from($("program-floor-overrides").children,row=>[Number(row.dataset.level),row]));
  const floors=Array.from({length:levels},(_,i)=>{const row=overrides.get(i+1);return {level:i+1,gross_limit_m2:row?.querySelector('[data-override="cap"]').value||cap,reserved_m2:row?.querySelector('[data-override="reserve"]').value||reserve};});
- if(floors.some(f=>Number(f.reserved_m2)>=Number(f.gross_limit_m2)||Number(f.gross_limit_m2)>Number($("program-site").value))){$("program-status").textContent="سقف هر طبقه باید از رزرو آن بیشتر و از مساحت زمین بیشتر نباشد.";return;}
- const draft={relations,site_area_m2:$("program-site").value,floors,groups,gross_total_limit_m2:$("program-total").value||null};
+ return {relations,site_area_m2:$("program-site").value,floors,groups,gross_total_limit_m2:$("program-total").value||null};
+}
+function applyProgramDraft(p){
+ if(siteMode!=="bound")$("program-site").value=p.site_area_m2;
+ $("program-levels").value=p.floors.length;$("program-cap").value=p.floors[0].gross_limit_m2;$("program-reserve").value=p.floors[0].reserved_m2;$("program-total").value=p.gross_total_limit_m2||"";
+ $("program-floor-overrides").replaceChildren();renderFloorOverrides();
+ for(const f of p.floors){const row=$("program-floor-overrides").querySelector(`[data-level="${f.level}"]`);row.querySelector('[data-override="cap"]').value=f.gross_limit_m2;row.querySelector('[data-override="reserve"]').value=f.reserved_m2;}
+ $("program-relations").replaceChildren();$("program-groups").replaceChildren();const ids=new Map();
+ for(const g of p.groups){addProgramGroup(g.label,String(g.count),g.area_each_m2,g.allowed_levels.join(","));ids.set(g.group_id,$("program-groups").lastElementChild.dataset.groupId);}
+ for(const r of p.relations){$("program-add-relation").click();const row=$("program-relations").lastElementChild;row.querySelector('[data-field="source"]').value=ids.get(r.source);row.querySelector('[data-field="target"]').value=ids.get(r.target);row.querySelector('[data-field="kind"]').value=r.kind;}
+ $("program-edit").open=true;markProgramStale();$("program-panel").scrollIntoView({block:"start"});
+}
+$("program-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(programBusy||polling||uploadBusy||siteMode==="pending"||!csrf)return;
+ const draft=readProgramDraft();
+ if(draft.relations.some(r=>r.source===r.target)){$("program-status").textContent="دو گروه متفاوت برای هر رابطه انتخاب کنید.";return;}
+ if(draft.floors.some(f=>Number(f.reserved_m2)>=Number(f.gross_limit_m2)||Number(f.gross_limit_m2)>Number(draft.site_area_m2))){$("program-status").textContent="سقف هر طبقه باید از رزرو آن بیشتر و از مساحت زمین بیشتر نباشد.";return;}
  programStudy=null;zoningResult=null;$("program-zoning").hidden=true;$("zoning-view").hidden=true;
  programBusy=true;const revision=programRevision;updateGenerate();$("program-status").textContent="در حال حل و کنترل مستقل…";$("program-results").replaceChildren();
  try{
