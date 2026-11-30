@@ -41,7 +41,8 @@ def _check_allocation(program, result):
     if result.get("problem_hash") != program.digest():
         raise ValueError("Allocation problem identity mismatch")
     if result.get("status") == "ALLOCATION_PASS":
-        if verify_allocation(program, result)["status"] != "PASS":
+        checked = verify_allocation(program, result)
+        if checked["status"] != "PASS" or result.get("verification") != checked:
             raise ValueError("Allocation failed independent readback")
     elif result.get("floors"):
         raise ValueError("Unaccepted allocation contains geometry")
@@ -71,7 +72,10 @@ def check_publication(request, result):
         if candidate.get("status") != "ZONING_PASS":
             raise ValueError("Unaccepted alternative")
         allocation = next((a for a in allocations if a["floors"] == candidate["allocation"]), None)
-        if allocation is None or verify_zoning(program, allocation, request.envelope, candidate)["status"] != "PASS":
+        if allocation is None:
+            raise ValueError("Zoning allocation is not authorized")
+        checked = verify_zoning(program, allocation, request.envelope, candidate)
+        if checked["status"] != "PASS" or candidate.get("verification") != checked:
             raise ValueError("Zoning failed independent readback")
 
 

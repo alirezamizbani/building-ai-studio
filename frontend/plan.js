@@ -18,7 +18,7 @@ function updateGenerate(){
  resultContext();
 }
 function text(tag, content) { const el=document.createElement(tag);el.textContent=content;return el; }
-async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(15000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
+async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
 function clearResults(){ resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }

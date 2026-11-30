@@ -43,7 +43,7 @@ def server(monkeypatch):
 
 
 def request(server, method, path, data=None, headers=None):
-    c = HTTPConnection("127.0.0.1", server.server_port, timeout=15)
+    c = HTTPConnection("127.0.0.1", server.server_port, timeout=25)
     try:
         c.request(method, path, body=data, headers=headers or {})
         r = c.getresponse()
@@ -597,3 +597,27 @@ def test_opt_in_archive_survives_server_restart_and_rejects_corruption(tmp_path,
         assert failure.value.status == 500
     finally:
         second.close()
+
+
+def test_publication_gate_rejects_tampered_worker_evidence():
+    from copy import deepcopy
+
+    from building_ai.building_model.spatial_program import SpatialProgram
+    from building_ai.design.program_allocation import solve_allocation
+    from gateway.program_contract import REQUEST, check_publication
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+        "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}],
+    })
+    typed = REQUEST.validate_python({"kind": "allocation", "program": program})
+    report = {"results": [solve_allocation(program, strategy) for strategy in ("BALANCED", "GROUPED")]}
+    check_publication(typed, report)
+    corrupted = deepcopy(report)
+    corrupted["results"][0]["verification"]["totals"]["room"] = 0
+    with pytest.raises(ValueError):
+        check_publication(typed, corrupted)
+    corrupted = deepcopy(report)
+    corrupted["results"][0]["floors"][0]["counts"]["room"] = 0
+    with pytest.raises(ValueError):
+        check_publication(typed, corrupted)

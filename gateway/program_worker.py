@@ -18,7 +18,6 @@ def main():
         search_zoning,
         solve_zoning,
     )
-
     from gateway.program_contract import REQUEST, digest_request
 
     request = REQUEST.validate_json(args.request.read_text(encoding="utf-8"))
