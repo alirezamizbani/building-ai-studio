@@ -148,7 +148,10 @@ class PlanService:
     def zone_program(self, data):
         """Realize one previously verified allocation; never accept client geometry."""
         from building_ai.building_model.zoning import ZoningEnvelope
-        from building_ai.design.program_zoning import realize_with_backtracking, search_zoning
+        from building_ai.design.program_zoning import (
+            realize_with_backtracking,
+            search_zoning,
+        )
 
         if (not isinstance(data, dict) or not {"study_ref", "strategy", "envelope"} <= data.keys()
                 or set(data) - {"study_ref", "strategy", "envelope", "allow_reallocation"}
