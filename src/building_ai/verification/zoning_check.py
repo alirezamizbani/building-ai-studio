@@ -20,6 +20,13 @@ def expected_instances(program, allocation, level, envelope=None):
     return items
 
 
+def _touch(a, b):
+    x, y, w, h = a
+    u, v, p, q = b
+    return ((x + w == u or u + p == x) and max(y, v) < min(y + h, v + q)
+            or (y + h == v or v + q == y) and max(x, u) < min(x + w, u + p))
+
+
 def verify_zoning(program, allocation, envelope, report):
     errors = []
     if verify_allocation(program, allocation)["status"] != "PASS":
@@ -33,6 +40,7 @@ def verify_zoning(program, allocation, envelope, report):
         return {"status": "FAIL", "issues": [*errors, "LEVEL_MATRIX_MISMATCH"]}
     width, length = envelope.grid_size
     cores = []
+    adjacency_failures = []
     for row, floor in zip(rows, program.floors, strict=True):
         if envelope.width_m * envelope.length_m > min(floor.gross_limit_m2, program.site_area_m2):
             errors.append("ENVELOPE_CAPACITY_EXCEEDED")
@@ -48,6 +56,7 @@ def verify_zoning(program, allocation, envelope, report):
             errors.append("ZONE_IDENTITY_MISMATCH")
             continue
         valid = []
+        by_group = {}
         for box in boxes:
             group, area = expected[box["id"]]
             coords = tuple(box.get(k) for k in ("x", "y", "w", "h"))
@@ -67,6 +76,14 @@ def verify_zoning(program, allocation, envelope, report):
             if group not in {"@reserve", "@core"} and (min(w, h) < 2 or max(w, h) > 4 * min(w, h)):
                 errors.append("ZONE_PROFILE_INVALID")
             valid.append(coords)
+            by_group.setdefault(group, []).append((box['id'], coords))
+        for relation in program.relations:
+            if relation.kind != "REQUIRES_ADJACENCY":
+                continue
+            for ident, source in by_group.get(relation.source, []):
+                if not any(_touch(source, target) for _, target in by_group.get(relation.target, [])):
+                    errors.append("REQUIRED_ADJACENCY_MISSING")
+                    adjacency_failures.append({"relation_id": relation.relation_id, "level": floor.level, "zone_id": ident})
         for (x, y, w, h), (a, b, u, v) in combinations(valid, 2):
             if max(x, a) < min(x + w, a + u) and max(y, b) < min(y + h, b + v):
                 errors.append("ZONE_OVERLAP")
@@ -74,4 +91,5 @@ def verify_zoning(program, allocation, envelope, report):
         errors.append("CORE_ALIGNMENT_MISMATCH")
     return {"status": "FAIL" if errors else "PASS", "issues": sorted(set(errors)),
             "scope": "exact_rectangular_zones_only", "circulation_checked": False,
+            "adjacency_failures": adjacency_failures, "adjacency_checked": True,
             "vertical_alignment_checked": envelope.core is not None, "regulatory_approval": False}

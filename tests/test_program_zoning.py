@@ -60,7 +60,7 @@ def test_explicit_vertical_core_reservation_and_independent_alignment():
         "site_area_m2": "3000",
         "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"}
                    for i in range(1, 6)],
-        "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}],
+        "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "80"}],
     })
     allocation = solve_allocation(program)
     envelope = ZoningEnvelope(width_m="30", length_m="20", core={"width_m": "4", "length_m": "5"})

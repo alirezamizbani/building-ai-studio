@@ -3,6 +3,23 @@ from building_ai.verification.program_check import verify_allocation
 from building_ai.verification.zoning_check import expected_instances, verify_zoning
 
 
+def _require_contact(model, source, target, tag):
+    """Enforce positive-length shared boundary in at least one direction."""
+    _, x, y, w, h = source
+    _, a, b, u, v = target
+    choices = []
+    for i, (edge, other, lo, hi, other_lo, other_hi) in enumerate((
+        (x+w, a, y, y+h, b, b+v), (a+u, x, y, y+h, b, b+v),
+        (y+h, b, x, x+w, a, a+u), (b+v, y, x, x+w, a, a+u),
+    )):
+        active = model.NewBoolVar(f"{tag}_{i}")
+        model.Add(edge == other).OnlyEnforceIf(active)
+        model.Add(lo + 1 <= other_hi).OnlyEnforceIf(active)
+        model.Add(other_lo + 1 <= hi).OnlyEnforceIf(active)
+        choices.append(active)
+    return choices
+
+
 def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds_per_floor=1.0):
     from ortools.sat.python import cp_model
 
@@ -61,6 +78,16 @@ def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds
             last_x[group] = x
             variables[ident] = group, x, y, w, h
         model.AddNoOverlap2D(ix, iy)
+        for relation in program.relations:
+            if relation.kind != "REQUIRES_ADJACENCY":
+                continue
+            sources = [(i, z) for i, z in variables.items() if z[0] == relation.source]
+            targets = [(i, z) for i, z in variables.items() if z[0] == relation.target]
+            for i, source in sources:
+                choices = []
+                for j, target in targets:
+                    choices.extend(_require_contact(model, source, target, f"{relation.relation_id}_{i}_{j}"))
+                model.AddBoolOr(choices)
         solver = cp_model.CpSolver()
         solver.parameters.num_search_workers = 1
         solver.parameters.random_seed = 0
