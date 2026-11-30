@@ -10,6 +10,7 @@ from threading import current_thread
 from uuid import uuid4
 
 from gateway.plan_process import ConfinementError, PlanProcess
+from gateway.program_contract import REQUEST, check_publication, digest_request
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -43,8 +44,8 @@ def execute_study(service, kind, program, **parameters):
         folder = Path(name)
         request = folder / "request.json"
         output = folder / "result.json"
-        request.write_text(json.dumps({"kind": kind, "program": program.model_dump(mode="json"),
-                                       **parameters}), encoding="utf-8")
+        typed = REQUEST.validate_python({"kind": kind, "program": program, **parameters})
+        request.write_text(typed.model_dump_json(), encoding="utf-8")
         env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR",
                                          "SYSTEMROOT", "WINDIR") if k in os.environ}
         env.update(PYTHONUTF8="1", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
@@ -69,11 +70,17 @@ def execute_study(service, kind, program, **parameters):
             if code != 0 or not output.is_file() or output.stat().st_size > 2 * 1024**2:
                 raise StudyExecutionError(500, "پردازش مطالعه ناموفق بود؛ خروجی پذیرفته نشد.")
             report = json.loads(output.read_text(encoding="utf-8"))
-            if report["kind"] != kind or report["problem_hash"] != program.digest():
+            if report["kind"] != kind or report["problem_hash"] != program.digest() or report["request_hash"] != digest_request(typed):
                 raise StudyExecutionError(500, "هویت خروجی مطالعه معتبر نیست.")
+            check_publication(typed, report["result"])
             return {**report["result"], "execution": {"kind": kind, "problem_hash": program.digest(),
+                                                       "request_hash": digest_request(typed), "readback": "PASS",
                                                        "limits": report["limits"], "worker_pid": process.pid,
                                                        "process_usage": process.usage()}}
+        except (KeyError, TypeError, ValueError, OSError) as error:
+            if isinstance(error, StudyExecutionError):
+                raise
+            raise StudyExecutionError(500, "خروجی مطالعه یا قرارداد اجرا معتبر نیست.") from error
         except ConfinementError as error:
             raise StudyExecutionError(503, "محدودسازی پردازش برقرار نشد؛ اجرای نامحدود ممنوع است.") from error
         finally:

@@ -445,6 +445,8 @@ def test_generic_program_api_keeps_scope_and_checks_authority(server):
     assert len(result["results"]) == 2
     assert result["execution"]["worker_pid"] != os.getpid()
     assert result["execution"]["limits"]["cpu_seconds"] == 45
+    assert result["execution"]["readback"] == "PASS"
+    assert len(result["execution"]["request_hash"]) == 64
     assert all(r["verification"]["totals"]["unit"] == 26 for r in result["results"])
     assert request(server, "POST", "/plan/program", json.dumps(body), {})[0] == 403
     body["site_ref"] = "invented"
@@ -539,3 +541,24 @@ def test_generic_program_assistant_proposes_not_executes(server, monkeypatch):
     data["site_mode"] = "pending"
     code, _, raw = request(server, "POST", "/plan/program/assistant", json.dumps(data), headers(server))
     assert code == 200 and json.loads(raw)["status"] == "INPUT_REQUIRED"
+
+
+def test_general_study_admission_and_confinement_fail_closed(server, monkeypatch):
+    from gateway import program_execution
+    from gateway.plan_process import ConfinementError
+
+    program = {"site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+               "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}]}
+    data = json.dumps({"program": program, "site_ref": None})
+    with program_execution.admit_study(server.plan_service):
+        assert request(server, "POST", "/plan/program", data, headers(server))[0] == 409
+        assert submit(server, payload(server))[0] == 409
+        assert request(server, "GET", "/plan/brief")[0] == 200
+
+    def fail(*args, **kwargs):
+        raise ConfinementError("injected failure")
+
+    monkeypatch.setattr(program_execution, "PlanProcess", fail)
+    assert request(server, "POST", "/plan/program", data, headers(server))[0] == 503
+    assert not server.plan_service.program_studies
+    assert server.plan_service.active is None
