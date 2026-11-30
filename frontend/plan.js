@@ -512,7 +512,7 @@ function renderProgram(data){
  }
 }
 function readProgramDraft(){
- const levels=Number($("program-levels").value),cap=$("program-cap").value,reserve=$("program-reserve").value;
+ const requestedLevels=Number($("program-levels").value),levels=Number.isInteger(requestedLevels)&&requestedLevels>=1&&requestedLevels<=30?requestedLevels:0,cap=$("program-cap").value,reserve=$("program-reserve").value;
  const groups=Array.from($("program-groups").children,row=>{
   const get=k=>row.querySelector('[data-field="'+k+'"]').value.trim();
   return {group_id:row.dataset.groupId,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
@@ -585,19 +585,19 @@ $("zoning-form").addEventListener("submit",async event=>{
  const study=programStudy,revision=programRevision;
  const cw=$("core-width").value,ch=$("core-length").value;
  if(Boolean(cw)!==Boolean(ch)){$("zoning-status").textContent="هر دو بعد هسته را مشخص کنید یا هر دو را خالی بگذارید.";return;}
- const payload={study_ref:study.study_ref,strategy:$("zoning-strategy").value,envelope:{width_m:$("zoning-width").value,length_m:$("zoning-length").value,...(cw?{core:{width_m:cw,length_m:ch}}:{})}};
+ const payload={study_ref:study.study_ref,strategy:$("zoning-strategy").value,allow_reallocation:$("zoning-backtrack").checked,envelope:{width_m:$("zoning-width").value,length_m:$("zoning-length").value,...(cw?{core:{width_m:cw,length_m:ch}}:{})}};
  programBusy=true;updateGenerate();$("zoning-status").textContent="در حال تولید و کنترل هندسی…";$("zoning-view").hidden=true;
  try{
   const result=await api("/plan/program/zoning",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
   if(revision!==programRevision||programStudy!==study)return;
-  if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value||cw!==$("core-width").value||ch!==$("core-length").value){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
+  if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value||cw!==$("core-width").value||ch!==$("core-length").value||payload.allow_reallocation!==$("zoning-backtrack").checked){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
   const reasons={AREA_NOT_ON_GRID:"مساحت یکی از گروه‌ها بر شبکه ۰٫۵ متر قابل بیان نیست.",NO_RECTANGLE_IN_PROFILE:"مستطیل مناسب در دامنه فعلی پیدا نمی‌شود.",ENVELOPE_CAPACITY_EXCEEDED:"محدوده از ظرفیت یک طبقه یا مساحت زمین بزرگ‌تر است.",FLOOR_PACKING_NOT_ACCEPTED:"جانمایی این طبقه در دامنه و بودجه فعلی پذیرفته نشد.",PROFILE_LIMIT:"تعداد طبقات یا فضاها از محدوده این مسیر بیشتر است.",CORE_RESERVE_EXCEEDED:"مساحت هسته از رزرو یکی از طبقات بیشتر است.",SEARCH_BUDGET_EXHAUSTED:"بودجه جست‌وجو پایان یافته؛ ناممکن بودن اثبات نشده است."};
   if(result.status!=="ZONING_PASS"){$("zoning-status").textContent=result.status+" · "+(reasons[result.reason]||"کنترل جانمایی موفق نبود.")+(result.failed_level?" · طبقه "+result.failed_level:"");return;}
   zoningStudyRef=result.zoning_ref;zoningAlternatives=result.alternatives?.length?result.alternatives:[result];zoningResult=zoningAlternatives[0];
   const names={CENTER:"مرکزی",WEST:"غربی",NORTH:"شمالی"};
   $("zoning-alternative").replaceChildren(...zoningAlternatives.map((r,i)=>{const opt=text("option","گزینه "+(i+1)+" · "+(names[r.core_anchor]||"بدون هسته"));opt.value=i;return opt;}));$("zoning-alternative-label").hidden=zoningAlternatives.length<2;
   $("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
-  $("zoning-status").textContent=zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
+  $("zoning-status").textContent=(result.backtracking_status==="REALLOCATION_PASS"?"تخصیص اولیه به هندسه نرسید؛ تخصیص معتبر جایگزین با حفظ قیود پذیرفته شد. ":"")+zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
   $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}

@@ -184,5 +184,8 @@ def realize_with_backtracking(program, selected, alternatives, envelope):
     if first is None:
         first = {"problem_hash": program.digest(), "envelope": envelope.model_dump(mode="json"),
                  "floors": [], "architectural_plan": False, "reason": "SEARCH_BUDGET_EXHAUSTED", "status": "UNKNOWN"}
+    if first["status"] in {"UNKNOWN", "INFEASIBLE_IN_SCOPE"} and (len(trace) < len(candidates) or any(a["status"] == "UNKNOWN" for a in trace)):
+        first = {**first, "status": "UNKNOWN", "reason": "SEARCH_BUDGET_EXHAUSTED"}
     return {**first, "backtracking_status": "NO_ACCEPTED_REALIZATION",
-            "allocation_trace": trace, "allocation_strategy_used": None}
+            "allocation_trace": trace, "allocation_strategy_used": None,
+            "failure_scope": "tested allocation and anchor shortlist only"}
