@@ -73,6 +73,10 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             reject("UNEXPECTED_SPACE_ROLE", f"{space.role}: unexpected role", role=space.role, element_id=space.element.element_id)
             continue
         rule = brief.rule(space.role)
+        if space.role == "circulation":
+            bounds = rectangular_bounds(space.boundary)
+            if bounds is None or min(bounds[2] - bounds[0], bounds[3] - bounds[1]) != brief.corridor_clear_width_m:
+                reject("CORRIDOR_WIDTH_MISMATCH", "Corridor clear width differs from the original Brief", element_id=space.element.element_id, role=space.role)
         if not p.is_valid or p.is_empty or not floor.covers(p):
             reject("SPACE_GEOMETRY_INVALID", f"{space.role}: invalid or outside geometry", role=space.role, element_id=space.element.element_id)
         x0, y0, x1, y1 = p.bounds
@@ -105,6 +109,15 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         if spaces[a].intersection(spaces[b]).area > TOL:
             reject("SPACES_OVERLAP", f"Rooms overlap: {roles[a]} / {roles[b]}", element_ids=[a, b], roles=[roles[a], roles[b]])
     raw_walls = unary_union([shape(w) for w in model.floor.walls])
+    # Scoped orthogonal wall-strip profile: verify declared thickness against
+    # the confirmed brief rather than treating solver construction as evidence.
+    for wall in model.floor.walls:
+        bounds = rectangular_bounds(wall)
+        external = shape(wall).boundary.intersection(floor.boundary).length > TOL
+        required = brief.exterior_wall_m if external else brief.partition_m
+        if bounds is None or min(bounds[2] - bounds[0], bounds[3] - bounds[1]) != required:
+            reject("WALL_THICKNESS_MISMATCH", "Wall strip thickness differs from the original Brief", element_id=wall.element.element_id)
+
     for element_id, p in spaces.items():
         if p.intersection(raw_walls).area > TOL:
             reject("SPACE_WALL_OVERLAP", "Clear space overlaps a declared wall", element_id=element_id, role=roles[element_id])

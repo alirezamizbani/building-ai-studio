@@ -5,6 +5,7 @@ profile, not the complete MFEB requirement matrix or regulatory approval.
 """
 
 import hashlib
+import json
 from pathlib import Path
 
 from building_ai.contracts.evidence import EvidenceReference
@@ -26,8 +27,8 @@ def _hash(path):
 def build_verdict_bundle(model, brief, directory: Path, geometry, cad):
     """Construct the typed aggregate from independently produced reports."""
     problem_hash = hashlib.sha256(brief.model_dump_json().encode()).hexdigest()
-    if model.brief_sha256 != problem_hash:
-        raise ValueError("Verification subject and original problem differ")
+    if model.brief_sha256 != problem_hash and geometry["status"] == "GEOMETRY_PASS":
+        raise ValueError("Passing verdict cannot bind to a different original problem")
     digest, subject = model.digest(), model.design_version.version_id
     records = []
     for (check, filename, success), report in zip(CHECKS, (geometry, cad), strict=True):
@@ -40,6 +41,8 @@ def build_verdict_bundle(model, brief, directory: Path, geometry, cad):
             path = directory / filename
             if not path.is_file():
                 raise ValueError("Missing verification evidence")
+            if json.loads(path.read_text(encoding="utf-8")) != report:
+                raise ValueError("Verification evidence differs from the supplied report")
             status = VerificationStatus.PASS if report["status"] == success else VerificationStatus.FAIL
             sha = _hash(path)
             evidence = (EvidenceReference(

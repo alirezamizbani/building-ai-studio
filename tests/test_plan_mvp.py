@@ -507,3 +507,20 @@ def test_exact_fractional_objective_and_empty_grid_domain(brief):
     result, model = solve(invalid, FAMILIES[0])
     assert result["status"] == "INFEASIBLE" and model is None
     assert "finite grid" in result["scope"]
+
+
+
+def test_original_corridor_and_wall_dimensions_are_independently_checked(brief, models):
+    import hashlib
+
+    model = models[0]
+    payload = brief.model_dump(mode="json")
+    payload["corridor_clear_width_m"] = str(brief.corridor_clear_width_m + Decimal("0.1"))
+    payload["partition_m"] = str(brief.partition_m + Decimal("0.1"))
+    changed = PlanBrief.model_validate(payload)
+    rebound = model.model_copy(update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()})
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    codes = {issue["code"] for issue in report["issues"]}
+    assert "CORRIDOR_WIDTH_MISMATCH" in codes
+    assert "WALL_THICKNESS_MISMATCH" in codes
