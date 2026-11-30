@@ -178,3 +178,34 @@ def test_graph_proposals_compile_to_real_verified_candidates(tmp_path):
         model = BuildingPlan.model_validate_json((root / "model.json").read_bytes())
         assert verify_plan(model, alternate)["status"] == "GEOMETRY_PASS"
         assert verify_dxf(model, root / "plan.dxf")["status"] == "DXF_PASS"
+
+
+
+def test_typed_verdict_binding_rejects_missing_duplicate_and_stale_evidence(tmp_path):
+    from copy import deepcopy
+
+    from building_ai.verification.verdict_adapter import validate_verdict_bundle
+
+    brief = sample()
+    root = tmp_path / "typed"
+    run = plan_job.run_job(brief, root)
+    record = next(r for r in run["options"] if r["accepted"])
+    folder = root / f"option-{record['option']}"
+    model = BuildingPlan.model_validate_json((folder / "model.json").read_bytes())
+    geometry = verify_plan(model, brief)
+    cad = verify_dxf(model, folder / "plan.dxf")
+    bundle = record["verdict_bundle"]
+    assert validate_verdict_bundle(bundle, model, brief, folder, geometry, cad) == "PASS"
+    for key in ("problem_hash", "model_digest"):
+        changed = deepcopy(bundle)
+        changed[key] = "0" * 64
+        with pytest.raises(ValueError):
+            validate_verdict_bundle(changed, model, brief, folder, geometry, cad)
+    for records in (bundle["checks"][:1], bundle["checks"] * 2):
+        changed = deepcopy(bundle)
+        changed["checks"] = records
+        with pytest.raises(ValueError):
+            validate_verdict_bundle(changed, model, brief, folder, geometry, cad)
+    (folder / "validation.json").write_text("{}")
+    with pytest.raises(ValueError):
+        validate_verdict_bundle(bundle, model, brief, folder, geometry, cad)

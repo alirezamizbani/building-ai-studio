@@ -17,6 +17,7 @@ from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
 from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
+from building_ai.verification.verdict_adapter import build_verdict_bundle
 
 from .layout_strategy import select_layout_strategy
 from .plan_solver import solve
@@ -110,8 +111,12 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
                     "dxf_errors": cad.get("errors", []) if cad else [],
                 },
             )
-            if passed:
+            bundle = build_verdict_bundle(model, brief, output / f"option-{index}", checked, cad)
+            record["verdict_bundle"] = bundle
+            if passed and bundle["status"] == "PASS":
                 accepted.append(model)
+            else:
+                record["accepted"] = False
         results.append(record)
     if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
         # Select at most three independently valid, pairwise distinct options.
