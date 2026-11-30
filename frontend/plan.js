@@ -541,7 +541,7 @@ $("program-form").addEventListener("submit",async event=>{
  programBusy=true;const revision=programRevision;updateGenerate();$("program-status").textContent="در حال حل و کنترل مستقل…";$("program-results").replaceChildren();
  try{
   const data=await api("/plan/program",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({program:draft,site_ref:siteMode==="bound"?siteRef:null})});
-  renderProgram(data);if(revision===programRevision)enableZoning(data);$("program-status").textContent=revision===programRevision?"مطالعه ظرفیت پایان یافت؛ این خروجی پلان معماری نیست.":"ورودی تغییر کرده؛ نتایج قبلی هستند.";
+  document.dispatchEvent(new Event("studio:study-completed"));renderProgram(data);if(revision===programRevision)enableZoning(data);$("program-status").textContent=revision===programRevision?"مطالعه ظرفیت پایان یافت؛ این خروجی پلان معماری نیست.":"ورودی تغییر کرده؛ نتایج قبلی هستند.";
  }catch(error){$("program-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
 });
@@ -589,6 +589,7 @@ $("zoning-form").addEventListener("submit",async event=>{
  programBusy=true;updateGenerate();$("zoning-status").textContent="در حال تولید و کنترل هندسی…";$("zoning-view").hidden=true;
  try{
   const result=await api("/plan/program/zoning",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+  document.dispatchEvent(new Event("studio:study-completed"));
   if(revision!==programRevision||programStudy!==study)return;
   if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value||cw!==$("core-width").value||ch!==$("core-length").value||payload.allow_reallocation!==$("zoning-backtrack").checked){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
   const reasons={AREA_NOT_ON_GRID:"مساحت یکی از گروه‌ها بر شبکه ۰٫۵ متر قابل بیان نیست.",NO_RECTANGLE_IN_PROFILE:"مستطیل مناسب در دامنه فعلی پیدا نمی‌شود.",ENVELOPE_CAPACITY_EXCEEDED:"محدوده از ظرفیت یک طبقه یا مساحت زمین بزرگ‌تر است.",FLOOR_PACKING_NOT_ACCEPTED:"جانمایی این طبقه در دامنه و بودجه فعلی پذیرفته نشد.",PROFILE_LIMIT:"تعداد طبقات یا فضاها از محدوده این مسیر بیشتر است.",CORE_RESERVE_EXCEEDED:"مساحت هسته از رزرو یکی از طبقات بیشتر است.",SEARCH_BUDGET_EXHAUSTED:"بودجه جست‌وجو پایان یافته؛ ناممکن بودن اثبات نشده است."};
@@ -631,6 +632,7 @@ $("child-form").addEventListener("submit",async event=>{
  programBusy=true;updateGenerate();resetChildView();$("child-status").textContent="در حال حل تقسیم داخلی…";
  try{
   const result=await api("/plan/program/subdivide",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+  document.dispatchEvent(new Event("studio:study-completed"));
   if(parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
   if(result.status!=="ZONING_PASS"){$("child-status").textContent="تقسیم داخلی پذیرفته نشد · "+(result.reason||result.status)+"؛ ظرفیت و ابعاد را بررسی کنید.";return;}
   const svg=$("child-svg"),w=Number(result.envelope.width_m)*2,h=Number(result.envelope.length_m)*2;
