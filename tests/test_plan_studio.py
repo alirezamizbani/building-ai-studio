@@ -491,6 +491,18 @@ def test_zoning_api_requires_verified_server_study(server):
     assert result["problem_hash"] == study["problem_hash"]
     assert result["verification"]["vertical_alignment_checked"] is False
     assert result["site_scope"] == "MANUAL_ENVELOPE_ONLY"
+    zone = next(z for z in result["floors"][0]["zones"] if z["group_id"] == "unit")
+    child = {"zoning_ref": result["zoning_ref"], "alternative": 0, "level": 1, "zone_id": zone["id"],
+             "groups": [{"group_id": "room", "label": "Room", "count": 2, "area_each_m2": "4"}],
+             "relations": [], "reserved_m2": "0"}
+    status, _, raw = request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))
+    assert status == 200
+    subdivided = json.loads(raw)
+    assert subdivided["status"] == "ZONING_PASS" and subdivided["parent"]["zone"] == zone
+    assert subdivided["scope"] == "child_rectangular_zones_only"
+    assert subdivided["verification"]["status"] == "PASS"
+    child["zone_id"] = "@reserve"
+    assert request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))[0] == 400
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
     payload["study_ref"] = "invented"
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))[0] == 400

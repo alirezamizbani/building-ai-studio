@@ -86,6 +86,7 @@ class PlanService:
         self.jobs = {}
         self.site_refs = {}
         self.program_studies = {}
+        self.zoning_studies = {}
         self.process = None
         self.active = None
         self.thread = None
@@ -175,8 +176,60 @@ class PlanService:
                 if envelope.width_m > Decimal(binding["width_m"]) or envelope.length_m > Decimal(binding["length_m"]):
                     raise PlanError(400, "محدوده از ابعاد زمین تأییدشده بزرگ‌تر است.")
             result = search_zoning(program, allocation, envelope)
-            return {**result, "study_ref": data["study_ref"], "strategy": data["strategy"],
+            zoning_ref = None
+            if result["status"] == "ZONING_PASS":
+                zoning_ref = uuid4().hex
+                self.zoning_studies[zoning_ref] = (data["study_ref"], copy.deepcopy(result))
+                while len(self.zoning_studies) > 16:
+                    del self.zoning_studies[next(iter(self.zoning_studies))]
+            return {**result, "study_ref": data["study_ref"], "strategy": data["strategy"], "zoning_ref": zoning_ref,
                     "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"}
+
+    def subdivide_zone(self, data):
+        """Derive a child program from one accepted parent rectangle."""
+        from building_ai.building_model.spatial_program import SpatialProgram
+        from building_ai.building_model.zoning import ZoningEnvelope
+        from building_ai.design.program_allocation import solve_allocation
+        from building_ai.design.program_zoning import solve_zoning
+
+        keys = {"zoning_ref", "alternative", "level", "zone_id", "groups", "relations", "reserved_m2"}
+        if not isinstance(data, dict) or set(data) != keys or not isinstance(data["zoning_ref"], str):
+            raise PlanError(400, "درخواست تقسیم فضای داخلی معتبر نیست.")
+        if type(data["alternative"]) is not int or type(data["level"]) is not int:
+            raise PlanError(400, "شناسه گزینه یا طبقه معتبر نیست.")
+        with self.lock:
+            if self.closed or self.active is not None:
+                raise PlanError(409, "یک اجرای طراحی فعال است.")
+            stored = self.zoning_studies.get(data["zoning_ref"])
+            if stored is None or stored[0] not in self.program_studies:
+                raise PlanError(400, "جانمایی والد موجود نیست؛ دوباره اجرا کنید.")
+            result = stored[1]
+            alternatives = result.get("alternatives") or [result]
+            if not 0 <= data["alternative"] < len(alternatives):
+                raise PlanError(400, "گزینه والد معتبر نیست.")
+            candidate = alternatives[data["alternative"]]
+            floor = next((f for f in candidate["floors"] if f["level"] == data["level"]), None)
+            zone = next((z for z in floor["zones"] if z["id"] == data["zone_id"] and not z["group_id"].startswith("@")), None) if floor else None
+            if zone is None:
+                raise PlanError(400, "فضای قابل تقسیم در گزینه و طبقه انتخاب‌شده پیدا نشد.")
+            width, length = Decimal(zone["w"]) / 2, Decimal(zone["h"]) / 2
+            area = width * length
+            try:
+                program = SpatialProgram.model_validate({
+                    "site_area_m2": str(area), "floors": [{"level": 1, "gross_limit_m2": str(area),
+                    "reserved_m2": data["reserved_m2"]}], "groups": data["groups"], "relations": data["relations"],
+                })
+                envelope = ZoningEnvelope(width_m=width, length_m=length)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, "برنامه داخلی با ابعاد فضای والد سازگار نیست.") from error
+            allocation = solve_allocation(program)
+            parent = {"zoning_ref": data["zoning_ref"], "alternative": data["alternative"],
+                      "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"]}
+            if allocation["status"] != "ALLOCATION_PASS":
+                return {"status": "CHILD_ALLOCATION_NOT_ACCEPTED", "parent": parent, "allocation": allocation, "floors": []}
+            child = solve_zoning(program, allocation, envelope)
+            return {**child, "parent": parent, "program": program.model_dump(mode="json"),
+                    "scope": "child_rectangular_zones_only", "architectural_plan": False}
 
     def submit(self, data):
         if not isinstance(data, dict):
