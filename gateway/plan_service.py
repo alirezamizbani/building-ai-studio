@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,7 @@ from building_ai.building_model.plan import BuildingPlan
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
+from gateway.study_archive import ArchiveError, StudyArchive
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 65536
@@ -93,7 +95,8 @@ def validate(data):
 
 
 class PlanService:
-    def __init__(self):
+    def __init__(self, project_store=None):
+        self.archive = StudyArchive(project_store) if project_store is not None else None
         self.temp = tempfile.TemporaryDirectory(prefix="building-ai-plan-")
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
@@ -120,6 +123,34 @@ class PlanService:
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
+
+    def _archive_study(self, kind, result, provenance):
+        if self.archive is None:
+            return {**result, "archive": {"status": "DISABLED"}}
+        try:
+            stored = self.archive.append(kind, {"result": result, "provenance": provenance})
+        except (ArchiveError, sqlite3.Error, ValueError, OSError) as error:
+            raise PlanError(500, "ذخیره مطالعه ناموفق بود؛ نتیجه جدید منتشر نشد.") from error
+        return {**result, "archive": {"status": "SAVED", **stored}}
+
+    def archive_list(self):
+        if self.archive is None:
+            return {"status": "DISABLED", "studies": []}
+        try:
+            return {"status": "READY", "studies": self.archive.recent()}
+        except (sqlite3.Error, OSError) as error:
+            raise PlanError(500, "خواندن تاریخچه ناموفق بود.") from error
+
+    def archive_read(self, ident):
+        if self.archive is None:
+            raise PlanError(404, "ذخیره‌سازی دائمی فعال نیست.")
+        try:
+            value = self.archive.read(ident)
+        except (ArchiveError, sqlite3.Error, ValueError, OSError) as error:
+            raise PlanError(500, "یکپارچگی یا نسخه مطالعه ذخیره‌شده معتبر نیست.") from error
+        if value is None:
+            raise PlanError(404, "مطالعه ذخیره‌شده پیدا نشد.")
+        return value
 
     @study_errors
     def allocate_program(self, data):
@@ -152,12 +183,15 @@ class PlanService:
             execution = execute_study(self, "allocation", program)
             results = execution["results"]
             study_ref = uuid4().hex
+            result = self._archive_study("allocation", {
+                "program": program.model_dump(mode="json"), "problem_hash": program.digest(),
+                "study_ref": study_ref, "results": results, "status": "AREA_STUDY_ONLY",
+                "geometry_status": "NOT_RUN", "execution": execution["execution"],
+            }, {"site": {"binding": binding, "witness": witness} if ref is not None else None})
             self.program_studies[study_ref] = (program, copy.deepcopy(results), ref)
             while len(self.program_studies) > 16:
                 del self.program_studies[next(iter(self.program_studies))]
-            return {"program": program.model_dump(mode="json"), "problem_hash": program.digest(),
-                    "study_ref": study_ref, "results": results, "status": "AREA_STUDY_ONLY", "geometry_status": "NOT_RUN",
-                    "execution": execution["execution"]}
+            return result
 
     @study_errors
     def zone_program(self, data):
@@ -196,11 +230,16 @@ class PlanService:
             zoning_ref = None
             if result["status"] == "ZONING_PASS":
                 zoning_ref = uuid4().hex
+            response = self._archive_study("zoning", {**result, "study_ref": data["study_ref"],
+                    "strategy": data["strategy"], "zoning_ref": zoning_ref,
+                    "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"},
+                    {"program": program.model_dump(mode="json"), "selected_allocation": allocation,
+                     "site": {"binding": binding, "witness": stored[1]} if ref is not None else None})
+            if zoning_ref is not None:
                 self.zoning_studies[zoning_ref] = (data["study_ref"], copy.deepcopy(result))
                 while len(self.zoning_studies) > 16:
                     del self.zoning_studies[next(iter(self.zoning_studies))]
-            return {**result, "study_ref": data["study_ref"], "strategy": data["strategy"], "zoning_ref": zoning_ref,
-                    "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"}
+            return response
 
     @study_errors
     def subdivide_zone(self, data):
@@ -239,8 +278,9 @@ class PlanService:
             child = execute_study(self, "child", program, envelope=envelope.model_dump(mode="json"))
             parent = {"zoning_ref": data["zoning_ref"], "alternative": data["alternative"],
                       "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"]}
-            return {**child, "parent": parent, "program": program.model_dump(mode="json"),
-                    "scope": "child_rectangular_zones_only", "architectural_plan": False}
+            return self._archive_study("child", {**child, "parent": parent,
+                    "program": program.model_dump(mode="json"), "scope": "child_rectangular_zones_only",
+                    "architectural_plan": False}, {"parent_candidate": candidate})
 
     def submit(self, data):
         if not isinstance(data, dict):

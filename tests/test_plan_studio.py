@@ -562,3 +562,38 @@ def test_general_study_admission_and_confinement_fail_closed(server, monkeypatch
     assert request(server, "POST", "/plan/program", data, headers(server))[0] == 503
     assert not server.plan_service.program_studies
     assert server.plan_service.active is None
+
+
+def test_opt_in_archive_survives_server_restart_and_rejects_corruption(tmp_path, monkeypatch):
+    import sqlite3
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    from gateway.plan_service import PlanError, PlanService
+
+    path = tmp_path / "project.sqlite3"
+    program = {"site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+               "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}]}
+    first = PlanService(project_store=path)
+    try:
+        result = first.allocate_program({"program": program, "site_ref": None})
+        ident = result["archive"]["id"]
+        assert result["archive"]["status"] == "SAVED"
+    finally:
+        first.close()
+    second = PlanService(project_store=path)
+    try:
+        assert second.archive_list()["studies"][0]["id"] == ident
+        snapshot = second.archive_read(ident)["snapshot"]["result"]
+        assert snapshot["problem_hash"] == result["problem_hash"]
+        assert snapshot["execution"]["readback"] == "PASS"
+        db = sqlite3.connect(path)
+        try:
+            db.execute("UPDATE study_snapshot SET payload=? WHERE id=?", (b"{}", ident))
+            db.commit()
+        finally:
+            db.close()
+        with pytest.raises(PlanError) as failure:
+            second.archive_read(ident)
+        assert failure.value.status == 500
+    finally:
+        second.close()

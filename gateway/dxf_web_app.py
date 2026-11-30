@@ -22,7 +22,7 @@ _ASSETS = {
 }
 
 
-def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServer:
+def create_server(port: int, *, plan_studio: bool = False, project_store=None) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
     plans = None
@@ -30,7 +30,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
     if plan_studio:
         from .plan_service import PlanService
 
-        plans = PlanService()
+        plans = PlanService(project_store=project_store)
         assets.update(
             {
                 "/plan/": ("plan.html", "text/html"),
@@ -94,6 +94,10 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                         self._json(200, status())
                     elif self.path == "/plan/inputs/catalog":
                         self._json(200, catalog())
+                    elif self.path == "/plan/studies":
+                        self._json(200, plans.archive_list())
+                    elif match := fullmatch(r"/plan/studies/([0-9a-f]{32})", self.path):
+                        self._json(200, plans.archive_read(match[1]))
                     elif self.path == "/plan/brief":
                         self._json(
                             200,
@@ -286,13 +290,16 @@ def main() -> None:
         action="store_true",
         help="Enable the bounded local plan page at /plan/",
     )
+    parser.add_argument("--project-store", type=Path, help="Optional local SQLite study history file")
     args = parser.parse_args()
+    if args.project_store is not None and not args.plan_studio:
+        parser.error("--project-store requires --plan-studio")
 
     def stop(signum, frame):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
-    with create_server(args.port, plan_studio=args.plan_studio) as server:
+    with create_server(args.port, plan_studio=args.plan_studio, project_store=args.project_store) as server:
         suffix = "/plan/" if args.plan_studio else ""
         print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
         try:
