@@ -223,11 +223,13 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.screenshot({path:path.join(out,"11-program-allocation.png"),fullPage:true});
   await page.locator("#program-zoning").waitFor({state:"visible"});
   await page.locator("#zoning-width").fill("8");await page.locator("#zoning-length").fill("8");
+  await page.locator("#zoning-form details summary").click();await page.locator("#core-width").fill("2");await page.locator("#core-length").fill("2");
   const zoning=page.waitForResponse(r=>r.url()===base+"/plan/program/zoning");
   await page.locator("#zoning-run").click();const zoningResponse=await zoning;assert.equal(zoningResponse.status(),200);
-  const zoningData=await zoningResponse.json();assert.equal(zoningData.status,"ZONING_PASS");
+  const zoningData=await zoningResponse.json();assert.equal(zoningData.status,"ZONING_PASS");assert.equal(zoningData.verification.vertical_alignment_checked,true);assert.ok(zoningData.alternatives.length>=1);
   await page.locator("#zoning-view").waitFor({state:"visible"});
   assert.equal(await page.locator("#zoning-floor option").count(),5);
+  if(zoningData.alternatives.length>1){await page.locator("#zoning-alternative").selectOption("1");await page.locator("#zoning-alternative").selectOption("0");}
   await page.locator("#zoning-floor").selectOption("3");assert.equal(await page.locator("#zoning-svg .zone-rect").count(),zoningData.floors[2].zones.length);
   assert.equal(await page.locator("#program-edit").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#allocation-review").evaluate(el=>el.open),false);

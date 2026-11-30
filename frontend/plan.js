@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
-let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null;
+let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[];
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 function updateGenerate(){
  $("generate").disabled=!template||polling||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
@@ -455,7 +455,7 @@ $("program-add-relation").addEventListener("click",()=>{
  const row=document.createElement("div");row.className="program-relation";row.dataset.relationId="relation_"+nextRelationId++;
  for(const [field,title] of [["source","گروه اول"],["kind","نوع رابطه"],["target","گروه دوم"]]){
   const label=text("label",title),select=document.createElement("select");select.dataset.field=field;
-  if(field==="kind"){for(const [id,name] of [["REQUIRES_SAME_LEVEL","همراه در هر طبقه"],["SEPARATE_LEVELS","طبقات جدا"]]){const opt=text("option",name);opt.value=id;select.append(opt);}}
+  if(field==="kind"){for(const [id,name] of [["REQUIRES_SAME_LEVEL","همراه در هر طبقه"],["SEPARATE_LEVELS","طبقات جدا"],["REQUIRES_ADJACENCY","مجاورت با مرز مشترک"]]){const opt=text("option",name);opt.value=id;select.append(opt);}}
   else select.dataset.group=field;
   label.append(select);row.append(label);
  }
@@ -539,8 +539,8 @@ function renderZoningFloor(){
  svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
  const legend=$("zoning-legend");legend.replaceChildren();
  for(const [i,box] of row.zones.entries()){
-  const index=programStudy.program.groups.findIndex(g=>g.group_id===box.group_id),label=index<0?"رزرو مشترک":programStudy.program.groups[index].label;
-  const color=index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
+  const index=programStudy.program.groups.findIndex(g=>g.group_id===box.group_id),label=box.group_id==="@core"?"هسته عمودی رزروشده":index<0?"رزرو مشترک":programStudy.program.groups[index].label;
+  const color=box.group_id==="@core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
   const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".12",class:"zone-rect"});
   const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h/4+" m²";r.append(title);svg.append(r);
   const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(2,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
@@ -548,21 +548,27 @@ function renderZoningFloor(){
  }
 }
 $("zoning-floor").addEventListener("change",renderZoningFloor);
+$("zoning-alternative").addEventListener("change",()=>{zoningResult=zoningAlternatives[Number($("zoning-alternative").value)];renderZoningFloor();});
 $("zoning-edit").addEventListener("click",()=>{$("program-edit").open=true;$("program-edit").scrollIntoView({block:"start"});$("program-edit").querySelector("summary").focus();});
 $("zoning-form").addEventListener("input",()=>{zoningResult=null;$("zoning-view").hidden=true;$("zoning-status").textContent="محدوده یا راهبرد تغییر کرده؛ دوباره جانمایی کنید.";});
 $("zoning-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!programStudy||programBusy||polling||uploadBusy||siteMode==="pending")return;
  const study=programStudy,revision=programRevision;
- const payload={study_ref:study.study_ref,strategy:$("zoning-strategy").value,envelope:{width_m:$("zoning-width").value,length_m:$("zoning-length").value}};
+ const cw=$("core-width").value,ch=$("core-length").value;
+ if(Boolean(cw)!==Boolean(ch)){$("zoning-status").textContent="هر دو بعد هسته را مشخص کنید یا هر دو را خالی بگذارید.";return;}
+ const payload={study_ref:study.study_ref,strategy:$("zoning-strategy").value,envelope:{width_m:$("zoning-width").value,length_m:$("zoning-length").value,...(cw?{core:{width_m:cw,length_m:ch}}:{})}};
  programBusy=true;updateGenerate();$("zoning-status").textContent="در حال تولید و کنترل هندسی…";$("zoning-view").hidden=true;
  try{
   const result=await api("/plan/program/zoning",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
   if(revision!==programRevision||programStudy!==study)return;
-  if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
-  const reasons={AREA_NOT_ON_GRID:"مساحت یکی از گروه‌ها بر شبکه ۰٫۵ متر قابل بیان نیست.",NO_RECTANGLE_IN_PROFILE:"مستطیل مناسب در دامنه فعلی پیدا نمی‌شود.",ENVELOPE_CAPACITY_EXCEEDED:"محدوده از ظرفیت یک طبقه یا مساحت زمین بزرگ‌تر است.",FLOOR_PACKING_NOT_ACCEPTED:"جانمایی این طبقه در دامنه و بودجه فعلی پذیرفته نشد.",PROFILE_LIMIT:"تعداد طبقات یا فضاها از محدوده این مسیر بیشتر است."};
+  if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value||cw!==$("core-width").value||ch!==$("core-length").value){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
+  const reasons={AREA_NOT_ON_GRID:"مساحت یکی از گروه‌ها بر شبکه ۰٫۵ متر قابل بیان نیست.",NO_RECTANGLE_IN_PROFILE:"مستطیل مناسب در دامنه فعلی پیدا نمی‌شود.",ENVELOPE_CAPACITY_EXCEEDED:"محدوده از ظرفیت یک طبقه یا مساحت زمین بزرگ‌تر است.",FLOOR_PACKING_NOT_ACCEPTED:"جانمایی این طبقه در دامنه و بودجه فعلی پذیرفته نشد.",PROFILE_LIMIT:"تعداد طبقات یا فضاها از محدوده این مسیر بیشتر است.",CORE_RESERVE_EXCEEDED:"مساحت هسته از رزرو یکی از طبقات بیشتر است.",SEARCH_BUDGET_EXHAUSTED:"بودجه جست‌وجو پایان یافته؛ ناممکن بودن اثبات نشده است."};
   if(result.status!=="ZONING_PASS"){$("zoning-status").textContent=result.status+" · "+(reasons[result.reason]||"کنترل جانمایی موفق نبود.")+(result.failed_level?" · طبقه "+result.failed_level:"");return;}
-  zoningResult=result;$("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
-  $("zoning-status").textContent="جانمایی مستطیلی مستقل کنترل شد؛ هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
+  zoningAlternatives=result.alternatives?.length?result.alternatives:[result];zoningResult=zoningAlternatives[0];
+  const names={CENTER:"مرکزی",WEST:"غربی",NORTH:"شمالی"};
+  $("zoning-alternative").replaceChildren(...zoningAlternatives.map((r,i)=>{const opt=text("option","گزینه "+(i+1)+" · "+(names[r.core_anchor]||"بدون هسته"));opt.value=i;return opt;}));$("zoning-alternative-label").hidden=zoningAlternatives.length<2;
+  $("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
+  $("zoning-status").textContent=zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
   $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
