@@ -1,6 +1,7 @@
 """Bounded real document adapters; no native CAD or semantic claims."""
 
 import io
+from decimal import Decimal
 from zipfile import ZipFile
 
 import pytest
@@ -45,9 +46,10 @@ def test_pending_and_unknown_are_not_parsed():
 @pytest.mark.parametrize(("unit", "factor"), [(6, 1), (4, 1000)])
 def test_independent_original_site_scale_and_injected_error(unit, factor):
     import ezdxf
-    from building_ai.drawing.universal_input import _site_candidate
+
     from building_ai.drawing.inspect_dxf import inspect_dxf_bytes
     from building_ai.drawing.site_scale_witness import inspect_scale_witness
+    from building_ai.drawing.universal_input import _site_candidate
 
     doc = ezdxf.new()
     doc.units = unit
@@ -59,7 +61,6 @@ def test_independent_original_site_scale_and_injected_error(unit, factor):
     proposal = _site_candidate(inspect_dxf_bytes(raw))
     witness = inspect_scale_witness(raw, proposal)
     assert witness["status"] == "PASS"
-    from decimal import Decimal
     assert Decimal(witness["width_m"]) == 10 and Decimal(witness["length_m"]) == 8
     assert inspect_scale_witness(raw, {**proposal, "scale_to_m": "1000"})["status"] == "FAIL"
     assert inspect_scale_witness(raw, {**proposal, "width_m": "10000"})["status"] == "FAIL"

@@ -33,9 +33,9 @@ def inspect_scale_witness(data, candidate):
                     active = []
             elif active is not None:
                 active.append((code, value))
-            elif section == "HEADER" and code == 9 and value == "$INSUNITS":
-                if n + 1 < len(tags) and tags[n + 1][0] == 70:
-                    units.append(int(tags[n + 1][1]))
+            elif (section == "HEADER" and code == 9 and value == "$INSUNITS"
+                    and n + 1 < len(tags) and tags[n + 1][0] == 70):
+                units.append(int(tags[n + 1][1]))
         if len(units) != 1 or units[0] not in (4, 5, 6) or len(records) != 1:
             raise ValueError("Source units or boundary are not unambiguous")
         poly = records[0]
@@ -61,7 +61,7 @@ def inspect_scale_witness(data, candidate):
             raise ValueError("Source rectangle geometry invalid")
         if any((a[0] == b[0]) == (a[1] == b[1]) for a, b in pairwise(points + points[:1])):
             raise ValueError("Source edges are not axis aligned")
-        scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal("1")}[units[0]]
+        scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal(1)}[units[0]]
         origin = min(xs), min(ys)
         width, length = (max(xs) - origin[0]) * scale, (max(ys) - origin[1]) * scale
         report = {**result, "insunits": units[0], "origin_raw": list(map(str, origin)),
