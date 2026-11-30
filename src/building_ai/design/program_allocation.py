@@ -60,6 +60,10 @@ def solve_allocation(program: SpatialProgram, strategy: str = "BALANCED"):
               "wall_time_seconds": solver.WallTime(), "floors": []}
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         report["status"] = "INFEASIBLE_IN_SCOPE" if status == cp_model.INFEASIBLE else outcome
+        from building_ai.verification.program_check import capacity_conflicts
+
+        report["capacity_conflicts"] = capacity_conflicts(program)
+        report["diagnosis_scope"] = "Necessary arithmetic bounds only; absent conflict is not a proof of feasibility"
         return report
     report["floors"] = [
         {"level": f.level, "counts": {g.group_id: solver.Value(assignment[g.group_id, f.level])

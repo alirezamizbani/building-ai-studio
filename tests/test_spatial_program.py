@@ -90,3 +90,17 @@ def test_functional_floor_relations_are_compiled_and_independently_checked():
     data["relations"][0]["target"] = "missing"
     with pytest.raises(ValueError):
         SpatialProgram.model_validate(data)
+
+
+def test_infeasible_capacity_has_independent_quantified_conflict():
+    pytest.importorskip("ortools")
+    data = sample()
+    data["groups"][0]["count"] = 40
+    program = SpatialProgram.model_validate(data)
+    result = solve_allocation(program)
+    assert result["status"] == "INFEASIBLE_IN_SCOPE"
+    by_code = {item["code"]: item for item in result["capacity_conflicts"]}
+    assert by_code["NET_CAPACITY_SHORTFALL"]["required_m2"] == "3600"
+    assert by_code["NET_CAPACITY_SHORTFALL"]["available_m2"] == "2700"
+    assert by_code["GROUP_CAPACITY_SHORTFALL"]["maximum_count"] == 30
+    assert result["floors"] == []

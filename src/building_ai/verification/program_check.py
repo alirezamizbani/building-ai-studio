@@ -48,3 +48,24 @@ def verify_allocation(program, report):
             "floors": measures, "totals": totals, "gross_used_m2": str(gross),
             "relation_failures": relation_failures,
             "scope": "area_budget_only", "geometry_checked": False}
+
+
+def capacity_conflicts(program):
+    """Necessary bounds only, recomputed from confirmed P, never guessed causes."""
+    issues = []
+    demand = sum((g.area_each_m2 * g.count for g in program.groups), Decimal(0))
+    reserves = sum((f.reserved_m2 for f in program.floors), Decimal(0))
+    available = sum((f.gross_limit_m2 - f.reserved_m2 for f in program.floors), Decimal(0))
+    if demand > available:
+        issues.append({"code": "NET_CAPACITY_SHORTFALL", "required_m2": str(demand),
+                       "available_m2": str(available)})
+    if program.gross_total_limit_m2 is not None and demand + reserves > program.gross_total_limit_m2:
+        issues.append({"code": "GROSS_LIMIT_SHORTFALL", "required_m2": str(demand + reserves),
+                       "available_m2": str(program.gross_total_limit_m2)})
+    for g in program.groups:
+        eligible = [f for f in program.floors if not g.allowed_levels or f.level in g.allowed_levels]
+        slots = sum(int((f.gross_limit_m2 - f.reserved_m2) // g.area_each_m2) for f in eligible)
+        if slots < g.count:
+            issues.append({"code": "GROUP_CAPACITY_SHORTFALL", "group_id": g.group_id,
+                           "required_count": g.count, "maximum_count": slots})
+    return issues

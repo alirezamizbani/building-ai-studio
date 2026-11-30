@@ -479,7 +479,9 @@ function renderProgram(data){
  for(const result of data.results){
   const section=document.createElement("section");section.className="program-option";
   section.append(text("h3",result.strategy==="BALANCED"?"توزیع متعادل مساحت":"تمرکز گروه‌ها در طبقات"));
-  if(result.status!=="ALLOCATION_PASS"){section.append(text("p",result.status==="INFEASIBLE_IN_SCOPE"?"تخصیص در ظرفیت‌های تعریف‌شده ناممکن است.":"نتیجه معتبر در بودجه حل تولید نشد."));root.append(section);continue;}
+  if(result.status!=="ALLOCATION_PASS"){section.append(text("p",result.status==="INFEASIBLE_IN_SCOPE"?"تخصیص در ظرفیت‌ها و روابط تعریف‌شده ناممکن است.":"نتیجه معتبر در بودجه حل تولید نشد."));
+   for(const issue of result.capacity_conflicts||[]){if(issue.code==="GROUP_CAPACITY_SHORTFALL"){const name=data.program.groups.find(g=>g.group_id===issue.group_id)?.label||issue.group_id;section.append(text("p",name+" · تعداد لازم "+issue.required_count+"، حداکثر ظرفیت حسابی "+issue.maximum_count));}else section.append(text("p",(issue.code==="NET_CAPACITY_SHORTFALL"?"کسری ظرفیت خالص":"کسری سقف زیربنای کل")+" · نیاز "+issue.required_m2+" / موجود "+issue.available_m2+" m²"));}
+   if(result.status==="INFEASIBLE_IN_SCOPE"&&!result.capacity_conflicts?.length)section.append(text("p","علت دقیق تعارض ترکیبی هنوز تشخیص داده نشده است؛ روابط و محدودیت طبقات را بررسی کنید."));root.append(section);continue;}
   section.append(text("p","تعداد و بودجه مساحت مستقل کنترل شد؛ هندسه و ضوابط بررسی نشده‌اند."));
   for(const f of result.floors){
    const row=document.createElement("article");row.className="program-floor";
