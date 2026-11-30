@@ -140,7 +140,7 @@ def _site_candidate(analysis):
         if (a[0] == b[0]) == (a[1] == b[1]):
             return None
     width, length = (max(xs) - min(xs)) * scale, (max(ys) - min(ys)) * scale
-    if not all(4 <= value <= 20 and value % Decimal("0.1") == 0 for value in (width, length)):
+    if not all(4 <= value <= 200 and value % Decimal("0.1") == 0 for value in (width, length)):
         return None
     return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
             "origin_raw": [str(min(xs)), str(min(ys))], "scale_to_m": str(scale),

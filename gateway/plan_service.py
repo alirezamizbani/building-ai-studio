@@ -104,6 +104,41 @@ class PlanService:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
 
+    def allocate_program(self, data):
+        """Bounded first hierarchical slice, sharing the Studio admission lock."""
+        from building_ai.building_model.spatial_program import SpatialProgram
+        from building_ai.design.program_allocation import solve_allocation
+
+        if not isinstance(data, dict) or set(data) != {"program", "site_ref"} or not isinstance(data["program"], dict):
+            raise PlanError(400, "برنامه فضایی معتبر نیست.")
+        draft = copy.deepcopy(data["program"])
+        if draft.get("source_sha256") is not None:
+            raise PlanError(400, "شاهد زمین باید از سرور تأیید شود.")
+        with self.lock:
+            if self.closed or self.active is not None:
+                raise PlanError(409, "یک اجرای طراحی فعال است.")
+            ref = data["site_ref"]
+            if ref is not None:
+                stored = self.site_refs.get(ref) if isinstance(ref, str) else None
+                if stored is None:
+                    raise PlanError(400, "زمین تأییدشده پیدا نشد.")
+                binding, witness = stored
+                if witness.get("status") != "PASS":
+                    raise PlanError(400, "مقیاس زمین تأیید نشده است.")
+                area = Decimal(binding["width_m"]) * Decimal(binding["length_m"])
+                if Decimal(str(draft.get("site_area_m2"))) != area:
+                    raise PlanError(400, "مساحت با زمین تأییدشده متفاوت است.")
+                draft["source_sha256"] = binding["source_sha256"]
+            try:
+                program = SpatialProgram.model_validate(draft)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, "قیود برنامه فضایی یا ظرفیت طبقات معتبر نیست.") from error
+            if importlib.util.find_spec("ortools") is None:
+                raise PlanError(503, "موتور محلی CP-SAT در دسترس نیست.")
+            results = [solve_allocation(program, strategy) for strategy in ("BALANCED", "GROUPED")]
+            return {"program": program.model_dump(mode="json"), "problem_hash": program.digest(),
+                    "results": results, "status": "AREA_STUDY_ONLY", "geometry_status": "NOT_RUN"}
+
     def submit(self, data):
         if not isinstance(data, dict):
             raise PlanError(400, "Brief باید یک شیء باشد.")

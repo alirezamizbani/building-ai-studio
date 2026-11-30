@@ -430,3 +430,46 @@ def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch)
     status, _, raw = request(server, "POST", "/plan/assistant", json.dumps(data), headers(server))
     assert status == 200 and json.loads(raw)["generate"] is False
     assert request(server, "POST", "/plan/assistant", json.dumps(data))[0] == 403
+
+
+def test_generic_program_api_keeps_scope_and_checks_authority(server):
+    program = {"site_area_m2": "3000", "gross_total_limit_m2": "3000",
+               "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"}
+                          for i in range(1, 6)],
+               "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+    body = {"program": program, "site_ref": None}
+    code, _, raw = request(server, "POST", "/plan/program", json.dumps(body), headers(server))
+    assert code == 200
+    result = json.loads(raw)
+    assert result["status"] == "AREA_STUDY_ONLY" and result["geometry_status"] == "NOT_RUN"
+    assert len(result["results"]) == 2
+    assert all(r["verification"]["totals"]["unit"] == 26 for r in result["results"])
+    assert request(server, "POST", "/plan/program", json.dumps(body), {})[0] == 403
+    body["site_ref"] = "invented"
+    assert request(server, "POST", "/plan/program", json.dumps(body), headers(server))[0] == 400
+
+
+def test_large_uploaded_site_program_and_mismatch(server):
+    import io
+
+    import ezdxf
+
+    doc = ezdxf.new()
+    doc.units = 6
+    doc.modelspace().add_lwpolyline([(0, 0), (60, 0), (60, 50), (0, 50)], close=True)
+    stream = io.StringIO()
+    doc.write(stream)
+    h = headers(server)
+    h.update({"Content-Type": "application/octet-stream", "X-Input-Filename": b"large.dxf".hex()})
+    code, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert code == 200
+    candidate = json.loads(raw)["site_candidate"]
+    program = {"site_area_m2": "3000", "floors": [{"level": 1, "gross_limit_m2": "1000", "reserved_m2": "100"}],
+               "groups": [{"group_id": "classroom", "label": "Classroom", "count": 12, "area_each_m2": "50"}]}
+    body = {"program": program, "site_ref": candidate["site_ref"]}
+    code, _, raw = request(server, "POST", "/plan/program", json.dumps(body), headers(server))
+    assert code == 200
+    import hashlib
+    assert json.loads(raw)["program"]["source_sha256"] == hashlib.sha256(stream.getvalue().encode()).hexdigest()
+    program["site_area_m2"] = "3001"
+    assert request(server, "POST", "/plan/program", json.dumps(body), headers(server))[0] == 400

@@ -132,7 +132,8 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             is_plan = plans is not None and self.path == "/plan/jobs"
             is_input = plans is not None and self.path == "/plan/inputs"
             is_assistant = plans is not None and self.path == "/plan/assistant"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant:
+            is_program = plans is not None and self.path == "/plan/program"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -157,7 +158,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan or is_assistant:
+            if is_plan or is_assistant or is_program:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -175,11 +176,13 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                         from .architect_assistant import propose
 
                         self._json(200, propose(payload))
+                    elif is_program:
+                        self._json(200, plans.allocate_program(payload))
                     else:
                         self._json(202, plans.submit(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
-                except (ValueError, UnicodeError, RecursionError, OSError):
+                except (ValueError, UnicodeError, RecursionError, OSError, ArithmeticError):
                     self._error(400, "مشخصات Brief معتبر نیست.")
                 return
             if length > MAX_INPUT_BYTES:
