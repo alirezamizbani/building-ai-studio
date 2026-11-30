@@ -235,6 +235,8 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator("#zoning-floor option").count(),5);
   if(zoningData.alternatives.length>1){await page.locator("#zoning-alternative").selectOption("1");await page.locator("#zoning-alternative").selectOption("0");}
   await page.locator("#zoning-floor").selectOption("3");assert.equal(await page.locator("#zoning-svg .zone-rect").count(),zoningData.floors[2].zones.length);
+  const expectedIds=zoningData.spatial_snapshot.levels[2].spaces.map(n=>n.node_id).sort();
+  const drawnIds=await page.locator("#zoning-svg .zone-rect").evaluateAll(nodes=>nodes.map(n=>n.dataset.nodeId).sort());assert.deepEqual(drawnIds,expectedIds);
   assert.equal(await page.locator("#program-edit").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#allocation-review").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#job-status").isVisible(),false);
@@ -244,6 +246,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const childResponse=page.waitForResponse(r=>r.url()===base+"/plan/program/subdivide");await page.locator("#child-run").click();
   const childData=await (await childResponse).json();assert.equal(childData.status,"ZONING_PASS");
   await page.locator("#child-svg .child-zone").first().waitFor();
+  assert.deepEqual(await page.locator("#child-svg .child-zone").evaluateAll(nodes=>nodes.map(n=>n.dataset.nodeId).sort()),childData.spatial_snapshot.levels[0].spaces.map(n=>n.node_id).sort());
   await page.screenshot({path:path.join(out,"13-child-zoning.png"),fullPage:true});
   await page.locator("#zoning-edit").click();assert.equal(await page.locator("#program-edit").evaluate(el=>el.open),true);
   await page.locator("#program-total").fill("2999");assert.equal(await page.locator("#program-zoning").isVisible(),false);

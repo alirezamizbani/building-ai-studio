@@ -81,13 +81,13 @@ def project_plan(model):
     )
 
 
-def project_zoning(program, candidate, *, parent_zone_id=None):
+def project_zoning(program, candidate, *, identity_scope=None, parent_zone_id=None):
     """Local metric frame; unknown elevations remain unknown. Identity scoped to P and parent."""
     if candidate["status"] != "ZONING_PASS":
         raise ValueError("Cannot project unaccepted zoning")
     envelope = candidate["envelope"]
     boundary = rectangle(0, 0, Decimal(envelope["width_m"]), Decimal(envelope["length_m"]))
-    key = program.digest() + (":" + parent_zone_id if parent_zone_id else "")
+    key = (identity_scope or program.digest()) + ":" + program.digest() + (":" + parent_zone_id if parent_zone_id else "")
     root = _id(key, "root")
     labels = {g.group_id: g.label for g in program.groups}
     levels = []

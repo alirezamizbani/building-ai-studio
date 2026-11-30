@@ -231,9 +231,9 @@ class PlanService:
             zoning_ref = None
             if result["status"] == "ZONING_PASS":
                 zoning_ref = uuid4().hex
-                result["spatial_snapshot"] = project_zoning(program, result).model_dump(mode="json")
+                result["spatial_snapshot"] = project_zoning(program, result, identity_scope=data["study_ref"]).model_dump(mode="json")
                 for candidate in result.get("alternatives", []):
-                    candidate["spatial_snapshot"] = project_zoning(program, candidate).model_dump(mode="json")
+                    candidate["spatial_snapshot"] = project_zoning(program, candidate, identity_scope=data["study_ref"]).model_dump(mode="json")
             response = self._archive_study("zoning", {**result, "study_ref": data["study_ref"],
                     "strategy": data["strategy"], "zoning_ref": zoning_ref,
                     "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"},
