@@ -2,7 +2,22 @@
 from time import monotonic
 
 from building_ai.verification.program_check import verify_allocation
-from building_ai.verification.zoning_check import expected_instances, verify_zoning
+from building_ai.verification.zoning_check import verify_zoning
+
+
+def expected_instances(program, allocation, level, envelope=None):
+    row = next(r for r in allocation["floors"] if r["level"] == level)
+    items = {f"{g.group_id}:{i+1}": (g.group_id, g.area_each_m2)
+             for g in program.groups for i in range(row["counts"][g.group_id])}
+    capacity = program.floors[level - 1]
+    remaining = capacity.reserved_m2
+    if envelope is not None and envelope.core is not None:
+        core_area = envelope.core.width_m * envelope.core.length_m
+        items["@core"] = ("@core", core_area)
+        remaining -= core_area
+    if remaining > 0:
+        items["@reserve"] = ("@reserve", remaining)
+    return items
 
 
 def _require_contact(model, source, target, tag):

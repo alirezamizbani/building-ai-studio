@@ -5,21 +5,6 @@ from itertools import combinations
 from .program_check import verify_allocation
 
 
-def expected_instances(program, allocation, level, envelope=None):
-    row = next(r for r in allocation["floors"] if r["level"] == level)
-    items = {f"{g.group_id}:{i+1}": (g.group_id, g.area_each_m2)
-             for g in program.groups for i in range(row["counts"][g.group_id])}
-    capacity = program.floors[level - 1]
-    remaining = capacity.reserved_m2
-    if envelope is not None and envelope.core is not None:
-        core_area = envelope.core.width_m * envelope.core.length_m
-        items["@core"] = ("@core", core_area)
-        remaining -= core_area
-    if remaining > 0:
-        items["@reserve"] = ("@reserve", remaining)
-    return items
-
-
 def _touch(a, b):
     x, y, w, h = a
     u, v, p, q = b
@@ -46,25 +31,46 @@ def verify_zoning(program, allocation, envelope, report):
             errors.append("ENVELOPE_CAPACITY_EXCEEDED")
         if envelope.core and envelope.core.width_m * envelope.core.length_m > floor.reserved_m2:
             errors.append("CORE_RESERVE_EXCEEDED")
-        expected = expected_instances(program, allocation, floor.level, envelope)
+        counts = allocation["floors"][floor.level - 1]["counts"]
+        required_counts = {g.group_id: counts[g.group_id] for g in program.groups}
+        required_areas = {g.group_id: g.area_each_m2 for g in program.groups}
+        core_area = envelope.core.width_m * envelope.core.length_m if envelope.core else Decimal(0)
+        if envelope.core:
+            required_counts["@core"] = 1
+            required_areas["@core"] = core_area
+        residual = floor.reserved_m2 - core_area
+        if residual > 0:
+            required_counts["@reserve"] = 1
+            required_areas["@reserve"] = residual
         boxes = row.get("zones")
         if not isinstance(boxes, list) or not all(isinstance(b, dict) for b in boxes):
             errors.append("ZONE_MATRIX_INVALID")
             continue
         ids = [b.get("id") for b in boxes]
-        if not all(isinstance(i, str) for i in ids) or len(ids) != len(expected) or set(ids) != set(expected):
+        if not all(isinstance(i, str) for i in ids) or len(ids) != len(set(ids)):
+            errors.append("ZONE_IDENTITY_MISMATCH")
+            continue
+        expected_ids = {f"{g}:{i}" if not g.startswith("@") else g
+                        for g, count in required_counts.items() for i in range(1, count + 1)}
+        if set(ids) != expected_ids:
             errors.append("ZONE_IDENTITY_MISMATCH")
             continue
         valid = []
         by_group = {}
         for box in boxes:
-            group, area = expected[box["id"]]
+            group = box["group_id"] if isinstance(box.get("group_id"), str) else ""
+            ident = box["id"]
+            expected_group = ident if ident.startswith("@") else ident.rsplit(":", 1)[0]
+            if group != expected_group or group not in required_areas:
+                errors.append("ZONE_GROUP_MISMATCH")
+                continue
+            area = required_areas[group]
             coords = tuple(box.get(k) for k in ("x", "y", "w", "h"))
             if not all(type(n) is int for n in coords):
                 errors.append("NONINTEGER_ZONE")
                 continue
             x, y, w, h = coords
-            if box.get("group_id") != group or min(w, h) <= 0 or x < 0 or y < 0 or x + w > width or y + h > length:
+            if min(w, h) <= 0 or x < 0 or y < 0 or x + w > width or y + h > length:
                 errors.append("ZONE_DOMAIN_INVALID")
                 continue
             if Decimal(w * h) / 4 != area:

@@ -147,3 +147,27 @@ def test_h2_backtracking_after_h3_failure_preserves_original_program():
     assert result["problem_hash"] == program.digest()
     assert [r["status"] for r in result["allocation_trace"]] == ["INFEASIBLE_IN_SCOPE", "ZONING_PASS"]
     assert verify_zoning(program, second, envelope, result)["status"] == "PASS"
+
+
+def test_verifier_rejects_compiler_omission_even_when_solver_uses_bad_instance_list(monkeypatch):
+    pytest.importorskip("ortools")
+    from building_ai.design import program_zoning
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100", "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "0"}],
+        "groups": [{"group_id": "room", "label": "Room", "count": 2, "area_each_m2": "16"}],
+    })
+    allocation = solve_allocation(program)
+    envelope = ZoningEnvelope(width_m="10", length_m="10")
+    original = program_zoning.expected_instances
+
+    def corrupt(*args):
+        result = original(*args)
+        result.pop("room:2")
+        return result
+
+    monkeypatch.setattr(program_zoning, "expected_instances", corrupt)
+    result = solve_zoning(program, allocation, envelope)
+    assert result["status"] == "INVALID"
+    assert result["floors"] == []
+    assert "ZONE_IDENTITY_MISMATCH" in result["verification"]["issues"]

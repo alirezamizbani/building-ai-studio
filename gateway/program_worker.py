@@ -38,7 +38,7 @@ def main():
         if allocation["status"] != "ALLOCATION_PASS":
             result = {"status": "CHILD_ALLOCATION_NOT_ACCEPTED", "allocation": allocation, "floors": []}
         else:
-            result = solve_zoning(program, allocation, envelope)
+            result = {**solve_zoning(program, allocation, envelope), "child_allocation": allocation}
     else:
         raise ValueError("Unsupported worker operation")
     args.result.write_text(json.dumps({"kind": kind, "problem_hash": program.digest(),
