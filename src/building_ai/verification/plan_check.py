@@ -2,6 +2,7 @@
 
 import hashlib
 from collections import deque
+from fractions import Fraction
 from itertools import combinations
 
 from building_ai.building_model.brief import PlanBrief
@@ -33,6 +34,26 @@ def rectangular_bounds(boundary):
     ):
         return None
     return x0, y0, x1, y1
+
+
+def aperture_faces(opening, room):
+    """Identify exact facing contact on the supported rectangular profile."""
+    if opening is None or room is None:
+        return set()
+    a, b, c, d = opening
+    x, y, u, v = room
+    faces = set()
+    if max(a, x) < min(c, u):
+        if d == y:
+            faces.add("north")
+        if b == v:
+            faces.add("south")
+    if max(b, y) < min(d, v):
+        if c == x:
+            faces.add("east")
+        if a == u:
+            faces.add("west")
+    return faces
 
 
 def verify_plan(model: BuildingPlan, brief: PlanBrief):
@@ -80,19 +101,23 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         if not p.is_valid or p.is_empty or not floor.covers(p):
             reject("SPACE_GEOMETRY_INVALID", f"{space.role}: invalid or outside geometry", role=space.role, element_id=space.element.element_id)
         x0, y0, x1, y1 = p.bounds
-        short, long = sorted((x1 - x0, y1 - y0))
+        short = min(x1 - x0, y1 - y0)
         if short <= 0:
             reject("SPACE_DEGENERATE", f"{space.role}: zero width", role=space.role, element_id=space.element.element_id)
             continue
         if p.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
             reject("SPACE_NONRECTANGULAR", f"{space.role}: unsupported nonrectangular clear space", role=space.role, element_id=space.element.element_id)
-        if not float(rule.min_area_m2) - TOL <= p.area <= float(rule.max_area_m2) + TOL:
-            reject("SPACE_AREA_INVALID", f"{space.role}: actual area outside brief limits", role=space.role, element_id=space.element.element_id)
-        if (
-            short < float(rule.min_side_m) - TOL
-            or long / short > float(rule.max_aspect) + TOL
-        ):
-            reject("SPACE_DIMENSIONS_INVALID", f"{space.role}: actual width/aspect outside brief limits", role=space.role, element_id=space.element.element_id)
+        exact = rectangular_bounds(space.boundary)
+        if exact is None:
+            reject("SPACE_RECTANGLE_REQUIRED", "Exact supported room rectangle missing", role=space.role, element_id=space.element.element_id)
+        else:
+            a, b, c, d = map(Fraction, exact)
+            exact_short, exact_long = sorted((c - a, d - b))
+            exact_area = (c - a) * (d - b)
+            if not Fraction(rule.min_area_m2) <= exact_area <= Fraction(rule.max_area_m2):
+                reject("SPACE_AREA_INVALID", f"{space.role}: actual area outside brief limits", role=space.role, element_id=space.element.element_id)
+            if exact_short < Fraction(rule.min_side_m) or exact_long > exact_short * Fraction(rule.max_aspect):
+                reject("SPACE_DIMENSIONS_INVALID", f"{space.role}: actual width/aspect outside brief limits", role=space.role, element_id=space.element.element_id)
         if abs(p.area - float(space.area_m2())) > TOL:
             reject("SPACE_AREA_CHECK_MISMATCH", f"{space.role}: independent shoelace area mismatch", role=space.role, element_id=space.element.element_id)
         schedule.append(
@@ -124,7 +149,13 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     if not floor.covers(raw_walls):
         reject("WALL_OUTSIDE_FLOOR", "Declared wall leaves the floor")
     doors = [shape(a.opening) for a in model.floor.accesses]
+    for i, j in combinations(range(len(doors)), 2):
+        if doors[i].intersection(doors[j]).area > TOL:
+            reject("ACCESS_OVERLAP", "Distinct access apertures overlap", opening_ids=[
+                model.floor.accesses[i].opening.element.element_id,
+                model.floor.accesses[j].opening.element.element_id])
     net_walls = raw_walls.difference(unary_union(doors))
+    room_bounds = {space.element.element_id: rectangular_bounds(space.boundary) for space in model.floor.spaces}
     coverage = unary_union([*spaces.values(), raw_walls])
     if coverage.symmetric_difference(floor).area > TOL:
         reject("FLOOR_COVERAGE_INVALID", "Unaccounted floor area or material outside floor")
@@ -145,14 +176,24 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         x0, y0, x1, y1 = opening.bounds
         if opening.symmetric_difference(box(x0, y0, x1, y1)).area > TOL:
             reject("ACCESS_NONRECTANGULAR", "Access aperture must be an explicit rectangular opening", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
-        actual_width = max(x1 - x0, y1 - y0)
-        required = float(
-            brief.entry_clear_width_m if access.exterior else brief.door_clear_width_m
-        )
-        if (
-            actual_width < required - TOL
-            or abs(actual_width - float(access.clear_width_m)) > TOL
-        ):
+        bounds = rectangular_bounds(access.opening)
+        faces = [
+            {"south"} if node == brief.project.site.site_id and access.exterior and bounds is not None and bounds[1] == 0
+            else aperture_faces(bounds, room_bounds.get(node))
+            for node in (source, target)
+        ]
+        opposite = {frozenset((a, b)) for a in faces[0] for b in faces[1]}
+        horizontal = frozenset(("north", "south")) in opposite
+        vertical = frozenset(("east", "west")) in opposite
+        exact_width = None
+        if bounds is not None and horizontal != vertical:
+            exact_width = bounds[2] - bounds[0] if horizontal else bounds[3] - bounds[1]
+        else:
+            reject("ACCESS_HOST_FACE_INVALID", "Opening must connect opposite wall faces", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
+        actual_width = float(exact_width) if exact_width is not None else 0.0
+        required_exact = brief.entry_clear_width_m if access.exterior else brief.door_clear_width_m
+        required = float(required_exact)
+        if exact_width is None or exact_width < required_exact or exact_width != access.clear_width_m:
             reject("ACCESS_CLEAR_WIDTH_INVALID", "Access clear width is invalid", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         if opening.intersection(net_walls).area > TOL:
             reject("ACCESS_BLOCKED", "Opening is blocked by wall material", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
@@ -173,7 +214,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             contacts.append(boundary_contact)
         if any(length < required - TOL for length in contacts):
             reject("ACCESS_CONTACT_INVALID", "Access has point-only/short contact or misses its target space", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
-        else:
+        elif exact_width is not None and exact_width >= required_exact:
             graph[source].add(target)
             graph[target].add(source)
         access_report.append(

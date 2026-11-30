@@ -541,3 +541,20 @@ def test_cad_unexpected_geometry_and_missing_hatch_id_fail(models, tmp_path):
     assert result["status"] == "INVALID"
     assert any("Unexpected CAD entity" in e for e in result["errors"])
     assert "Missing wall hatch identity" in result["errors"]
+
+
+def test_exact_hard_bounds_do_not_use_float_tolerance(brief, models):
+    import hashlib
+
+    model = models[0]
+    room = next(s for s in model.floor.spaces if s.role == "living")
+    payload = brief.model_dump(mode="json")
+    for rule in payload["spaces"]:
+        if rule["role"] == "living":
+            bound = room.area_m2() + Decimal("0.000000001")
+            rule["min_area_m2"] = str(bound)
+            rule["target_area_m2"] = str(max(bound, Decimal(rule["target_area_m2"])))
+            rule["max_area_m2"] = str(max(bound, Decimal(rule["max_area_m2"])))
+    changed = PlanBrief.model_validate(payload)
+    candidate = model.model_copy(update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()})
+    assert any(i["code"] == "SPACE_AREA_INVALID" for i in verify_plan(candidate, changed)["issues"])
