@@ -1,4 +1,4 @@
-"""Spatial diversity independent of names, colours, mirrors and interchangeable bedrooms."""
+"""Spatial diversity in the confirmed coordinate frame and stable room roles."""
 
 from collections import deque
 from decimal import Decimal
@@ -20,26 +20,18 @@ def _metrics(a, b):
 
 
 def compare_options(models, brief):
-    from shapely.affinity import scale
-
     pairs = []
-    origin = (float(brief.project.site.width_m)/2, float(brief.project.site.length_m)/2)
     for first, second in combinations(models, 2):
         a = {s.role: shape(s.boundary) for s in first.floor.spaces}
-        original_b = {s.role: shape(s.boundary) for s in second.floor.spaces}
-        metrics = []
-        for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
-            b = {role: scale(p, xfact=sx, yfact=sy, origin=origin) for role, p in original_b.items()}
-            metrics.append(_metrics(a, b))
-            swapped = {**b, "bedroom_a": b["bedroom_b"], "bedroom_b": b["bedroom_a"]}
-            metrics.append(_metrics(a, swapped))
-        difference, changed = min(metrics)
+        b = {s.role: shape(s.boundary) for s in second.floor.spaces}
+        # No quotient without proof that a transformation preserves all of P.
+        difference, changed = _metrics(a, b)
         pairs.append({"first": first.family, "second": second.family,
                       "changed_spatial_relations": changed, "sum_space_symmetric_difference_m2": difference,
                       "distinct": changed >= brief.min_changed_spatial_relations
                       and difference >= float(brief.min_layout_difference_m2)})
     return {"option_count": len(models), "pairs": pairs,
-            "comparison_policy": "Best match after whole-site reflections and interchangeable bedroom swap",
+            "comparison_policy": "Confirmed frame and stable roles; no unproven symmetry or role swap",
             "three_options_acceptance": "PASS" if len(models) == 3 and all(p["distinct"] for p in pairs) else "NOT_MET"}
 
 

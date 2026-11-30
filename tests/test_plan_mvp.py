@@ -317,7 +317,7 @@ def test_narrow_aperture_fails_clear_width_and_physical_access(brief, models):
     assert not report["passage_probe_pass"]
 
 
-def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, models):
+def test_diversity_preserves_context_and_room_identity(brief, models):
     from building_ai.contracts.geometry import Point2D, Polygon2D
 
     m = models[0]
@@ -337,7 +337,8 @@ def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, mode
     mirror = m.model_copy(
         update={"floor": m.floor.model_copy(update={"spaces": tuple(mirrored)})}
     )
-    assert not compare_options([m, mirror], brief)["pairs"][0]["distinct"]
+    assert compare_options([m, mirror], brief)["pairs"][0]["sum_space_symmetric_difference_m2"] > 0
+    assert not compare_options([m, m], brief)["pairs"][0]["distinct"]
     bedrooms = {
         s.role: s.boundary.polygon
         for s in m.floor.spaces
@@ -362,7 +363,7 @@ def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, mode
     renamed = m.model_copy(
         update={"floor": m.floor.model_copy(update={"spaces": swapped})}
     )
-    assert not compare_options([m, renamed], brief)["pairs"][0]["distinct"]
+    assert compare_options([m, renamed], brief)["pairs"][0]["sum_space_symmetric_difference_m2"] > 0
 
 
 def test_cad_respects_model_floor_elevation(brief, tmp_path):
@@ -524,3 +525,19 @@ def test_original_corridor_and_wall_dimensions_are_independently_checked(brief, 
     codes = {issue["code"] for issue in report["issues"]}
     assert "CORRIDOR_WIDTH_MISMATCH" in codes
     assert "WALL_THICKNESS_MISMATCH" in codes
+
+
+def test_cad_unexpected_geometry_and_missing_hatch_id_fail(models, tmp_path):
+    import ezdxf
+
+    path = tmp_path / "unexpected.dxf"
+    write_dxf(models[0], path)
+    doc = ezdxf.readfile(path)
+    doc.modelspace().add_line((0, 0), (2, 2), dxfattribs={"layer": "ROOMS"})
+    hatch = next(iter(doc.modelspace().query("HATCH")))
+    hatch.discard_xdata("BUILDING_AI_PLAN")
+    doc.saveas(path)
+    result = verify_dxf(models[0], path)
+    assert result["status"] == "INVALID"
+    assert any("Unexpected CAD entity" in e for e in result["errors"])
+    assert "Missing wall hatch identity" in result["errors"]
