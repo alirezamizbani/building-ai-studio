@@ -2,10 +2,11 @@
 const $ = id => document.getElementById(id);
 const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
-let template, csrf, polling = false;
+let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 function updateGenerate(){
- $("generate").disabled=!template||polling||uploadBusy||siteMode==="pending";
+ $("generate").disabled=!template||polling||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
+ syncProgramSite();
  $("source-recovery").hidden=siteMode!=="pending";
  $("manual-design").hidden=siteMode!=="pending";
  $("manual-design").disabled=polling||uploadBusy;
@@ -63,7 +64,7 @@ function show(job){
  }
 }
 $("plan-form").addEventListener("submit",async event=>{
- event.preventDefault();if(polling||uploadBusy||!template||siteMode==="pending")return;clearResults();markStage("search");polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
+ event.preventDefault();if(polling||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20)return;clearResults();markStage("search");polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
  const brief=currentDraft();submittedDraft=draftSignature();
  try{
   let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});show(job);
@@ -188,7 +189,7 @@ $("apply-input").addEventListener("click",()=>{
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
   $("input-confirmation").textContent="مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
  }
- $("manual-design").hidden=true;updateGenerate();$("design-controls").scrollIntoView({block:"nearest"});
+ $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound"&&(Number($("width").value)>20||Number($("length").value)>20)){setProgramMode(true);$("program-panel").scrollIntoView({block:"nearest"});}else $("design-controls").scrollIntoView({block:"nearest"});
 });
 (async()=>{
  try{
@@ -391,3 +392,73 @@ $("assistant-apply").addEventListener("click",()=>{
  if(result.generate)$("plan-form").requestSubmit();
 });
 checkAssistant();
+
+function setProgramMode(on){
+ programMode=on;
+ $("mode-program").setAttribute("aria-pressed",String(on));$("mode-detail").setAttribute("aria-pressed",String(!on));
+ $("program-panel").hidden=!on;$("detail-workspace").hidden=on;$("generate").hidden=on;
+ $("drawing-canvas").classList.toggle("program-active",on);
+ syncProgramSite();
+}
+function markProgramStale(){programRevision++;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
+let programSourceKey="";
+function syncProgramSite(){
+ const key=JSON.stringify([siteMode,siteRef,inputRevision]);
+ if(key!==programSourceKey){programSourceKey=key;markProgramStale();}
+ const bound=siteMode==="bound";
+ $("program-site").readOnly=bound;
+ if(bound)$("program-site").value=String(Math.round(Number($("width").value)*Number($("length").value)*100)/100);
+ $("program-source").textContent=bound?"مساحت از مرز تأییدشده فایل گرفته شده و قفل است.":siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
+ $("program-run").disabled=!csrf||polling||programBusy||uploadBusy||siteMode==="pending";
+}
+function addProgramGroup(label="",count="",area="",levels=""){
+ const root=document.createElement("div");root.className="program-group";
+ for(const [key,title,value,type] of [["label","نام گروه",label,"text"],["count","تعداد",count,"number"],["area","مساحت هر مورد (m²)",area,"number"],["levels","طبقات مجاز (اختیاری، مثل 1,2)",levels,"text"]]){
+  const wrap=text("label",title),input=document.createElement("input");input.dataset.field=key;input.type=type;input.value=value;input.required=key!=="levels";
+  if(type==="number"){input.min=key==="count"?"1":"0.01";input.step=key==="count"?"1":"0.01";input.max=key==="count"?"500":"100000";}else input.maxLength=key==="label"?100:100;
+  wrap.append(input);root.append(wrap);
+ }
+ const remove=text("button","حذف");remove.type="button";remove.addEventListener("click",()=>{if($("program-groups").children.length>1){root.remove();markProgramStale();}});root.append(remove);$("program-groups").append(root);
+}
+$("mode-program").addEventListener("click",()=>setProgramMode(true));$("mode-detail").addEventListener("click",()=>setProgramMode(false));
+$("program-add").addEventListener("click",()=>{if($("program-groups").children.length<40){addProgramGroup();markProgramStale();}});
+$("program-form").addEventListener("input",markProgramStale);
+$("program-example").addEventListener("click",()=>{
+ if(siteMode!=="bound")$("program-site").value="3000";
+ $("program-levels").value="5";$("program-cap").value="600";$("program-reserve").value="60";$("program-total").value="3000";
+ $("program-groups").replaceChildren();addProgramGroup("واحد مسکونی","26","90");markProgramStale();
+});
+addProgramGroup();
+function renderProgram(data){
+ const root=$("program-results");root.replaceChildren();
+ for(const result of data.results){
+  const section=document.createElement("section");section.className="program-option";
+  section.append(text("h3",result.strategy==="BALANCED"?"توزیع متعادل مساحت":"تمرکز گروه‌ها در طبقات"));
+  if(result.status!=="ALLOCATION_PASS"){section.append(text("p",result.status==="INFEASIBLE_IN_SCOPE"?"تخصیص در ظرفیت‌های تعریف‌شده ناممکن است.":"نتیجه معتبر در بودجه حل تولید نشد."));root.append(section);continue;}
+  section.append(text("p","تعداد و بودجه مساحت مستقل کنترل شد؛ هندسه و ضوابط بررسی نشده‌اند."));
+  for(const f of result.floors){
+   const row=document.createElement("article");row.className="program-floor";
+   const m=result.verification.floors.find(x=>x.level===f.level),cap=data.program.floors.find(x=>x.level===f.level);
+   const heading=text("strong","طبقه "+f.level+" · "+m.gross_used_m2+" / "+cap.gross_limit_m2+" m²");
+   const bar=document.createElement("progress");bar.max=Number(cap.gross_limit_m2);bar.value=Number(m.gross_used_m2);bar.setAttribute("aria-label","زیربنای تخصیص‌یافته طبقه "+f.level);
+   const counts=data.program.groups.filter(g=>f.counts[g.group_id]).map(g=>g.label+" × "+f.counts[g.group_id]).join("، ");
+   row.append(heading,bar,text("p",(counts||"بدون فضای برنامه")+" · رزرو "+m.reserved_m2+" m²"));section.append(row);
+  }
+  section.append(text("p","مجموع زیربنای بودجه‌بندی‌شده: "+result.verification.gross_used_m2+" m²"));root.append(section);
+ }
+}
+$("program-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(programBusy||polling||uploadBusy||siteMode==="pending"||!csrf)return;
+ const levels=Number($("program-levels").value),cap=$("program-cap").value,reserve=$("program-reserve").value;
+ const groups=Array.from($("program-groups").children,(row,i)=>{
+  const get=k=>row.querySelector('[data-field="'+k+'"]').value.trim();
+  return {group_id:"group_"+i,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
+ });
+ const draft={site_area_m2:$("program-site").value,floors:Array.from({length:levels},(_,i)=>({level:i+1,gross_limit_m2:cap,reserved_m2:reserve})),groups,gross_total_limit_m2:$("program-total").value||null};
+ programBusy=true;const revision=programRevision;updateGenerate();$("program-status").textContent="در حال حل و کنترل مستقل…";$("program-results").replaceChildren();
+ try{
+  const data=await api("/plan/program",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({program:draft,site_ref:siteMode==="bound"?siteRef:null})});
+  renderProgram(data);$("program-status").textContent=revision===programRevision?"مطالعه ظرفیت پایان یافت؛ این خروجی پلان معماری نیست.":"ورودی تغییر کرده؛ نتایج قبلی هستند.";
+ }catch(error){$("program-status").textContent=error.message;}
+ finally{programBusy=false;updateGenerate();}
+});
