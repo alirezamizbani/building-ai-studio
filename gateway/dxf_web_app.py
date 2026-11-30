@@ -37,6 +37,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                 "/plan/app.js": ("plan.js", "text/javascript"),
                 "/plan/style.css": ("plan.css", "text/css"),
                 "/plan/study-history.js": ("study-history.js", "text/javascript"),
+                "/plan/spatial-view.js": ("spatial-view.js", "text/javascript"),
             }
         )
 

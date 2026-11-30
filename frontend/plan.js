@@ -562,18 +562,19 @@ function renderZoningFloor(){
  if(!zoningResult||!programStudy)return;
  const row=zoningResult.floors.find(f=>f.level===Number($("zoning-floor").value));
  if(!row)return;
- const svg=$("zoning-svg"),w=Number(zoningResult.envelope.width_m)*2,h=Number(zoningResult.envelope.length_m)*2;
- svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
+ const frame=StudioSpatialView.frame(zoningResult.spatial_snapshot,row.level);
+ const svg=$("zoning-svg"),{w,h}=frame.boundary;
+ svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
  const legend=$("zoning-legend");legend.replaceChildren();
  resetChildView();
  $("child-parent").replaceChildren(...row.zones.filter(z=>!z.group_id.startsWith("@")).map(z=>{const g=programStudy.program.groups.find(g=>g.group_id===z.group_id);const opt=text("option",(g?.label||z.group_id)+" · "+z.id+" · "+z.w*z.h/4+" m²");opt.value=z.id;return opt;}));
- for(const [i,box] of row.zones.entries()){
-  const index=programStudy.program.groups.findIndex(g=>g.group_id===box.group_id),label=box.group_id==="@core"?"هسته عمودی رزروشده":index<0?"رزرو مشترک":programStudy.program.groups[index].label;
-  const color=box.group_id==="@core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
-  const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".12",class:"zone-rect"});
-  const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h/4+" m²";r.append(title);svg.append(r);
-  const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(2,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
-  const entry=text("div",(i+1)+" · "+label+" · "+box.w/2+" × "+box.h/2+" m · "+box.w*box.h/4+" m²");entry.className="zoning-legend-item";legend.append(entry);
+ for(const [i,box] of frame.spaces.entries()){
+  const groupId=box.source_key.split(":")[0],index=programStudy.program.groups.findIndex(g=>g.group_id===groupId),label=box.kind==="core"?"هسته عمودی رزروشده":box.kind==="reserve"?"رزرو مشترک":box.label;
+  const color=box.kind==="core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
+  const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".06",class:"zone-rect","data-node-id":box.node_id});
+  const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h+" m²";r.append(title);svg.append(r);
+  const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(1,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
+  const entry=text("div",(i+1)+" · "+label+" · "+box.w+" × "+box.h+" m · "+box.w*box.h+" m²");entry.className="zoning-legend-item";legend.append(entry);
  }
 }
 $("zoning-floor").addEventListener("change",()=>{renderZoningFloor();syncProgramSite();});
@@ -635,13 +636,14 @@ $("child-form").addEventListener("submit",async event=>{
   document.dispatchEvent(new Event("studio:study-completed"));
   if(parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
   if(result.status!=="ZONING_PASS"){$("child-status").textContent="تقسیم داخلی پذیرفته نشد · "+(result.reason||result.status)+"؛ ظرفیت و ابعاد را بررسی کنید.";return;}
-  const svg=$("child-svg"),w=Number(result.envelope.width_m)*2,h=Number(result.envelope.length_m)*2;
-  svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
-  for(const [i,box] of result.floors[0].zones.entries()){
-   const group=result.program.groups.find(g=>g.group_id===box.group_id),label=group?.label||"رزرو داخلی";
-   const rect=svgNode("rect",{x:box.x,y:h-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#334155","stroke-width":".12",class:"child-zone"});
+  const frame=StudioSpatialView.frame(result.spatial_snapshot,1);
+  const svg=$("child-svg"),{w,h}=frame.boundary;
+  svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
+  for(const [i,box] of frame.spaces.entries()){
+   const label=box.kind==="reserve"?"رزرو داخلی":box.label;
+   const rect=svgNode("rect",{x:box.x,y:h-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#334155","stroke-width":".06",class:"child-zone","data-node-id":box.node_id});
    const title=svgNode("title",{});title.textContent=label;rect.append(title);svg.append(rect);
-   $("child-legend").append(text("p",label+" · "+box.w/2+" × "+box.h/2+" m"));
+   $("child-legend").append(text("p",label+" · "+box.w+" × "+box.h+" m"));
   }
   svg.hidden=false;svg.removeAttribute("hidden");$("child-status").textContent="تقسیم هندسی داخل فضای والد کنترل شد؛ پلان معماری کامل نیست.";
  }catch(error){if(parent===zoningResult&&revision===childRevision)$("child-status").textContent=error.message;}
