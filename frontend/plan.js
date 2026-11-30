@@ -164,7 +164,7 @@ document.addEventListener("studio-input",event=>{
  const report=event.detail;currentInput=report;sourceReport=report;
  $("input-technical").hidden=false;
  const source=report.source;
- $("input-evidence").hidden=false;
+ $("input-evidence").hidden=false;$("input-review-details").open=true;
  const statuses={EXTRACTED:"اطلاعات محدود استخراج شد؛ معنا و ضوابط هنوز بررسی نشده",BRIEF_READY:"Brief معتبر و آماده تأیید",ADAPTER_REQUIRED:"فرمت شناسایی‌شده بر اساس پسوند؛ موتور استخراج نصب/متصل نیست",UNSUPPORTED:"فرمت پشتیبانی نمی‌شود"};
  $("input-summary").textContent=`${source.filename} · ${statuses[report.status]||report.status}`;
  $("input-details").textContent=JSON.stringify({source,evidence:report.evidence,adapter:report.adapter,site_candidate:report.site_candidate,brief:report.brief},null,2);
@@ -190,6 +190,8 @@ $("apply-input").addEventListener("click",()=>{
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
   $("input-confirmation").textContent="مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
  }
+ $("input-review-details").open=false;$("apply-input").hidden=true;
+ $("input-summary").textContent=report.source.filename+" · اطلاعات تأیید و منتقل شد";
  $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound"&&(Number($("width").value)>20||Number($("length").value)>20)){setProgramMode(true);$("program-panel").scrollIntoView({block:"nearest"});}else $("design-controls").scrollIntoView({block:"nearest"});
 });
 (async()=>{
@@ -398,6 +400,9 @@ function setProgramMode(on){
  programMode=on;
  $("mode-program").setAttribute("aria-pressed",String(on));$("mode-detail").setAttribute("aria-pressed",String(!on));
  $("program-panel").hidden=!on;$("detail-workspace").hidden=on;$("generate").hidden=on;
+ $("design-controls").hidden=on;$("nav-constraints").href=on?"#program-panel":"#design-controls";
+ $("viewer-title").textContent=on?"مطالعه ظرفیت و برنامه فضایی":"پیش‌نمایش محلی";
+ $("result-context").hidden=on||!resultAvailable;
  $("drawing-canvas").classList.toggle("program-active",on);
  syncProgramSite();
 }
@@ -412,22 +417,43 @@ function syncProgramSite(){
  $("program-source").textContent=bound?"مساحت از مرز تأییدشده فایل گرفته شده و قفل است.":siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
  $("program-run").disabled=!csrf||polling||programBusy||uploadBusy||siteMode==="pending";
 }
+let nextGroupId=0,nextRelationId=0;
 function addProgramGroup(label="",count="",area="",levels=""){
- const root=document.createElement("div");root.className="program-group";
+ const root=document.createElement("div");root.className="program-group";root.dataset.groupId="group_"+nextGroupId++;
  for(const [key,title,value,type] of [["label","نام گروه",label,"text"],["count","تعداد",count,"number"],["area","مساحت هر مورد (m²)",area,"number"],["levels","طبقات مجاز (اختیاری، مثل 1,2)",levels,"text"]]){
   const wrap=text("label",title),input=document.createElement("input");input.dataset.field=key;input.type=type;input.value=value;input.required=key!=="levels";
   if(type==="number"){input.min=key==="count"?"1":"0.01";input.step=key==="count"?"1":"0.01";input.max=key==="count"?"500":"100000";}else input.maxLength=key==="label"?100:100;
   wrap.append(input);root.append(wrap);
  }
- const remove=text("button","حذف");remove.type="button";remove.addEventListener("click",()=>{if($("program-groups").children.length>1){root.remove();markProgramStale();}});root.append(remove);$("program-groups").append(root);
+ const remove=text("button","حذف");remove.type="button";remove.addEventListener("click",()=>{if($("program-groups").children.length>1){if(Array.from($("program-relations").querySelectorAll("select[data-group]")).some(s=>s.value===root.dataset.groupId)){$("program-status").textContent="ابتدا رابطه وابسته به این گروه را حذف کنید.";return;}root.remove();refreshRelationGroups();markProgramStale();}});root.append(remove);$("program-groups").append(root);refreshRelationGroups();
 }
 $("mode-program").addEventListener("click",()=>setProgramMode(true));$("mode-detail").addEventListener("click",()=>setProgramMode(false));
 $("program-add").addEventListener("click",()=>{if($("program-groups").children.length<40){addProgramGroup();markProgramStale();}});
-$("program-form").addEventListener("input",markProgramStale);
+$("program-form").addEventListener("input",()=>{refreshRelationGroups();markProgramStale();});
 $("program-example").addEventListener("click",()=>{
  if(siteMode!=="bound")$("program-site").value="3000";
  $("program-levels").value="5";$("program-cap").value="600";$("program-reserve").value="60";$("program-total").value="3000";
- $("program-groups").replaceChildren();addProgramGroup("واحد مسکونی","26","90");markProgramStale();
+ $("program-relations").replaceChildren();$("program-groups").replaceChildren();addProgramGroup("واحد مسکونی","26","90");markProgramStale();
+});
+function refreshRelationGroups(){
+ const groups=Array.from($("program-groups").children,(row,i)=>[row.dataset.groupId,row.querySelector('[data-field="label"]').value.trim()||"گروه "+(i+1)]);
+ for(const select of $("program-relations").querySelectorAll("select[data-group]")){
+  const old=select.value;
+  select.replaceChildren(...groups.map(([id,name])=>{const opt=text("option",name);opt.value=id;return opt;}));
+  if(groups.some(([id])=>id===old))select.value=old;
+ }
+ $("program-add-relation").disabled=groups.length<2||$("program-relations").children.length>=80;
+}
+$("program-add-relation").addEventListener("click",()=>{
+ if($("program-groups").children.length<2||$("program-relations").children.length>=80)return;
+ const row=document.createElement("div");row.className="program-relation";row.dataset.relationId="relation_"+nextRelationId++;
+ for(const [field,title] of [["source","گروه اول"],["kind","نوع رابطه"],["target","گروه دوم"]]){
+  const label=text("label",title),select=document.createElement("select");select.dataset.field=field;
+  if(field==="kind"){for(const [id,name] of [["REQUIRES_SAME_LEVEL","همراه در هر طبقه"],["SEPARATE_LEVELS","طبقات جدا"]]){const opt=text("option",name);opt.value=id;select.append(opt);}}
+  else select.dataset.group=field;
+  label.append(select);row.append(label);
+ }
+ const remove=text("button","حذف رابطه");remove.type="button";remove.addEventListener("click",()=>{row.remove();refreshRelationGroups();markProgramStale();});row.append(remove);$("program-relations").append(row);refreshRelationGroups();row.querySelector('[data-field="target"]').selectedIndex=1;markProgramStale();
 });
 addProgramGroup();
 function renderProgram(data){
@@ -453,9 +479,11 @@ $("program-form").addEventListener("submit",async event=>{
  const levels=Number($("program-levels").value),cap=$("program-cap").value,reserve=$("program-reserve").value;
  const groups=Array.from($("program-groups").children,(row,i)=>{
   const get=k=>row.querySelector('[data-field="'+k+'"]').value.trim();
-  return {group_id:"group_"+i,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
+  return {group_id:row.dataset.groupId,label:get("label"),count:Number(get("count")),area_each_m2:get("area"),allowed_levels:get("levels")?get("levels").split(/[,،]/).map(s=>Number(s.trim())):[]};
  });
- const draft={site_area_m2:$("program-site").value,floors:Array.from({length:levels},(_,i)=>({level:i+1,gross_limit_m2:cap,reserved_m2:reserve})),groups,gross_total_limit_m2:$("program-total").value||null};
+ const relations=Array.from($("program-relations").children,row=>({relation_id:row.dataset.relationId,source:row.querySelector('[data-field="source"]').value,target:row.querySelector('[data-field="target"]').value,kind:row.querySelector('[data-field="kind"]').value}));
+ if(relations.some(r=>r.source===r.target)){$("program-status").textContent="دو گروه متفاوت برای هر رابطه انتخاب کنید.";return;}
+ const draft={relations,site_area_m2:$("program-site").value,floors:Array.from({length:levels},(_,i)=>({level:i+1,gross_limit_m2:cap,reserved_m2:reserve})),groups,gross_total_limit_m2:$("program-total").value||null};
  programBusy=true;const revision=programRevision;updateGenerate();$("program-status").textContent="در حال حل و کنترل مستقل…";$("program-results").replaceChildren();
  try{
   const data=await api("/plan/program",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({program:draft,site_ref:siteMode==="bound"?siteRef:null})});
