@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
-let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[];
+let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 function updateGenerate(){
  $("generate").disabled=!template||polling||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
@@ -421,6 +421,7 @@ function syncProgramSite(){
  $("program-source").textContent=bound?"مساحت از مرز تأییدشده فایل گرفته شده و قفل است.":siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
  $("program-run").disabled=!csrf||polling||programBusy||uploadBusy||siteMode==="pending";
  $("zoning-run").disabled=$("program-run").disabled||!programStudy;
+ $("child-run").disabled=$("program-run").disabled||!zoningStudyRef||!zoningResult||!$("child-parent").value;
 }
 let nextGroupId=0,nextRelationId=0;
 function addProgramGroup(label="",count="",area="",levels=""){
@@ -538,6 +539,8 @@ function renderZoningFloor(){
  const svg=$("zoning-svg"),w=Number(zoningResult.envelope.width_m)*2,h=Number(zoningResult.envelope.length_m)*2;
  svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
  const legend=$("zoning-legend");legend.replaceChildren();
+ resetChildView();
+ $("child-parent").replaceChildren(...row.zones.filter(z=>!z.group_id.startsWith("@")).map(z=>{const g=programStudy.program.groups.find(g=>g.group_id===z.group_id);const opt=text("option",(g?.label||z.group_id)+" · "+z.id+" · "+z.w*z.h/4+" m²");opt.value=z.id;return opt;}));
  for(const [i,box] of row.zones.entries()){
   const index=programStudy.program.groups.findIndex(g=>g.group_id===box.group_id),label=box.group_id==="@core"?"هسته عمودی رزروشده":index<0?"رزرو مشترک":programStudy.program.groups[index].label;
   const color=box.group_id==="@core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
@@ -547,10 +550,10 @@ function renderZoningFloor(){
   const entry=text("div",(i+1)+" · "+label+" · "+box.w/2+" × "+box.h/2+" m · "+box.w*box.h/4+" m²");entry.className="zoning-legend-item";legend.append(entry);
  }
 }
-$("zoning-floor").addEventListener("change",renderZoningFloor);
-$("zoning-alternative").addEventListener("change",()=>{zoningResult=zoningAlternatives[Number($("zoning-alternative").value)];renderZoningFloor();});
+$("zoning-floor").addEventListener("change",()=>{renderZoningFloor();syncProgramSite();});
+$("zoning-alternative").addEventListener("change",()=>{zoningResult=zoningAlternatives[Number($("zoning-alternative").value)];renderZoningFloor();syncProgramSite();});
 $("zoning-edit").addEventListener("click",()=>{$("program-edit").open=true;$("program-edit").scrollIntoView({block:"start"});$("program-edit").querySelector("summary").focus();});
-$("zoning-form").addEventListener("input",()=>{zoningResult=null;$("zoning-view").hidden=true;$("zoning-status").textContent="محدوده یا راهبرد تغییر کرده؛ دوباره جانمایی کنید.";});
+$("zoning-form").addEventListener("input",()=>{zoningResult=null;zoningStudyRef=null;$("zoning-view").hidden=true;$("zoning-status").textContent="محدوده یا راهبرد تغییر کرده؛ دوباره جانمایی کنید.";});
 $("zoning-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!programStudy||programBusy||polling||uploadBusy||siteMode==="pending")return;
  const study=programStudy,revision=programRevision;
@@ -564,12 +567,55 @@ $("zoning-form").addEventListener("submit",async event=>{
   if(payload.strategy!==$("zoning-strategy").value||payload.envelope.width_m!==$("zoning-width").value||payload.envelope.length_m!==$("zoning-length").value||cw!==$("core-width").value||ch!==$("core-length").value){$("zoning-status").textContent="ورودی جانمایی تغییر کرده؛ دوباره اجرا کنید.";return;}
   const reasons={AREA_NOT_ON_GRID:"مساحت یکی از گروه‌ها بر شبکه ۰٫۵ متر قابل بیان نیست.",NO_RECTANGLE_IN_PROFILE:"مستطیل مناسب در دامنه فعلی پیدا نمی‌شود.",ENVELOPE_CAPACITY_EXCEEDED:"محدوده از ظرفیت یک طبقه یا مساحت زمین بزرگ‌تر است.",FLOOR_PACKING_NOT_ACCEPTED:"جانمایی این طبقه در دامنه و بودجه فعلی پذیرفته نشد.",PROFILE_LIMIT:"تعداد طبقات یا فضاها از محدوده این مسیر بیشتر است.",CORE_RESERVE_EXCEEDED:"مساحت هسته از رزرو یکی از طبقات بیشتر است.",SEARCH_BUDGET_EXHAUSTED:"بودجه جست‌وجو پایان یافته؛ ناممکن بودن اثبات نشده است."};
   if(result.status!=="ZONING_PASS"){$("zoning-status").textContent=result.status+" · "+(reasons[result.reason]||"کنترل جانمایی موفق نبود.")+(result.failed_level?" · طبقه "+result.failed_level:"");return;}
-  zoningAlternatives=result.alternatives?.length?result.alternatives:[result];zoningResult=zoningAlternatives[0];
+  zoningStudyRef=result.zoning_ref;zoningAlternatives=result.alternatives?.length?result.alternatives:[result];zoningResult=zoningAlternatives[0];
   const names={CENTER:"مرکزی",WEST:"غربی",NORTH:"شمالی"};
   $("zoning-alternative").replaceChildren(...zoningAlternatives.map((r,i)=>{const opt=text("option","گزینه "+(i+1)+" · "+(names[r.core_anchor]||"بدون هسته"));opt.value=i;return opt;}));$("zoning-alternative-label").hidden=zoningAlternatives.length<2;
   $("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
   $("zoning-status").textContent=zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
   $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
+ finally{programBusy=false;updateGenerate();}
+});
+
+
+function resetChildView(){
+ $("child-svg").setAttribute("hidden","");$("child-svg").replaceChildren();$("child-legend").replaceChildren();$("child-status").textContent="";
+}
+let childRevision=0;
+function addChildGroup(){
+ const root=$("child-groups");if(root.children.length>=20)return;
+ const row=document.createElement("div");row.className="program-group";
+ for(const [key,title,type] of [["label","نام فضای داخلی","text"],["count","تعداد","number"],["area","مساحت هر فضا (m²)","number"]]){
+  const label=text("label",title),input=document.createElement("input");input.dataset.child=key;input.type=type;input.required=true;
+  if(key==="label")input.maxLength=100;
+  else {input.min=key==="count"?"1":"0.25";input.max=key==="count"?"60":"100000";input.step=key==="count"?"1":"0.25";if(key==="count")input.value="1";}
+  label.append(input);row.append(label);
+ }
+ const remove=text("button","حذف");remove.type="button";remove.addEventListener("click",()=>{if(root.children.length>1){row.remove();childRevision++;resetChildView();}});row.append(remove);root.append(row);
+}
+addChildGroup();
+$("child-add").addEventListener("click",()=>{addChildGroup();childRevision++;resetChildView();});
+$("child-form").addEventListener("input",()=>{childRevision++;resetChildView();});
+$("child-parent").addEventListener("change",()=>{childRevision++;resetChildView();syncProgramSite();});
+$("child-form").addEventListener("submit",async event=>{
+ event.preventDefault();if(!zoningStudyRef||!zoningResult||programBusy||polling||uploadBusy||!$("child-parent").value)return;
+ const parent=zoningResult,ref=zoningStudyRef,revision=childRevision,programRev=programRevision;
+ const groups=Array.from($("child-groups").children,(row,i)=>{const get=k=>row.querySelector('[data-child="'+k+'"]').value.trim();return {group_id:"child_"+i,label:get("label"),count:Number(get("count")),area_each_m2:get("area")};});
+ const payload={zoning_ref:ref,alternative:Number($("zoning-alternative").value||0),level:Number($("zoning-floor").value),zone_id:$("child-parent").value,groups,relations:[],reserved_m2:$("child-reserve").value};
+ programBusy=true;updateGenerate();resetChildView();$("child-status").textContent="در حال حل تقسیم داخلی…";
+ try{
+  const result=await api("/plan/program/subdivide",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+  if(parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
+  if(result.status!=="ZONING_PASS"){$("child-status").textContent="تقسیم داخلی پذیرفته نشد · "+(result.reason||result.status)+"؛ ظرفیت و ابعاد را بررسی کنید.";return;}
+  const svg=$("child-svg"),w=Number(result.envelope.width_m)*2,h=Number(result.envelope.length_m)*2;
+  svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
+  for(const [i,box] of result.floors[0].zones.entries()){
+   const group=result.program.groups.find(g=>g.group_id===box.group_id),label=group?.label||"رزرو داخلی";
+   const rect=svgNode("rect",{x:box.x,y:h-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#334155","stroke-width":".12",class:"child-zone"});
+   const title=svgNode("title",{});title.textContent=label;rect.append(title);svg.append(rect);
+   $("child-legend").append(text("p",label+" · "+box.w/2+" × "+box.h/2+" m"));
+  }
+  svg.hidden=false;svg.removeAttribute("hidden");$("child-status").textContent="تقسیم هندسی داخل فضای والد کنترل شد؛ پلان معماری کامل نیست.";
+ }catch(error){if(parent===zoningResult&&revision===childRevision)$("child-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
 });
