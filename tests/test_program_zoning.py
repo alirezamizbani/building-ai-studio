@@ -121,3 +121,29 @@ def test_core_strategy_search_keeps_same_problem_and_verified_distinct_geometry(
     for candidate in result["alternatives"]:
         assert verify_zoning(program, allocation, envelope, candidate)["status"] == "PASS"
         assert candidate["problem_hash"] == program.digest()
+
+
+def test_h2_backtracking_after_h3_failure_preserves_original_program():
+    pytest.importorskip("ortools")
+    from building_ai.design.program_zoning import realize_with_backtracking
+    from building_ai.verification.program_check import verify_allocation
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "16",
+        "floors": [{"level": i, "gross_limit_m2": "16", "reserved_m2": "0"} for i in (1, 2)],
+        "groups": [{"group_id": "a", "label": "A", "count": 1, "area_each_m2": "9"},
+                   {"group_id": "b", "label": "B", "count": 1, "area_each_m2": "7"}],
+    })
+    first = {"problem_hash": program.digest(), "strategy": "GROUPED",
+             "floors": [{"level": 1, "counts": {"a": 1, "b": 1}}, {"level": 2, "counts": {"a": 0, "b": 0}}]}
+    second = {"problem_hash": program.digest(), "strategy": "BALANCED",
+              "floors": [{"level": 1, "counts": {"a": 1, "b": 0}}, {"level": 2, "counts": {"a": 0, "b": 1}}]}
+    envelope = ZoningEnvelope(width_m="4", length_m="4")
+    assert verify_allocation(program, first)["status"] == "PASS"
+    assert solve_zoning(program, first, envelope)["status"] == "INFEASIBLE_IN_SCOPE"
+    result = realize_with_backtracking(program, first, [second], envelope)
+    assert result["status"] == "ZONING_PASS"
+    assert result["backtracking_status"] == "REALLOCATION_PASS"
+    assert result["problem_hash"] == program.digest()
+    assert [r["status"] for r in result["allocation_trace"]] == ["INFEASIBLE_IN_SCOPE", "ZONING_PASS"]
+    assert verify_zoning(program, second, envelope, result)["status"] == "PASS"

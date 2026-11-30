@@ -148,9 +148,11 @@ class PlanService:
     def zone_program(self, data):
         """Realize one previously verified allocation; never accept client geometry."""
         from building_ai.building_model.zoning import ZoningEnvelope
-        from building_ai.design.program_zoning import search_zoning
+        from building_ai.design.program_zoning import realize_with_backtracking, search_zoning
 
-        if not isinstance(data, dict) or set(data) != {"study_ref", "strategy", "envelope"}:
+        if (not isinstance(data, dict) or not {"study_ref", "strategy", "envelope"} <= data.keys()
+                or set(data) - {"study_ref", "strategy", "envelope", "allow_reallocation"}
+                or type(data.get("allow_reallocation", False)) is not bool):
             raise PlanError(400, "درخواست جانمایی معتبر نیست.")
         if not isinstance(data["study_ref"], str) or data["strategy"] not in ("BALANCED", "GROUPED"):
             raise PlanError(400, "شناسه مطالعه یا راهبرد معتبر نیست.")
@@ -175,7 +177,11 @@ class PlanService:
                 binding = stored[0]
                 if envelope.width_m > Decimal(binding["width_m"]) or envelope.length_m > Decimal(binding["length_m"]):
                     raise PlanError(400, "محدوده از ابعاد زمین تأییدشده بزرگ‌تر است.")
-            result = search_zoning(program, allocation, envelope)
+            if data.get("allow_reallocation", False):
+                alternatives = [r for r in results if r["status"] == "ALLOCATION_PASS" and r is not allocation]
+                result = realize_with_backtracking(program, allocation, alternatives, envelope)
+            else:
+                result = search_zoning(program, allocation, envelope)
             zoning_ref = None
             if result["status"] == "ZONING_PASS":
                 zoning_ref = uuid4().hex

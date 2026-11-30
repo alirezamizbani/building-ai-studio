@@ -118,11 +118,11 @@ def _zone_signature(report):
                                            for z in f["zones"]))) for f in report["floors"])
 
 
-def search_zoning(program, allocation, envelope):
+def search_zoning(program, allocation, envelope, *, deadline=None):
     """Bounded same-problem strategy exploration, not a general repair loop."""
     if envelope.core is None:
-        return solve_zoning(program, allocation, envelope)
-    deadline = monotonic() + 10.0
+        return solve_zoning(program, allocation, envelope, deadline=deadline)
+    deadline = monotonic() + 10.0 if deadline is None else deadline
     accepted, trace, signatures = [], [], set()
     first_failure = None
     for anchor in ("CENTER", "WEST", "NORTH"):
@@ -153,3 +153,36 @@ def search_zoning(program, allocation, envelope):
         return result
     accepted.sort(key=lambda r: (r["metrics"]["sum_zone_perimeter_m"], r["core_anchor"]))
     return {**accepted[0], "search_trace": trace, "alternatives": accepted}
+
+
+def realize_with_backtracking(program, selected, alternatives, envelope):
+    """Scoped H2 reallocation after failed H3, keeping the original program and envelope."""
+    deadline = monotonic() + 10.0
+    candidates = [selected]
+    for alternative in alternatives:
+        if (alternative["floors"] != selected["floors"]
+                and verify_allocation(program, alternative)["status"] == "PASS"):
+            candidates.append(alternative)
+            break
+    trace = []
+    first = None
+    for i, allocation in enumerate(candidates):
+        if monotonic() >= deadline:
+            break
+        attempt_deadline = min(deadline, monotonic() + 5.0) if i == 0 and len(candidates) > 1 else deadline
+        result = search_zoning(program, allocation, envelope, deadline=attempt_deadline)
+        trace.append({"strategy": allocation.get("strategy"), "status": result["status"],
+                      "reason": result.get("reason"), "allocation": allocation["floors"]})
+        if first is None:
+            first = result
+        if result["status"] == "ZONING_PASS":
+            return {**result, "allocation_strategy_used": allocation.get("strategy"),
+                    "backtracking_status": "REALLOCATION_PASS" if i else "NOT_NEEDED", "allocation_trace": trace}
+        if result["status"] not in {"UNKNOWN", "INFEASIBLE_IN_SCOPE"}:
+            break
+    # Failure of a bounded shortlist is not proof of global infeasibility.
+    if first is None:
+        first = {"problem_hash": program.digest(), "envelope": envelope.model_dump(mode="json"),
+                 "floors": [], "architectural_plan": False, "reason": "SEARCH_BUDGET_EXHAUSTED", "status": "UNKNOWN"}
+    return {**first, "backtracking_status": "NO_ACCEPTED_REALIZATION",
+            "allocation_trace": trace, "allocation_strategy_used": None}
