@@ -443,6 +443,8 @@ def test_generic_program_api_keeps_scope_and_checks_authority(server):
     result = json.loads(raw)
     assert result["status"] == "AREA_STUDY_ONLY" and result["geometry_status"] == "NOT_RUN"
     assert len(result["results"]) == 2
+    assert result["execution"]["worker_pid"] != os.getpid()
+    assert result["execution"]["limits"]["cpu_seconds"] == 45
     assert all(r["verification"]["totals"]["unit"] == 26 for r in result["results"])
     assert request(server, "POST", "/plan/program", json.dumps(body), {})[0] == 403
     body["site_ref"] = "invented"
@@ -491,6 +493,7 @@ def test_zoning_api_requires_verified_server_study(server):
     assert result["problem_hash"] == study["problem_hash"]
     assert result["verification"]["vertical_alignment_checked"] is False
     assert result["site_scope"] == "MANUAL_ENVELOPE_ONLY"
+    assert result["execution"]["worker_pid"] != os.getpid()
     zone = next(z for z in result["floors"][0]["zones"] if z["group_id"] == "unit")
     child = {"zoning_ref": result["zoning_ref"], "alternative": 0, "level": 1, "zone_id": zone["id"],
              "groups": [{"group_id": "room", "label": "Room", "count": 2, "area_each_m2": "4"}],
