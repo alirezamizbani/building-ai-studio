@@ -85,6 +85,7 @@ class PlanService:
         self.lock = threading.RLock()
         self.jobs = {}
         self.site_refs = {}
+        self.program_studies = {}
         self.process = None
         self.active = None
         self.thread = None
@@ -136,8 +137,46 @@ class PlanService:
             if importlib.util.find_spec("ortools") is None:
                 raise PlanError(503, "موتور محلی CP-SAT در دسترس نیست.")
             results = [solve_allocation(program, strategy) for strategy in ("BALANCED", "GROUPED")]
+            study_ref = uuid4().hex
+            self.program_studies[study_ref] = (program, copy.deepcopy(results), ref)
+            while len(self.program_studies) > 16:
+                del self.program_studies[next(iter(self.program_studies))]
             return {"program": program.model_dump(mode="json"), "problem_hash": program.digest(),
-                    "results": results, "status": "AREA_STUDY_ONLY", "geometry_status": "NOT_RUN"}
+                    "study_ref": study_ref, "results": results, "status": "AREA_STUDY_ONLY", "geometry_status": "NOT_RUN"}
+
+    def zone_program(self, data):
+        """Realize one previously verified allocation; never accept client geometry."""
+        from building_ai.building_model.zoning import ZoningEnvelope
+        from building_ai.design.program_zoning import solve_zoning
+
+        if not isinstance(data, dict) or set(data) != {"study_ref", "strategy", "envelope"}:
+            raise PlanError(400, "درخواست جانمایی معتبر نیست.")
+        if not isinstance(data["study_ref"], str) or data["strategy"] not in ("BALANCED", "GROUPED"):
+            raise PlanError(400, "شناسه مطالعه یا راهبرد معتبر نیست.")
+        try:
+            envelope = ZoningEnvelope.model_validate(data["envelope"])
+        except (ValueError, TypeError, DecimalException, OverflowError) as error:
+            raise PlanError(400, "ابعاد محدوده جانمایی معتبر نیست؛ شبکه ۰٫۵ متر و ضلع ۱ تا ۱۰۰ متر.") from error
+        with self.lock:
+            if self.closed or self.active is not None:
+                raise PlanError(409, "یک اجرای طراحی فعال است.")
+            study = self.program_studies.get(data["study_ref"])
+            if study is None:
+                raise PlanError(400, "مطالعه پیدا نشد؛ تخصیص را دوباره اجرا کنید.")
+            program, results, ref = study
+            allocation = next((r for r in results if r["strategy"] == data["strategy"] and r["status"] == "ALLOCATION_PASS"), None)
+            if allocation is None:
+                raise PlanError(400, "تخصیص پذیرفته‌شده برای این راهبرد وجود ندارد.")
+            if ref is not None:
+                stored = self.site_refs.get(ref)
+                if stored is None or stored[0]["source_sha256"] != program.source_sha256:
+                    raise PlanError(400, "شاهد زمین دیگر موجود نیست؛ فایل را دوباره تأیید کنید.")
+                binding = stored[0]
+                if envelope.width_m > Decimal(binding["width_m"]) or envelope.length_m > Decimal(binding["length_m"]):
+                    raise PlanError(400, "محدوده از ابعاد زمین تأییدشده بزرگ‌تر است.")
+            result = solve_zoning(program, allocation, envelope)
+            return {**result, "study_ref": data["study_ref"], "strategy": data["strategy"],
+                    "site_scope": "LOCAL_RECTANGLE_SIZE_ONLY" if ref else "MANUAL_ENVELOPE_ONLY"}
 
     def submit(self, data):
         if not isinstance(data, dict):

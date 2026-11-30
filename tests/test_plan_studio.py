@@ -473,3 +473,24 @@ def test_large_uploaded_site_program_and_mismatch(server):
     assert json.loads(raw)["program"]["source_sha256"] == hashlib.sha256(stream.getvalue().encode()).hexdigest()
     program["site_area_m2"] = "3001"
     assert request(server, "POST", "/plan/program", json.dumps(body), headers(server))[0] == 400
+
+
+def test_zoning_api_requires_verified_server_study(server):
+    program = {"site_area_m2": "3000",
+               "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"} for i in range(1, 6)],
+               "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}]}
+    status, _, raw = request(server, "POST", "/plan/program", json.dumps({"program": program, "site_ref": None}), headers(server))
+    assert status == 200
+    study = json.loads(raw)
+    payload = {"study_ref": study["study_ref"], "strategy": "BALANCED",
+               "envelope": {"width_m": "30", "length_m": "20"}}
+    status, _, raw = request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))
+    assert status == 200
+    result = json.loads(raw)
+    assert result["status"] == "ZONING_PASS"
+    assert result["problem_hash"] == study["problem_hash"]
+    assert result["verification"]["vertical_alignment_checked"] is False
+    assert result["site_scope"] == "MANUAL_ENVELOPE_ONLY"
+    assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
+    payload["study_ref"] = "invented"
+    assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), headers(server))[0] == 400
