@@ -406,9 +406,11 @@ function setProgramMode(on){
  $("viewer-title").textContent=on?"مطالعه ظرفیت و برنامه فضایی":"پیش‌نمایش محلی";
  $("result-context").hidden=on||!resultAvailable;
  $("drawing-canvas").classList.toggle("program-active",on);
+ document.body.classList.toggle("program-mode",on);$("program-inspector-note").hidden=!on;
+ if(siteMode==="bound")$("input-confirmation").textContent=on?"مرز زمین تأیید شده است؛ محدوده جانمایی را در مرحله بعد مشخص کنید.":"مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
  syncProgramSite();
 }
-function markProgramStale(){programRevision++;programStudy=null;zoningResult=null;$("program-zoning").hidden=true;$("zoning-view").hidden=true;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
+function markProgramStale(){programRevision++;programStudy=null;zoningResult=null;$("program-zoning").hidden=true;$("zoning-view").hidden=true;$("allocation-review").open=true;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
 let programSourceKey="";
 function syncProgramSite(){
  const key=JSON.stringify([siteMode,siteRef,inputRevision]);
@@ -519,8 +521,12 @@ $("program-form").addEventListener("submit",async event=>{
 
 function enableZoning(data){
  const accepted=data.results.filter(r=>r.status==="ALLOCATION_PASS");
- if(!accepted.length||data.program.floors.length>8||data.program.groups.reduce((n,g)=>n+g.count,0)>60)return;
- programStudy=data;$("program-zoning").hidden=false;$("zoning-view").hidden=true;$("zoning-status").textContent="";
+ if(!accepted.length)return;
+ $("program-zoning").hidden=false;$("zoning-view").hidden=true;
+ const supported=data.program.floors.length<=8&&data.program.groups.reduce((n,g)=>n+g.count,0)<=60;
+ $("zoning-form").hidden=!supported;
+ if(!supported){$("zoning-status").textContent="تخصیص معتبر است، اما جانمایی فعلی حداکثر ۸ طبقه و ۶۰ فضای برنامه را پشتیبانی می‌کند.";return;}
+ programStudy=data;$("zoning-status").textContent="";
  $("zoning-strategy").replaceChildren(...accepted.map(r=>{const opt=text("option",r.strategy==="BALANCED"?"توزیع متعادل":"تمرکز گروه‌ها");opt.value=r.strategy;return opt;}));
 }
 function svgNode(name,attrs){const node=document.createElementNS("http://www.w3.org/2000/svg",name);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));return node;}
@@ -532,15 +538,17 @@ function renderZoningFloor(){
  const svg=$("zoning-svg"),w=Number(zoningResult.envelope.width_m)*2,h=Number(zoningResult.envelope.length_m)*2;
  svg.setAttribute("viewBox",[-1,-1,w+2,h+2].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".15"}));
  const legend=$("zoning-legend");legend.replaceChildren();
- for(const box of row.zones){
+ for(const [i,box] of row.zones.entries()){
   const index=programStudy.program.groups.findIndex(g=>g.group_id===box.group_id),label=index<0?"رزرو مشترک":programStudy.program.groups[index].label;
   const color=index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
   const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".12",class:"zone-rect"});
   const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h/4+" m²";r.append(title);svg.append(r);
-  const entry=text("div",label+" · "+box.w/2+" × "+box.h/2+" m · "+box.w*box.h/4+" m²");entry.className="zoning-legend-item";legend.append(entry);
+  const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(2,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
+  const entry=text("div",(i+1)+" · "+label+" · "+box.w/2+" × "+box.h/2+" m · "+box.w*box.h/4+" m²");entry.className="zoning-legend-item";legend.append(entry);
  }
 }
 $("zoning-floor").addEventListener("change",renderZoningFloor);
+$("zoning-edit").addEventListener("click",()=>{$("program-edit").open=true;$("program-edit").scrollIntoView({block:"start"});$("program-edit").querySelector("summary").focus();});
 $("zoning-form").addEventListener("input",()=>{zoningResult=null;$("zoning-view").hidden=true;$("zoning-status").textContent="محدوده یا راهبرد تغییر کرده؛ دوباره جانمایی کنید.";});
 $("zoning-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!programStudy||programBusy||polling||uploadBusy||siteMode==="pending")return;
@@ -555,6 +563,7 @@ $("zoning-form").addEventListener("submit",async event=>{
   if(result.status!=="ZONING_PASS"){$("zoning-status").textContent=result.status+" · "+(reasons[result.reason]||"کنترل جانمایی موفق نبود.")+(result.failed_level?" · طبقه "+result.failed_level:"");return;}
   zoningResult=result;$("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
   $("zoning-status").textContent="جانمایی مستطیلی مستقل کنترل شد؛ هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
+  $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
 });
