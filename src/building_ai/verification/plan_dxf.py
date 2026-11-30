@@ -86,9 +86,13 @@ def verify_dxf(plan, source: Path):
     groups = {}
     for key, p in layers["WALLS"].items():
         fields = key.split(":")
-        if len(fields) not in (2, 3) or not fields[0].isdigit() or (len(fields) == 2 and fields[1] != "outer") or (len(fields) == 3 and (fields[1] != "hole" or not fields[2].isdigit())):
+        if len(fields) not in (2, 3) or (len(fields) == 2 and fields[1] != "outer") or (len(fields) == 3 and fields[1] != "hole"):
             errors.append("Malformed wall boundary identifier")
             continue
+        # Invalid identity is a defect, but retain measurable geometry to
+        # independently detect obstruction or unexpected wall material.
+        if not fields[0].isdigit() or (len(fields) == 3 and not fields[2].isdigit()):
+            errors.append("Malformed wall boundary identifier")
         component, kind, *_ = fields
         groups.setdefault(component, {"holes": []})
         if kind == "outer":
