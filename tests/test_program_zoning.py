@@ -52,3 +52,26 @@ def test_area_feasible_but_geometry_unrepresentable():
     result = solve_zoning(program, allocation, ZoningEnvelope(width_m="10", length_m="10"))
     assert result["status"] == "BLOCKED"
     assert result["reason"] == "AREA_NOT_ON_GRID" and not result["floors"]
+
+
+def test_explicit_vertical_core_reservation_and_independent_alignment():
+    pytest.importorskip("ortools")
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "3000",
+        "floors": [{"level": i, "gross_limit_m2": "600", "reserved_m2": "60"}
+                   for i in range(1, 6)],
+        "groups": [{"group_id": "unit", "label": "Unit", "count": 26, "area_each_m2": "90"}],
+    })
+    allocation = solve_allocation(program)
+    envelope = ZoningEnvelope(width_m="30", length_m="20", core={"width_m": "4", "length_m": "5"})
+    result = solve_zoning(program, allocation, envelope, core_anchor="WEST")
+    assert result["status"] == "ZONING_PASS"
+    assert result["verification"]["vertical_alignment_checked"] is True
+    cores = [next(z for z in f["zones"] if z["group_id"] == "@core") for f in result["floors"]]
+    assert all(c == cores[0] for c in cores)
+    bad = deepcopy(result)
+    core = next(z for z in bad["floors"][1]["zones"] if z["group_id"] == "@core")
+    core["x"] += 1
+    assert "CORE_ALIGNMENT_MISMATCH" in verify_zoning(program, allocation, envelope, bad)["issues"]
+    excessive = ZoningEnvelope(width_m="30", length_m="20", core={"width_m": "10", "length_m": "7"})
+    assert solve_zoning(program, allocation, excessive)["reason"] == "CORE_RESERVE_EXCEEDED"

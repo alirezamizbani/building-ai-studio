@@ -3,7 +3,7 @@ from building_ai.verification.program_check import verify_allocation
 from building_ai.verification.zoning_check import expected_instances, verify_zoning
 
 
-def solve_zoning(program, allocation, envelope):
+def solve_zoning(program, allocation, envelope, *, core_anchor="CENTER", seconds_per_floor=1.0):
     from ortools.sat.python import cp_model
 
     report = {"problem_hash": program.digest(), "envelope": envelope.model_dump(mode="json"),
@@ -17,10 +17,15 @@ def solve_zoning(program, allocation, envelope):
     width, length = envelope.grid_size
     if any(envelope.width_m * envelope.length_m > min(f.gross_limit_m2, program.site_area_m2) for f in program.floors):
         return {**report, "reason": "ENVELOPE_CAPACITY_EXCEEDED"}
+    if envelope.core and any(envelope.core.width_m * envelope.core.length_m > f.reserved_m2 for f in program.floors):
+        return {**report, "reason": "CORE_RESERVE_EXCEEDED"}
+    if core_anchor not in {"CENTER", "WEST", "NORTH"}:
+        raise ValueError("Unknown core anchor")
+    report["core_anchor"] = core_anchor if envelope.core else None
     completed = []
     for f in program.floors:
         model = cp_model.CpModel()
-        entries = expected_instances(program, allocation, f.level)
+        entries = expected_instances(program, allocation, f.level, envelope)
         variables = {}
         ix, iy = [], []
         last_x = {}
@@ -31,7 +36,7 @@ def solve_zoning(program, allocation, envelope):
             n = int(cells)
             shapes = [(w, n // w) for w in range(1, min(width, n) + 1)
                       if n % w == 0 and n // w <= length
-                      and (group == "@reserve" or (min(w, n // w) >= 2 and max(w, n // w) <= 4 * min(w, n // w)))]
+                      and (group in {"@reserve", "@core"} or (min(w, n // w) >= 2 and max(w, n // w) <= 4 * min(w, n // w)))]
             if not shapes:
                 return {**report, "status": "INFEASIBLE_IN_SCOPE", "reason": "NO_RECTANGLE_IN_PROFILE", "failed_level": f.level}
             x = model.NewIntVar(0, width - 1, ident + "_x")
@@ -41,6 +46,14 @@ def solve_zoning(program, allocation, envelope):
             ex = model.NewIntVar(1, width, ident + "_ex")
             ey = model.NewIntVar(1, length, ident + "_ey")
             model.AddAllowedAssignments([w, h], shapes)
+            if group == "@core":
+                cw, ch = int(envelope.core.width_m * 2), int(envelope.core.length_m * 2)
+                cx = 0 if core_anchor == "WEST" else (width - cw) // 2
+                cy = length - ch if core_anchor == "NORTH" else (length - ch) // 2
+                model.Add(w == cw)
+                model.Add(h == ch)
+                model.Add(x == cx)
+                model.Add(y == cy)
             ix.append(model.NewIntervalVar(x, w, ex, ident + "_ix"))
             iy.append(model.NewIntervalVar(y, h, ey, ident + "_iy"))
             if group in last_x:
@@ -51,7 +64,7 @@ def solve_zoning(program, allocation, envelope):
         solver = cp_model.CpSolver()
         solver.parameters.num_search_workers = 1
         solver.parameters.random_seed = 0
-        solver.parameters.max_time_in_seconds = 1.0
+        solver.parameters.max_time_in_seconds = seconds_per_floor
         status = solver.Solve(model)
         report["attempts"].append({"level": f.level, "solver_status": solver.StatusName(status)})
         if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):

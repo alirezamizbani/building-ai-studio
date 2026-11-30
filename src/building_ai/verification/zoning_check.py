@@ -5,13 +5,18 @@ from itertools import combinations
 from .program_check import verify_allocation
 
 
-def expected_instances(program, allocation, level):
+def expected_instances(program, allocation, level, envelope=None):
     row = next(r for r in allocation["floors"] if r["level"] == level)
     items = {f"{g.group_id}:{i+1}": (g.group_id, g.area_each_m2)
              for g in program.groups for i in range(row["counts"][g.group_id])}
     capacity = program.floors[level - 1]
-    if capacity.reserved_m2:
-        items["@reserve"] = ("@reserve", capacity.reserved_m2)
+    remaining = capacity.reserved_m2
+    if envelope is not None and envelope.core is not None:
+        core_area = envelope.core.width_m * envelope.core.length_m
+        items["@core"] = ("@core", core_area)
+        remaining -= core_area
+    if remaining > 0:
+        items["@reserve"] = ("@reserve", remaining)
     return items
 
 
@@ -27,10 +32,13 @@ def verify_zoning(program, allocation, envelope, report):
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or [r.get("level") for r in rows] != [f.level for f in program.floors]:
         return {"status": "FAIL", "issues": [*errors, "LEVEL_MATRIX_MISMATCH"]}
     width, length = envelope.grid_size
+    cores = []
     for row, floor in zip(rows, program.floors, strict=True):
         if envelope.width_m * envelope.length_m > min(floor.gross_limit_m2, program.site_area_m2):
             errors.append("ENVELOPE_CAPACITY_EXCEEDED")
-        expected = expected_instances(program, allocation, floor.level)
+        if envelope.core and envelope.core.width_m * envelope.core.length_m > floor.reserved_m2:
+            errors.append("CORE_RESERVE_EXCEEDED")
+        expected = expected_instances(program, allocation, floor.level, envelope)
         boxes = row.get("zones")
         if not isinstance(boxes, list) or not all(isinstance(b, dict) for b in boxes):
             errors.append("ZONE_MATRIX_INVALID")
@@ -52,12 +60,18 @@ def verify_zoning(program, allocation, envelope, report):
                 continue
             if Decimal(w * h) / 4 != area:
                 errors.append("ZONE_AREA_MISMATCH")
-            if group != "@reserve" and (min(w, h) < 2 or max(w, h) > 4 * min(w, h)):
+            if group == "@core":
+                if (Decimal(w) / 2, Decimal(h) / 2) != (envelope.core.width_m, envelope.core.length_m):
+                    errors.append("CORE_DIMENSIONS_MISMATCH")
+                cores.append(coords)
+            if group not in {"@reserve", "@core"} and (min(w, h) < 2 or max(w, h) > 4 * min(w, h)):
                 errors.append("ZONE_PROFILE_INVALID")
             valid.append(coords)
         for (x, y, w, h), (a, b, u, v) in combinations(valid, 2):
             if max(x, a) < min(x + w, a + u) and max(y, b) < min(y + h, b + v):
                 errors.append("ZONE_OVERLAP")
+    if envelope.core and (len(cores) != len(program.floors) or len(set(cores)) != 1):
+        errors.append("CORE_ALIGNMENT_MISMATCH")
     return {"status": "FAIL" if errors else "PASS", "issues": sorted(set(errors)),
             "scope": "exact_rectangular_zones_only", "circulation_checked": False,
-            "vertical_alignment_checked": False, "regulatory_approval": False}
+            "vertical_alignment_checked": envelope.core is not None, "regulatory_approval": False}
