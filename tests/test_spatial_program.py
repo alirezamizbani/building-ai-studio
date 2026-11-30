@@ -58,3 +58,35 @@ def test_invalid_duplicate_groups_and_floor_capacity():
     data["floors"][0]["gross_limit_m2"] = "3001"
     with pytest.raises(ValueError):
         SpatialProgram.model_validate(data)
+
+
+def test_functional_floor_relations_are_compiled_and_independently_checked():
+    pytest.importorskip("ortools")
+    data = sample()
+    data["groups"] = [
+        {"group_id": "class", "label": "Class", "count": 8, "area_each_m2": "50"},
+        {"group_id": "toilet", "label": "Toilet", "count": 2, "area_each_m2": "10"},
+        {"group_id": "service", "label": "Service", "count": 1, "area_each_m2": "50",
+         "allowed_levels": [1]},
+    ]
+    data["relations"] = [
+        {"relation_id": "r1", "source": "class", "target": "toilet", "kind": "REQUIRES_SAME_LEVEL"},
+        {"relation_id": "r2", "source": "class", "target": "service", "kind": "SEPARATE_LEVELS"},
+    ]
+    program = SpatialProgram.model_validate(data)
+    for strategy in ("BALANCED", "GROUPED"):
+        result = solve_allocation(program, strategy)
+        assert result["status"] == "ALLOCATION_PASS"
+        assert result["floors"][0]["counts"]["class"] == 0
+        assert verify_allocation(program, result)["status"] == "PASS"
+        bad = deepcopy(result)
+        row = next(r for r in bad["floors"] if r["counts"]["class"])
+        row["counts"]["toilet"] = 0
+        checked = verify_allocation(program, bad)
+        assert checked["status"] == "FAIL"
+        assert {"relation_id": "r1", "level": row["level"]} in checked["relation_failures"]
+    data["groups"][0]["allowed_levels"] = [1]
+    assert solve_allocation(SpatialProgram.model_validate(data))["status"] == "INFEASIBLE_IN_SCOPE"
+    data["relations"][0]["target"] = "missing"
+    with pytest.raises(ValueError):
+        SpatialProgram.model_validate(data)

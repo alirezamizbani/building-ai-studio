@@ -13,7 +13,7 @@ def solve_allocation(program: SpatialProgram, strategy: str = "BALANCED"):
     area = {g.group_id: int(g.area_each_m2 * 100) for g in groups}
     total = sum(area[g.group_id] * g.count for g in groups)
     assignment = {}
-    presence = []
+    presence = {}
     for g in groups:
         counts = []
         for f in floors:
@@ -21,12 +21,19 @@ def solve_allocation(program: SpatialProgram, strategy: str = "BALANCED"):
             x = model.NewIntVar(0, g.count if allowed else 0, f"{g.group_id}_{f.level}")
             assignment[g.group_id, f.level] = x
             counts.append(x)
-            if strategy == "GROUPED":
-                used = model.NewBoolVar(f"used_{g.group_id}_{f.level}")
-                model.Add(x >= used)
-                model.Add(x <= g.count * used)
-                presence.append(used)
+            used = model.NewBoolVar(f"used_{g.group_id}_{f.level}")
+            model.Add(x >= used)
+            model.Add(x <= g.count * used)
+            presence[g.group_id, f.level] = used
         model.Add(sum(counts) == g.count)
+    for relation in program.relations:
+        for f in floors:
+            a = presence[relation.source, f.level]
+            b = presence[relation.target, f.level]
+            if relation.kind == "REQUIRES_SAME_LEVEL":
+                model.Add(a <= b)
+            else:
+                model.Add(a + b <= 1)
     deviations = []
     capacity = {}
     for f in floors:
@@ -41,7 +48,7 @@ def solve_allocation(program: SpatialProgram, strategy: str = "BALANCED"):
     if program.gross_total_limit_m2 is not None:
         model.Add(total + sum(int(f.reserved_m2 * 100) for f in floors)
                   <= int(program.gross_total_limit_m2 * 100))
-    model.Minimize(sum(deviations) if strategy == "BALANCED" else sum(presence))
+    model.Minimize(sum(deviations) if strategy == "BALANCED" else sum(presence.values()))
     solver = cp_model.CpSolver()
     solver.parameters.num_search_workers = 1
     solver.parameters.random_seed = 0

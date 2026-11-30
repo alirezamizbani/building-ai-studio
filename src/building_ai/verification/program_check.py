@@ -8,11 +8,12 @@ def verify_allocation(program, report):
     if report.get("problem_hash") != program.digest():
         errors.append("PROBLEM_HASH_MISMATCH")
     rows = report.get("floors", [])
-    if not isinstance(rows, list) or [r.get("level") for r in rows] != [f.level for f in program.floors]:
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or [r.get("level") for r in rows] != [f.level for f in program.floors]:
         return {"status": "FAIL", "issues": [*errors, "LEVEL_MATRIX_MISMATCH"], "floors": []}
     totals = {g.group_id: 0 for g in program.groups}
     measures = []
     gross = Decimal(0)
+    relation_failures = []
     for f, row in zip(program.floors, rows, strict=True):
         counts = row.get("counts")
         if not isinstance(counts, dict) or counts.keys() != totals.keys():
@@ -26,6 +27,12 @@ def verify_allocation(program, report):
                 errors.append("LEVEL_RESTRICTION")
             totals[g.group_id] += n
             used += n * g.area_each_m2
+        for relation in program.relations:
+            a, b = counts[relation.source] > 0, counts[relation.target] > 0
+            invalid = (a and not b if relation.kind == "REQUIRES_SAME_LEVEL" else a and b)
+            if invalid:
+                errors.append("FLOOR_RELATION_VIOLATION")
+                relation_failures.append({"relation_id": relation.relation_id, "level": f.level})
         occupied = used + f.reserved_m2
         gross += occupied
         if occupied > f.gross_limit_m2:
@@ -39,4 +46,5 @@ def verify_allocation(program, report):
         errors.append("TOTAL_GROSS_LIMIT_EXCEEDED")
     return {"status": "FAIL" if errors else "PASS", "issues": errors,
             "floors": measures, "totals": totals, "gross_used_m2": str(gross),
+            "relation_failures": relation_failures,
             "scope": "area_budget_only", "geometry_checked": False}
