@@ -485,3 +485,25 @@ def test_ci_cannot_claim_success_for_unreadable_svg(
     with pytest.raises(ValueError, match="Exported"):
         run_job(brief, root)
     assert not (root / "run.json").exists()
+
+
+def test_exact_fractional_objective_and_empty_grid_domain(brief):
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    terms = _area_objective_terms(Decimal("0.1"), [Decimal("1.006")], [(100, 101)])
+    n, den, weight, _ = terms[0]
+    assert weight * abs(den * 101 - n) < weight * abs(den * 100 - n)
+    payload = brief.model_dump(mode="json")
+    payload["spaces"][0]["target_area_m2"] = "24.006"
+    fractional = PlanBrief.model_validate(payload)
+    result, model = solve(fractional, FAMILIES[0])
+    assert model is not None
+    assert Decimal(result["objective_area_deviation_m2"]) == sum(
+        abs(space.area_m2() - fractional.rule(space.role).target_area_m2)
+        for space in model.floor.spaces
+    )
+    payload["spaces"][0].update(min_area_m2="24.001", target_area_m2="24.002", max_area_m2="24.003")
+    invalid = PlanBrief.model_validate(payload)
+    result, model = solve(invalid, FAMILIES[0])
+    assert result["status"] == "INFEASIBLE" and model is None
+    assert "finite grid" in result["scope"]

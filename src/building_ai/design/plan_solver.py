@@ -31,6 +31,29 @@ EXPLORATION_FAMILY = "horizontal_split_bedrooms"
 SUPPORTED_FAMILIES = (*FAMILIES, EXPLORATION_FAMILY)
 
 
+def _area_objective_terms(grid_m, targets, domains):
+    """Exact integer coefficients for sum of absolute physical area deviations."""
+    ratios = [Fraction(target) / Fraction(grid_m) ** 2 for target in targets]
+    common = math.lcm(*(ratio.denominator for ratio in ratios))
+    # Conservative backend integer-range guard, not a design tolerance.
+    limit = (1 << 60) - 1
+    terms = []
+    total_bound = 0
+    for ratio, (low, high) in zip(ratios, domains, strict=True):
+        numerator, denominator = ratio.numerator, ratio.denominator
+        weight = common // denominator
+        activity = abs(numerator) + denominator * max(abs(low), abs(high))
+        bound = max(
+            abs(denominator * low - numerator),
+            abs(denominator * high - numerator),
+        )
+        total_bound += weight * bound
+        if max(activity, weight, total_bound) > limit:
+            raise ValueError("Exact area objective exceeds supported integer range")
+        terms.append((numerator, denominator, weight, bound))
+    return terms
+
+
 def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None):
     from ortools.sat.python import cp_model
 
@@ -54,6 +77,19 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             "family": family,
             "scope": "Explicit envelope cannot contain exterior walls",
         }, None
+    q2 = Fraction(q) ** 2
+    domains = [
+        (math.ceil(Fraction(rule.min_area_m2) / q2),
+         min(math.floor(Fraction(rule.max_area_m2) / q2), w * h))
+        for rule in brief.spaces
+    ]
+    if any(low > high for low, high in domains):
+        return {"status": "INFEASIBLE", "family": family,
+                "scope": "No representable area in this finite grid/envelope"}, None
+    try:
+        terms = _area_objective_terms(q, [rule.target_area_m2 for rule in brief.spaces], domains)
+    except ValueError as error:
+        return {"status": "MODEL_INVALID", "family": family, "scope": str(error)}, None
     m = cp_model.CpModel()
     variables, areas, penalties = {}, {}, []
     rows = []
@@ -100,7 +136,9 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             rows.append((group, widths, yy, band_height))
         variables["circulation"] = (o, o + south + t, w, c)
         entry_role = "living"
-    for rule in brief.spaces:
+    for rule, (low, high), (numerator, denominator, weight, bound) in zip(
+        brief.spaces, domains, terms, strict=True
+    ):
         _, _, rw, rh = variables[rule.role]
         minimum = math.ceil(rule.min_side_m / q)
         m.Add(rw >= minimum)
@@ -110,14 +148,12 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
         aspect = Fraction(rule.max_aspect)
         m.Add(rw * aspect.denominator <= rh * aspect.numerator)
         m.Add(rh * aspect.denominator <= rw * aspect.numerator)
-        low = math.ceil(rule.min_area_m2 / (q * q))
-        high = math.floor(rule.max_area_m2 / (q * q))
         area = m.NewIntVar(low, high, rule.role + "_area")
         m.AddMultiplicationEquality(area, [rw, rh])
         areas[rule.role] = area
-        deviation = m.NewIntVar(0, max(high, low), rule.role + "_target_deviation")
-        m.AddAbsEquality(deviation, area - int(rule.target_area_m2 / (q * q)))
-        penalties.append(deviation)
+        deviation = m.NewIntVar(0, bound, rule.role + "_target_deviation")
+        m.AddAbsEquality(deviation, denominator * area - numerator)
+        penalties.append(weight * deviation)
     ex, ey, ew, _ = variables[entry_role]
     left = (brief.entry_center.x - brief.entry_clear_width_m / 2) / q
     right = (brief.entry_center.x + brief.entry_clear_width_m / 2) / q
@@ -225,9 +261,10 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             )
             walls.append(("divider_after_" + role, gap))
     model = _assemble(brief, family, rects, walls, entry_role, parent_version_id)
-    result["objective_area_deviation_m2"] = str(
-        Decimal(round(solver.ObjectiveValue())) * q * q
-    )
+    result["objective_area_deviation_m2"] = str(sum(
+        abs(Decimal(solver.Value(areas[rule.role])) * q * q - rule.target_area_m2)
+        for rule in brief.spaces
+    ))
     return result, model
 
 

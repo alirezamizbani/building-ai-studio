@@ -123,7 +123,7 @@ new MutationObserver(()=>{renderView();resetCanvasZoom();}).observe($("results")
 let activeSiteBinding=null;
 function setSiteOverlay(binding){
  activeSiteBinding=binding;
- const btn=$("site-overlay-toggle");btn.hidden=!binding;btn.setAttribute("aria-pressed","false");$("site-overlay").hidden=true;$("site-overlay-note").hidden=true;
+ const btn=$("site-overlay-toggle");btn.hidden=!binding;btn.setAttribute("aria-pressed","false");$("site-overlay").setAttribute("hidden","");$("site-overlay-note").hidden=true;
  if(!binding)return;
  const w=Number(binding.width_m),h=Number(binding.length_m);
  if(!(Number.isFinite(w)&&Number.isFinite(h)&&w>0&&h>0)){activeSiteBinding=null;btn.hidden=true;return;}
@@ -133,7 +133,7 @@ function setSiteOverlay(binding){
 }
 $("site-overlay-toggle").addEventListener("click",()=>{
  if(!activeSiteBinding)return;
- const btn=$("site-overlay-toggle"),on=btn.getAttribute("aria-pressed")!=="true";btn.setAttribute("aria-pressed",String(on));$("site-overlay").hidden=!on;$("site-overlay-note").hidden=!on;
+ const btn=$("site-overlay-toggle"),on=btn.getAttribute("aria-pressed")!=="true";btn.setAttribute("aria-pressed",String(on));$("site-overlay").toggleAttribute("hidden",!on);$("site-overlay-note").hidden=!on;
 });
 function focusOption(job,option){
  setSiteOverlay(job.site_binding||null);
