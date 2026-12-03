@@ -31,7 +31,6 @@ def editable_dividers(model):
         bounds = rectangular_bounds(wall)
         if bounds is None:
             continue
-        x0, y0, x1, y1 = bounds
         for axis in (0, 1):
             other = 1-axis
             low = [s for s, b in rooms if b is not None and b[axis+2] == bounds[axis]
