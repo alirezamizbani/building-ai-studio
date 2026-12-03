@@ -28,7 +28,23 @@ def check_plan_publication(root: Path, result, brief: PlanBrief):
     # Import the existing deterministic policy, not the solver's result.
     from building_ai.design.layout_strategy import select_layout_strategy
 
-    strategy = select_layout_strategy(brief)
+    expected_child = None
+    if result.get("mission") == "DIVIDER-EDIT-01":
+        from building_ai.design.wall_edit import DividerMove, move_divider
+        from building_ai.design.wall_edit_job import edit_strategy
+
+        parent = BuildingPlan.model_validate_json((root / "edit-parent.json").read_bytes())
+        evidence = _read(root / "edit-evidence.json")
+        expected_child, expected_evidence = move_divider(
+            parent, brief, DividerMove.model_validate(evidence["command"])
+        )
+        if expected_child is None or expected_evidence != evidence or result.get("edit") != evidence:
+            raise ValueError("Divider edit replay or lineage mismatch")
+        strategy = edit_strategy(parent)
+    else:
+        if result.get("mission") != "MVP-PLAN-01":
+            raise ValueError("Unsupported plan publication profile")
+        strategy = select_layout_strategy(brief)
     if (
         PlanBrief.model_validate(_read(root / "brief.json")) != brief
         or result.get("strategy") != strategy
@@ -58,6 +74,8 @@ def check_plan_publication(root: Path, result, brief: PlanBrief):
                 continue
             folder = root / f"option-{record['option']}"
             model = BuildingPlan.model_validate_json((folder / "model.json").read_bytes())
+            if expected_child is not None and model != expected_child:
+                raise ValueError("Edited geometry differs from replayed operation")
             if model.family != record["family"] or model.digest() in digests:
                 raise ValueError("Plan family or model identity mismatch")
             geometry = verify_plan(model, brief)
@@ -91,6 +109,8 @@ def check_plan_publication(root: Path, result, brief: PlanBrief):
                 raise ValueError("Plan preview differs from verified canonical model")
             accepted.append(model)
             digests.add(model.digest())
+    if expected_child is not None and accepted != [expected_child]:
+        raise ValueError("Edited candidate is not the independently replayed child")
     if type(result["accepted_plan_count"]) is not int or result["accepted_plan_count"] != len(accepted):
         raise ValueError("Plan accepted count mismatch")
     if bool(accepted) != (result["status"] == "LOCAL_GEOMETRY_PASS"):
