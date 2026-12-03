@@ -32,9 +32,12 @@ def write_json(path, value):
     )
 
 
-def _publish(model, brief, directory, *, geometry_report=None):
+_CHECK_NOT_RUN = object()
+
+
+def _publish(model, brief, directory, *, geometry_report=_CHECK_NOT_RUN):
     directory.mkdir(parents=True, exist_ok=False)
-    checked = verify_plan(model, brief) if geometry_report is None else geometry_report
+    checked = verify_plan(model, brief) if geometry_report is _CHECK_NOT_RUN else geometry_report
     write_json(directory / "validation.json", checked)
     write_json(directory / "model.json", model.model_dump(mode="json"))
     if classify_report("plan.geometry", checked)[0] != VerificationStatus.PASS:
@@ -133,19 +136,22 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             record["decision"] = decision
             passed, checked, cad = _publish(
                 model, brief, output / f"option-{index}",
-                geometry_report=initial if model.digest() == decision["input_model_digest"] else None,
+                geometry_report=(initial if model.digest() == decision["input_model_digest"]
+                                 else _CHECK_NOT_RUN),
             )
+            checked_view = checked if isinstance(checked, dict) else {}
+            cad_view = cad if isinstance(cad, dict) else {}
             record.update(
                 accepted=passed,
-                geometry_status=checked.get("status", "UNKNOWN"),
-                dxf_status=cad.get("status", "UNKNOWN") if cad is not None else "NOT_EXPORTED",
+                geometry_status=checked_view.get("status", "UNKNOWN"),
+                dxf_status=cad_view.get("status", "UNKNOWN") if cad is not None else "NOT_EXPORTED",
                 verification={
-                    "status": checked.get("status", "UNKNOWN"),
+                    "status": checked_view.get("status", "UNKNOWN"),
                     "model_digest": model.digest(),
                     "problem_hash": strategy["problem_hash"],
                     "version_id": model.design_version.version_id,
-                    "issues": checked.get("issues", []),
-                    "dxf_errors": cad.get("errors", []) if cad else [],
+                    "issues": checked_view.get("issues", []),
+                    "dxf_errors": cad_view.get("errors", []),
                 },
             )
             bundle = build_verdict_bundle(model, brief, output / f"option-{index}", checked, cad)
@@ -252,6 +258,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
     unresolved = all(
         r["solver"]["status"] in {"INFEASIBLE", "UNKNOWN"} for r in results
     )
+    evidence_blocked = sum(r.get("verdict_bundle", {}).get("status") == "BLOCKED" for r in results)
     status = (
         "MVP_PASS"
         if acceptance_demo and is_ci and comparison["three_options_acceptance"] == "PASS"
@@ -261,13 +268,14 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         else "INFEASIBLE"
         if infeasible
         else "UNKNOWN"
-        if unresolved
+        if unresolved or evidence_blocked
         else "NOT_ACCEPTED"
     )
     run = {
         "mission": "MVP-PLAN-01",
         "status": status,
         "accepted_plan_count": len(accepted),
+        "evidence_blocked_count": evidence_blocked,
         "three_options_acceptance": comparison["three_options_acceptance"],
         "strategy": strategy,
         "diversity_pairs": comparison["pairs"],
