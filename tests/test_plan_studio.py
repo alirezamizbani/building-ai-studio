@@ -1036,3 +1036,95 @@ def test_local_model_intent_uses_real_divider_operator_not_model_coordinates(ser
     assert edited["status"] == "EDIT_ACCEPTED"
     assert edited["job"]["publication"]["status"] == "PASS"
     assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == proposal["preview_child_digest"]
+
+
+def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.edit_sequence import EditSequence, replay_sequence
+    from building_ai.design.room_swap import RoomSwap, swap_rooms
+    from building_ai.design.wall_edit import DividerMove, editable_dividers, move_divider
+    from gateway.design_tool_assistant import LABELS
+    from gateway.plan_archive import pack, unpack
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    witness = None
+    for option in job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        ids = {s.role: s.element.element_id for s in parent.floor.spaces}
+        swap = RoomSwap(parent_digest=parent.digest(), first_space_id=ids["bedroom_a"],
+                        second_space_id=ids["bedroom_b"])
+        middle, _ = swap_rooms(parent, brief, swap)
+        if middle is None:
+            continue
+        for wall in editable_dividers(middle):
+            for delta in ("0.1", "-0.1"):
+                move = DividerMove(parent_digest=middle.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                child, _ = move_divider(middle, brief, move)
+                if child is None:
+                    continue
+                role = wall["low_role"]
+                before = next(s for s in middle.floor.spaces if s.role == role)
+                after = next(s for s in child.floor.spaces if s.role == role)
+                witness = (option, parent, swap, middle, role, after.area_m2() - before.area_m2())
+                break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None, "A real two-operation witness is required"
+    option, parent, swap, middle, role, delta = witness
+    context = {"job_id": job["id"], "option": option["option"], "parent_digest": parent.digest()}
+    prefix = "جای خواب A و خواب B را عوض کن"
+    data = {"message": prefix + "؛ سپس " + prefix, "history": [],
+            "selected_space_id": None, **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    direction = "افزایش" if delta > 0 else "کاهش"
+    data["message"] = f"{prefix}؛ سپس مساحت {LABELS[role]} را {abs(delta):f} مترمربع {direction} بده"
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposed = json.loads(raw)
+    assert proposed["origin"] == "EXPLICIT_COMMAND"
+    assert proposed["status"] == "TOOL_PROPOSED"
+    p = proposed["proposal"]
+    assert p["tool"] == "EDIT_SEQUENCE"
+    assert len(p["command"]["steps"]) == 2
+    assert p["command"]["steps"][0]["command"] == swap.model_dump(mode="json")
+    assert p["command"]["steps"][1]["command"]["parent_digest"] == middle.digest()
+    assert len(p["planning"]) == 2
+    assert p["preview_snapshot"]["problem_hash"] == parent.brief_sha256
+    assert len(server.plan_service.jobs) == 1
+    command = EditSequence.model_validate(p["command"])
+    expected, evidence = replay_sequence(parent, brief, command)
+    assert expected is not None and expected.digest() == p["preview_child_digest"]
+    broken = json.loads(command.model_dump_json())
+    broken["steps"][1]["command"]["parent_digest"] = parent.digest()
+    with pytest.raises(ValueError, match="step parent digest"):
+        replay_sequence(parent, brief, EditSequence.model_validate(broken))
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": p["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    outcome = json.loads(raw)
+    assert outcome["status"] == "EDIT_ACCEPTED"
+    assert outcome["operation"]["state"] == "COMMITTED"
+    assert outcome["evidence"] == evidence
+    child_job = outcome["job"]
+    assert child_job["result"]["mission"] == "EDIT-SEQUENCE-01"
+    assert child_job["parent_job_id"] == job["id"]
+    assert child_job["options"][0]["spatial_snapshot"] == p["preview_snapshot"]
+    assert child_job["publication"]["status"] == "PASS"
+    assert len(server.plan_service.jobs) == 2  # one final child, no intermediate jobs
+    assert request(server, "GET", f"/plan/jobs/{child_job['id']}/files/option-1/plan.dxf")[0] == 200
+    snapshot = pack(server.plan_service.root / child_job["id"] / "product", child_job, brief, 1)
+    restored, _, publication, _ = unpack(snapshot, tmp_path / "restored-sequence")
+    assert restored["id"] == child_job["id"] and publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-sequence/option-1/model.json").read_bytes()) == expected
+    assert BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-{option['option']}/model.json")[2]) == parent
