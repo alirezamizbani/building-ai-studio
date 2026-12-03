@@ -4,6 +4,7 @@ The language adapter proposes intent only. Exact IDs, dimensions, admissible
 operations and geometry are resolved by deterministic code; publication uses
 the existing edit pipeline. No arbitrary tool names or executable code.
 """
+import hashlib
 import json
 import re
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
@@ -376,3 +377,40 @@ def select_operation(parent, brief, intent):
     # Preserve exact existing single-edit ranking contract.
     return choices[0]
 
+
+
+def experience_key(parent, intent):
+    """Reuse only an identical canonical problem, parent, intent and policy."""
+    payload = {"policy": SEARCH_POLICY, "parent": parent.digest(),
+               "problem": parent.brief_sha256, "intent": intent.model_dump(mode="json")}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def reuse_experience(parent, brief, intent, record):
+    """Revalidate stored commands. This is case reuse, not trained ML."""
+    if not isinstance(intent, (SequenceIntent, JointIntent)) or not isinstance(record, dict):
+        return None
+    if record.get("key") != experience_key(parent, intent):
+        return None
+    tool = record["tool"]
+    if tool == "EDIT_SEQUENCE":
+        command = EditSequence.model_validate(record["command"])
+        child, evidence = replay_sequence(parent, brief, command)
+    elif tool == "DIVIDER_MOVE" and isinstance(intent, JointIntent):
+        command = DividerMove.model_validate(record["command"])
+        child, evidence = move_divider(parent, brief, command)
+    else:
+        return None
+    if child is None or child.digest() != record["child_digest"]:
+        return None
+    search = record["search"]
+    if search.get("policy") != SEARCH_POLICY:
+        return None
+    if isinstance(intent, JointIntent):
+        goals = _joint_errors(parent, child, intent)
+        if any(Decimal(row["error_m2"]) > intent.tolerance_m2 for row in goals):
+            return None
+        search = {**search, "joint_goals": goals}
+    return tool, command, child, {**evidence, "search": search,
+                                 "planning": record["planning"],
+                                 "experience": "EXACT_CASE_REVALIDATED"}
