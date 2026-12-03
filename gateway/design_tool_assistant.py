@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter
 
 from building_ai.building_model.brief import FrozenModel, Measure
+from building_ai.design.edit_sequence import EditSequence, replay_sequence
 from building_ai.design.room_swap import RoomSwap, swap_rooms, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers, move_divider
 from building_ai.verification.plan_check import rectangular_bounds
@@ -37,18 +38,45 @@ class ResizeIntent(FrozenModel):
     delta_area_m2: Annotated[Measure, Field(ge=-20, le=20)]
 
 
-INTENT = TypeAdapter(Annotated[SwapIntent | ResizeIntent, Field(discriminator="kind")])
+PrimitiveIntent = Annotated[SwapIntent | ResizeIntent, Field(discriminator="kind")]
+
+
+class SequenceIntent(FrozenModel):
+    kind: Literal["sequence"]
+    steps: Annotated[tuple[PrimitiveIntent, ...], Field(min_length=2, max_length=3)]
+
+
+INTENT = TypeAdapter(Annotated[SwapIntent | ResizeIntent | SequenceIntent, Field(discriminator="kind")])
 MAX_TRIALS = 12
 
 
-def explicit_intent(message):
-    """Small deterministic Persian command grammar; not a language-model result."""
-    normalized = " ".join(message.strip().split()).casefold()
+def _explicit_primitive(normalized):
     names = {label.casefold(): role for role, label in LABELS.items()}
     match = re.fullmatch(r"جای (.+) و (.+) را عوض کن", normalized)
     if match and all(name in names for name in match.groups()):
         return SwapIntent(kind="swap", first_role=names[match[1]], second_role=names[match[2]])
+    match = re.fullmatch(r"مساحت (.+) را ([0-9]+(?:[.٫][0-9]+)?) مترمربع (افزایش|کاهش) بده",
+                         normalized.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")))
+    if match and match[1] in names:
+        amount = Decimal(match[2].replace("٫", "."))
+        if Decimal(0) < amount <= Decimal(20):
+            return ResizeIntent(kind="resize", role=names[match[1]],
+                                delta_area_m2=amount if match[3] == "افزایش" else -amount)
     return None
+
+
+def explicit_intent(message):
+    """Deterministic exact Persian grammar, not a language-model result."""
+    normalized = " ".join(message.strip().split()).casefold()
+    parts = re.split(r"[؛;] سپس ", normalized)
+    if len(parts) == 1:
+        return _explicit_primitive(parts[0])
+    if not 2 <= len(parts) <= 3:
+        return None
+    steps = tuple(_explicit_primitive(part) for part in parts)
+    if any(step is None for step in steps):
+        return None
+    return SequenceIntent(kind="sequence", steps=steps)
 
 
 def interpret(message, history, parent, selected_id):
@@ -60,7 +88,7 @@ def interpret(message, history, parent, selected_id):
         raise PlanError(409, "دستیار در حال پاسخ به درخواست دیگری است.")
     try:
         if adapter.status()["status"] != "READY":
-            raise PlanError(503, "مدل محلی آماده نیست؛ فقط دستور صریح جابه‌جایی دو فضا پشتیبانی می‌شود.")
+            raise PlanError(503, "مدل محلی آماده نیست؛ فقط دستورهای صریح جابه‌جایی یا تغییر مساحت و توالی محدود آن‌ها پشتیبانی می‌شوند.")
         rooms = [{"role": s.role, "area_m2": str(s.area_m2()),
                   "selected": s.element.element_id == selected_id} for s in parent.floor.spaces]
         context = {"request": message, "history": history, "rooms": rooms,
@@ -69,7 +97,9 @@ def interpret(message, history, parent, selected_id):
             "Interpret Persian architectural edit requests, not geometry. Return only JSON "
             "with exactly keys questions (array of Persian strings), intent (null or object). "
             "Supported intent: {kind:swap, first_role, second_role} or "
-            "{kind:resize, role, delta_area_m2: decimal string signed in square metres}. "
+            "{kind:resize, role, delta_area_m2: decimal string signed in square metres}; or "
+            "{kind:sequence, steps:[2 or 3 primitive intents]} ONLY for explicitly ordered operations. "
+            "For simultaneous goals, preservation requests or uncertain ordering, ask clarification. "
             "Use only listed roles, resolve selected room from context. Never guess area change; "
             "ask when amount, room, direction or other constraints are ambiguous. No changing "
             "brief or constraints, no unrestricted geometry, no structural or multi-floor "
@@ -79,7 +109,7 @@ def interpret(message, history, parent, selected_id):
         raw = adapter.ollama("/api/generate", {
             "model": adapter.MODEL, "prompt": instruction + json.dumps(context, ensure_ascii=False),
             "stream": False, "think": False, "format": "json",
-            "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 350},
+            "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 650},
         }, timeout=90)
         if raw.get("model") != adapter.MODEL or not raw.get("done"):
             raise ValueError("Incomplete response")
@@ -147,6 +177,23 @@ def select_operation(parent, brief, intent):
     Area changes are quantized on the original grid. At most 12 deterministic
     candidate checks; no full solver, no hidden brief change or global claim.
     """
+    if isinstance(intent, SequenceIntent):
+        current = parent
+        steps = []
+        planning = []
+        for index, step in enumerate(intent.steps, 1):
+            selected = select_operation(current, brief, step)
+            if selected is None:
+                return None
+            tool, command, current, evidence = selected
+            steps.append({"tool": tool, "command": command.model_dump(mode="json")})
+            planning.append({"index": index, "intent": step.model_dump(mode="json"),
+                             "ranking": evidence.get("ranking")})
+        sequence = EditSequence.model_validate({"parent_digest": parent.digest(), "steps": steps})
+        child, evidence = replay_sequence(parent, brief, sequence)
+        if child is None:
+            return None
+        return "EDIT_SEQUENCE", sequence, child, {**evidence, "planning": planning}
     rooms = {s.role: s for s in parent.floor.spaces}
     if isinstance(intent, SwapIntent):
         first, second = (rooms[role].element.element_id for role in
