@@ -124,7 +124,7 @@ def rank_verified_candidates(parent, brief, intent, verified, attempted):
 
     frontier = [row for row in rows if not any(dominates(other[0], row[0]) for other in rows)]
     chosen = min(frontier, key=lambda row: (row[0], row[1].wall_id, row[1].delta_m))
-    vector, command, child, evidence, _ = chosen
+    _, command, child, evidence, _ = chosen
     ranking = {
         "policy": "PARETO_THEN_LEXICOGRAPHIC_GOAL_FIRST",
         "scope": "bounded_verified_candidates_only",
