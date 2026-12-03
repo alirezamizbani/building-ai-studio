@@ -6,7 +6,7 @@ the existing edit pipeline. No arbitrary tool names or executable code.
 """
 import json
 import re
-from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter
