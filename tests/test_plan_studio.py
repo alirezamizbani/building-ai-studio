@@ -1,13 +1,13 @@
 """Actual loopback API/solver/download and resource enforcement acceptance."""
 
 import json
-from decimal import Decimal
 import os
 import signal
 import subprocess
 import sys
 import threading
 import time
+from decimal import Decimal
 from http.client import HTTPConnection
 from pathlib import Path
 
