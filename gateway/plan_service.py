@@ -168,7 +168,9 @@ class PlanService:
 
     @study_errors
     def propose_design_tool(self, data):
-        from gateway.design_tool_assistant import interpret, select_operation
+        from gateway.design_tool_assistant import (
+            JointIntent, SequenceIntent, experience_key, interpret, reuse_experience, select_operation,
+        )
 
         if (not isinstance(data, dict) or set(data) != {
             "message", "history", "job_id", "option", "parent_digest", "selected_space_id"
@@ -209,7 +211,18 @@ class PlanService:
                 (root / f"option-{data['option']}/model.json").read_bytes())
             if reread.digest() != parent.digest():
                 raise PlanError(409, "هندسه مدل هنگام تحلیل تغییر کرده است.")
-            operation = select_operation(parent, brief, intent)
+            operation = None
+            key = None
+            if isinstance(intent, (SequenceIntent, JointIntent)) and self.archive is not None:
+                key = experience_key(parent, intent)
+                try:
+                    record = self.archive.read_experience(key)
+                    if record:
+                        operation = reuse_experience(parent, brief, intent, record)
+                except (ArchiveError, sqlite3.Error, ValueError, KeyError, TypeError, ArithmeticError):
+                    operation = None  # Corrupt or obsolete cases cannot bypass fresh planning.
+            if operation is None:
+                operation = select_operation(parent, brief, intent)
             if operation is None:
                 return {"status": "NO_SCOPED_PROPOSAL", "origin": origin, "questions": [
                     "در محدوده عملگرهای فعلی تغییر معتبر پیدا نشد؛ این نتیجه اثبات ناممکن بودن طراحی نیست."
@@ -227,7 +240,9 @@ class PlanService:
                         "command": command.model_dump(mode="json"),
                         "preview_scope": "GEOMETRY_PASS_NOT_PUBLISHED",
                         "preview_snapshot": project_plan(child).model_dump(mode="json"),
-                        "ranking": evidence.get("ranking"), "planning": evidence.get("planning"), "origin": origin}
+                        "ranking": evidence.get("ranking"), "planning": evidence.get("planning"), "origin": origin,
+                        "search": evidence.get("search"), "experience_key": key,
+                        "experience": evidence.get("experience", "NEW_SEARCH" if key else "NOT_ENABLED")}
             with self.lock:
                 now = time.monotonic()
                 self.tool_proposals = {
@@ -294,7 +309,8 @@ class PlanService:
                 record["transitions"].extend(["APPROVED", "EXECUTING"])
             payload = {"job_id": proposal["job_id"], "option": proposal["option"], "command": proposal["command"]}
             trace = {k: copy.deepcopy(proposal[k]) for k in (
-                "id", "origin", "intent", "tool", "parent_digest", "preview_child_digest", "ranking", "planning"
+                "id", "origin", "intent", "tool", "parent_digest", "preview_child_digest", "ranking", "planning",
+                "search", "experience"
             )}
             try:
                 result = self._edit_plan(
@@ -313,6 +329,17 @@ class PlanService:
                 if isinstance(error, PlanError):
                     raise
                 raise PlanError(500, "اجرای ابزار ناموفق بود.") from error
+            if result["status"] == "EDIT_ACCEPTED" and proposal.get("experience_key") and self.archive is not None:
+                key = proposal["experience_key"]
+                try:
+                    self.archive.record_experience(key, {
+                        "key": key, "tool": proposal["tool"], "command": proposal["command"],
+                        "child_digest": proposal["preview_child_digest"],
+                        "search": proposal["search"], "planning": proposal["planning"],
+                    })
+                    result["experience_storage"] = "STORED"
+                except (ArchiveError, sqlite3.Error, ValueError, TypeError, OSError):
+                    result["experience_storage"] = "NOT_STORED"
             with self.lock:
                 if result["status"] == "EDIT_ACCEPTED":
                     record["transitions"].extend(["VERIFIED", "COMMITTED"])
