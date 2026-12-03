@@ -1,6 +1,7 @@
 """Actual loopback API/solver/download and resource enforcement acceptance."""
 
 import json
+from decimal import Decimal
 import os
 import signal
 import subprocess
@@ -515,6 +516,19 @@ def test_zoning_api_requires_verified_server_study(server):
     assert subdivided["verification"]["status"] == "PASS"
     parent_id = next(n["node_id"] for n in snapshot["levels"][0]["spaces"] if n["source_key"] == zone["id"])
     assert subdivided["spatial_snapshot"]["parent_zone_id"] == parent_id
+    placement = subdivided["spatial_snapshot"]["parent_placement"]
+    assert placement == subdivided["parent"]["placement"]
+    assert placement["parent_source_digest"] == snapshot["source_digest"]
+    assert placement["parent_problem_hash"] == snapshot["problem_hash"]
+    assert placement["parent_root_id"] == snapshot["root_id"]
+    assert placement["parent_level_id"] == snapshot["levels"][0]["node_id"]
+    assert placement["parent_level"] == 1
+    assert placement["parent_zone_id"] == parent_id
+    assert Decimal(placement["origin_x_m"]) == Decimal(zone["x"]) / 2
+    assert Decimal(placement["origin_y_m"]) == Decimal(zone["y"]) / 2
+    forged = {**child, "parent_placement": {**placement, "origin_x_m": "999"}}
+    assert request(server, "POST", "/plan/program/subdivide", json.dumps(forged), headers(server))[0] == 400
+
     child["zone_id"] = "@reserve"
     assert request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))[0] == 400
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
