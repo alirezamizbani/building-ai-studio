@@ -105,6 +105,11 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator("#result-context").getAttribute("data-stale"),"false");
   assert.equal(await page.locator("#diagnostics").isVisible(),true);
   assert.ok(job.result.options.every(x=>x.verification.status==="GEOMETRY_PASS"));
+  // Actual backend results: the Studio displays, rather than invents, decisions.
+  assert.ok(job.result.options.every(x=>x.verdict_bundle.status==="PASS"&&x.decision.action==="VERIFY_EXPORT"));
+  assert.equal(await page.locator("#decision-overview").isVisible(),true);
+  assert.deepEqual(await page.locator("#decision-counts dd").allTextContents(),["3","0","0","0"]);
+  assert.equal(await page.locator("#strategy-attempts [data-action=VERIFY_EXPORT][data-verdict=PASS]").count(),3);
   await page.locator('[data-focus-option="2"]').click();
   assert.equal(await page.locator('#focused-image').getAttribute('src'),'/plan/jobs/'+start.id+'/files/option-2/plan.svg');
   assert.equal(await page.locator('#view-plan').getAttribute('aria-pressed'),'true');
@@ -138,6 +143,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const bad=await run();assert.equal(bad.status(),400);
   await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();
   assert.equal(await page.locator('.plan-card').count(),0);assert.match(await page.locator('#job-error').textContent(),/400/);
+  assert.equal(await page.locator("#decision-overview").isVisible(),false);
   await page.screenshot({path:path.join(out,'04-invalid-brief.png'),fullPage:true});
   await page.locator('#living-target_area_m2').fill('24');await page.locator('#budget').fill('0.000000001');
   const unknownStart=await (await run()).json();
@@ -145,7 +151,11 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator('.plan-card').count(),0);
   await page.locator("#diagnostics summary").click();
   assert.match(await page.locator("#diagnostic-content").innerText(),/ناممکن بودن اثبات نشده/);
-  await fs.writeFile(path.join(out,'unknown-job.json'),JSON.stringify(await (await page.request.get(base+'/plan/jobs/'+unknownStart.id)).json(),null,2));
+  const unknownJob=await (await page.request.get(base+'/plan/jobs/'+unknownStart.id)).json();
+  assert.ok(unknownJob.result.options.every(x=>x.decision.action==="NEXT_BOUNDED_HYPOTHESIS"));
+  assert.equal(await page.locator("#strategy-attempts [data-action=NEXT_BOUNDED_HYPOTHESIS][data-verdict=NOT_RUN]").count(),unknownJob.result.options.length);
+  assert.deepEqual(await page.locator("#decision-counts dd").allTextContents(),["0","0","0",String(unknownJob.result.options.length)]);
+  await fs.writeFile(path.join(out,'unknown-job.json'),JSON.stringify(unknownJob,null,2));
   await page.screenshot({path:path.join(out,'05-unknown.png'),fullPage:true});
   await page.locator('#budget').fill('5');
   for(const f of ['min_area_m2','target_area_m2','max_area_m2'])await page.locator('#living-'+f).fill('100');
@@ -154,6 +164,30 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator('.plan-card').count(),0);
   await fs.writeFile(path.join(out,'infeasible-job.json'),JSON.stringify(await (await page.request.get(base+'/plan/jobs/'+impossible.id)).json(),null,2));
   await page.screenshot({path:path.join(out,'06-infeasible.png'),fullPage:true});
+  // Synthetic presentation fixture only: no solver, repair or engineering acceptance claimed.
+  // A separate render exercise preserves the real no-solution screenshots above.
+  await page.evaluate(({strategy,baseAttempt})=>{
+   clearResults();
+   const attempts=[
+    {...baseAttempt,accepted:false,decision:{action:"BLOCKED_EVIDENCE"},verdict_bundle:{status:"BLOCKED"},verification:{status:"UNKNOWN",issues:null,dxf_errors:null}},
+    {...baseAttempt,accepted:false,decision:{action:"REJECT_UNSUPPORTED_DEFECT"},verdict_bundle:{status:"FAIL"},verification:{status:"INVALID",issues:[{code:"FLOOR_ELEVATION_MISMATCH"}],dxf_errors:[]}},
+    {...baseAttempt,accepted:false,decision:{action:"REPAIR_R1_APERTURE"},verdict_bundle:{status:"FAIL"},verification:{status:"GEOMETRY_PASS",issues:[],dxf_errors:["DXF mismatch"]},repair:{status:"SCOPED_REPAIR_PASS",before:{issues:[{code:"ACCESS_CLEAR_WIDTH_INVALID"}]},changed_openings:["synthetic"]}}
+   ];
+   renderStrategy({result:{strategy,options:attempts,diversity_pairs:[]}});
+   $("job-error").textContent=noPlanMessage({status:"UNKNOWN",evidence_blocked_count:1});
+  },{strategy:job.result.strategy,baseAttempt:job.result.options[0]});
+  assert.deepEqual(await page.locator("#decision-counts dd").allTextContents(),["0","2","1","0"]);
+  assert.equal(await page.locator("#strategy-attempts [data-action=BLOCKED_EVIDENCE][data-verdict=BLOCKED]").count(),1);
+  assert.equal(await page.locator(".plan-card").count(),0);
+  assert.match(await page.locator("#job-error").textContent(),/شواهد.*ناکافی/);
+  await page.locator("#diagnostics summary").click();
+  assert.match(await page.locator(".diagnostic-attempt[data-action=REPAIR_R1_APERTURE]").innerText(),/پذیرش نهایی این گزینه تأیید نشده/);
+  assert.match(await page.locator(".diagnostic-attempt[data-action=REJECT_UNSUPPORTED_DEFECT]").innerText(),/عملگر اصلاح مجاز/);
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
+  await page.setViewportSize({width:1440,height:1000});
+  await page.evaluate(()=>clearResults());
+
   await page.locator('#living-min_area_m2').fill('20');
   await page.locator('#living-target_area_m2').fill('24');
   await page.locator('#living-max_area_m2').fill('28');
@@ -254,7 +288,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
