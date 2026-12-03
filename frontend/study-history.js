@@ -2,7 +2,7 @@
 (() => {
  const byId=id=>document.getElementById(id);
  const status=byId("study-history-status"),items=byId("study-history-items"),refresh=byId("study-history-refresh");
- const names={allocation:"تخصیص برنامه",zoning:"جانمایی طبقات",child:"تقسیم داخلی"};
+ const names={allocation:"تخصیص برنامه",zoning:"جانمایی طبقات",child:"تقسیم داخلی",plan_revision:"نسخه ذخیره‌شده پلان"};
  let busy=false,dirty=true;
  async function load(){
   if(busy)return;busy=true;refresh.disabled=true;
@@ -21,7 +21,9 @@
     const row=document.createElement("p"),label=document.createElement("strong"),link=document.createElement("a");
     label.textContent=(names[study.kind]||"مطالعه")+" · "+new Date(study.created_at).toLocaleString("fa-IR");
     link.textContent="مشاهده شواهد JSON";link.href="/plan/studies/"+study.id;link.target="_blank";link.rel="noopener";
-    row.append(label,document.createTextNode(" · "),link);items.append(row);
+    row.append(label,document.createTextNode(" · "),link);
+     if(study.kind==="plan_revision"){const open=document.createElement("button");open.type="button";open.textContent="بازکردن نسخه";open.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("studio:restore-plan",{detail:{id:study.id}})));row.append(open);}
+     items.append(row);
    }
    dirty=false;
   }catch(error){status.textContent=error.message;dirty=true;}
