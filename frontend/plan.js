@@ -4,9 +4,12 @@ const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خوا
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
 let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
+let activeJobId=null, resumePending=false, activeElementOption=null;
 function updateGenerate(){
- $("generate").disabled=!template||polling||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
+ $("generate").disabled=!template||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
  syncProgramSite();
+ for(const id of ["mode-detail","mode-program"])$(id).disabled=polling||programBusy||resumePending;
+ $("resume-job").hidden=!resumePending;$("resume-job").disabled=polling||programBusy;
  $("source-recovery").hidden=siteMode!=="pending";
  $("manual-design").hidden=siteMode!=="pending";
  $("manual-design").disabled=polling||uploadBusy;
@@ -18,16 +21,24 @@ function updateGenerate(){
  resultContext();
 }
 function text(tag, content) { const el=document.createElement(tag);el.textContent=content;return el; }
-async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
+async function api(path, options={}) {
+ let r;
+ try{r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});}
+ catch(error){throw new Error(error.name==="TimeoutError"?"زمان انتظار پاسخ پایان یافت؛ ممکن است اجرای سرور ادامه داشته باشد.":"ارتباط با سرویس محلی برقرار نیست؛ اتصال را بررسی کنید.");}
+ let data;try{data=await r.json();}catch{throw new Error(`${r.status}: پاسخ سرویس قابل خواندن نیست.`);}
+ if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;
+}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ clearElementSelection();$("publication-status").textContent=""; resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function markStage(stage){for(const node of $("design-progress").children){if(node.dataset.stage===stage)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}}
 function draftSignature(){return JSON.stringify({brief:currentDraft(),siteMode,inputRevision});}
 function resultContext(){
  if(!resultAvailable||!submittedDraft||!template)return;
  const same=draftSignature()===submittedDraft;
- const node=$("result-context");node.hidden=false;node.dataset.stale=String(!same);
+ const node=$("result-context");node.hidden=programMode;node.dataset.stale=String(!same);
+ $("element-edit").disabled=!same||!activeElementOption||!$("element-select").value||polling||resumePending;
+ if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
 $("plan-form").addEventListener("input",resultContext);
@@ -39,6 +50,8 @@ function show(job){
  $("job-meta").textContent=`Job: ${job.id} · ${(job.transitions||[]).join(" → ")}${job.elapsed_seconds?" · "+job.elapsed_seconds.toFixed(2)+"s":""}`;
  if(job.error)$("job-error").textContent=job.error;
  if(!["COMPLETED","NO_SOLUTION"].includes(job.state))return;
+ if(job.publication?.status!=="PASS"||job.publication.accepted_count!==job.options.length){$("job-status").textContent="PUBLICATION_BLOCKED";$("job-error").textContent="پذیرش مستقل خروجی تأیید نشده است؛ نقشه نمایش داده نمی‌شود.";return;}
+ $("publication-status").textContent="بازخوانی مستقل سرور موفق؛ فقط کنترل هندسه، DXF، پیش‌نمایش و مقایسه در محدوده موجود."; 
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
  renderStrategy(job);resultAvailable=true;resultContext();
@@ -64,14 +77,33 @@ function show(job){
   for(const [file,label] of [["version-2/model.json","مدل نسخهٔ تغییرکرده"],["version-2/plan.dxf","DXF نسخهٔ تغییرکرده"],["diff.json","Diff"],["changeset.json","ChangeSet"],["undo.json","گزارش Undo خودکار موتور"]])link($("version-downloads"),job.id,file,label);
  }
 }
+async function followJob(job){
+ while(["QUEUED","RUNNING"].includes(job.state)){
+  show(job);await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${activeJobId}`);
+ }
+ resumePending=false;activeJobId=null;$("job-error").textContent="";show(job);
+}
+function jobRequestError(error){
+ resumePending=Boolean(activeJobId)&&!/^404:/.test(error.message);
+ if(!resumePending)activeJobId=null;
+ markStage(resumePending?"search":"input");$("job-status").textContent=resumePending?"CONNECTION_INTERRUPTED":"REQUEST_ERROR";
+ $("job-error").textContent=error.message+(resumePending?" اجرای قبلی را بازخوانی کنید؛ درخواست جدید ارسال نمی‌شود.":"");
+}
+$("resume-job").addEventListener("click",async()=>{
+ if(!resumePending||!activeJobId||polling)return;
+ polling=true;updateGenerate();
+ try{await followJob(await api(`/plan/jobs/${activeJobId}`));}
+ catch(error){jobRequestError(error);}
+ finally{polling=false;updateGenerate();}
+});
 $("plan-form").addEventListener("submit",async event=>{
- event.preventDefault();if(polling||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20)return;clearResults();markStage("search");polling=true;$("generate").disabled=true;$("job-status").textContent="ارسال Brief…";
+ event.preventDefault();if(polling||resumePending||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20)return;
+ clearResults();markStage("search");polling=true;updateGenerate();$("job-status").textContent="ارسال Brief…";
  const brief=currentDraft();submittedDraft=draftSignature();
  try{
-  let job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});show(job);
-  while(["QUEUED","RUNNING"].includes(job.state)){await new Promise(r=>setTimeout(r,250));job=await api(`/plan/jobs/${job.id}`);if(["QUEUED","RUNNING"].includes(job.state))show(job);}
-  show(job);
- }catch(error){markStage("input");$("job-status").textContent="REQUEST_ERROR";$("job-error").textContent=error.message;}
+  const job=await api("/plan/jobs",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(brief)});
+  activeJobId=job.id;await followJob(job);
+ }catch(error){jobRequestError(error);}
  finally{polling=false;updateGenerate();}
 });
 (async()=>{
@@ -138,6 +170,7 @@ $("site-overlay-toggle").addEventListener("click",()=>{
  const btn=$("site-overlay-toggle"),on=btn.getAttribute("aria-pressed")!=="true";btn.setAttribute("aria-pressed",String(on));$("site-overlay").toggleAttribute("hidden",!on);$("site-overlay-note").hidden=!on;
 });
 function focusOption(job,option){
+ renderElementSelection(option);
  setSiteOverlay(job.site_binding||null);
  selectedPlan=true;
  $("focused-title").textContent=`پلان منتخب · گزینه ${option.option}`+(job.site_binding?` · زمین ${job.site_binding.filename} · ${job.site_binding.width_m} × ${job.site_binding.length_m} m`:" · طراحی مستقل");
@@ -148,6 +181,41 @@ function focusOption(job,option){
  resetCanvasZoom();
 }
 refreshCanvas();
+
+function clearElementSelection(){
+ activeElementOption=null;$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
+ $("element-inspector").hidden=true;$("element-select").replaceChildren();$("element-properties").replaceChildren();$("element-context").textContent="";$("element-edit").disabled=true;
+}
+function renderElementSelection(option){
+ clearElementSelection();
+ const snap=option.spatial_snapshot;
+ if(!snap||snap.scope!=="detailed_single_floor")return;
+ const frame=StudioSpatialView.frame(snap,1),overlay=$("space-overlay");
+ activeElementOption=option;
+ overlay.setAttribute("viewBox",`-0.7 -0.8 ${frame.boundary.w+1.4} ${frame.boundary.h+2.1}`);
+ for(const node of frame.spaces){
+  const item=text("option",labels[node.source_key]||node.label);item.value=node.node_id;$("element-select").append(item);
+  const polygon=svgNode("polygon",{points:node.polygon.vertices.map(p=>`${Number(p.x)},${frame.boundary.h-Number(p.y)}`).join(" "),class:"space-hit","data-node-id":node.node_id});
+  polygon.addEventListener("click",()=>{$("element-select").value=node.node_id;showElementProperties();});
+  overlay.append(polygon);
+ }
+ overlay.removeAttribute("hidden");$("element-inspector").hidden=false;showElementProperties();
+}
+function showElementProperties(){
+ if(!activeElementOption)return;
+ const id=$("element-select").value,node=activeElementOption.spatial_snapshot.levels[0].spaces.find(n=>n.node_id===id);
+ if(!node)return;
+ const room=activeElementOption.rooms.find(r=>r.role===node.source_key),root=$("element-properties");root.replaceChildren();
+ if(room)for(const [label,value] of [["نام",labels[room.role]||room.label],["مساحت خالص",room.area_m2+" m²"],["ابعاد",room.width_m+" × "+room.length_m+" m"]])root.append(text("dt",label),text("dd",value));
+ for(const polygon of $("space-overlay").children)polygon.classList.toggle("selected",polygon.dataset.nodeId===id);
+ resultContext();
+}
+$("element-select").addEventListener("change",showElementProperties);
+$("element-edit").addEventListener("click",()=>{
+ if(!activeElementOption||$("element-edit").disabled)return;
+ const node=activeElementOption.spatial_snapshot.levels[0].spaces.find(n=>n.node_id===$("element-select").value);
+ if(node){const field=$(`${node.source_key}-target_area_m2`);if(field){field.scrollIntoView({block:"nearest"});field.focus();}}
+});
 
 let currentInput=null;
 function clearInputEvidence(){
@@ -441,7 +509,7 @@ $("assistant-form").addEventListener("submit",async event=>{
  finally{assistantBusy=false;assistantControls();}
 });
 $("assistant-apply").addEventListener("click",()=>{
- if(!assistantProposal||polling||programBusy||uploadBusy)return;
+ if(!assistantProposal||polling||resumePending||programBusy||uploadBusy)return;
  const {result,before,mode,ref,revision,isProgram,programRev}=assistantProposal;
  if(isProgram){
   if(!programMode||mode!==siteMode||ref!==siteRef||revision!==inputRevision||programRev!==programRevision||before!==JSON.stringify(readProgramDraft())){clearProposal();chatLine("assistant","برنامه تغییر کرده؛ پیشنهاد تازه بگیرید.");return;}
@@ -473,7 +541,7 @@ function setProgramMode(on){
  if(siteMode==="bound")$("input-confirmation").textContent=on?"مرز زمین تأیید شده است؛ محدوده جانمایی را در مرحله بعد مشخص کنید.":"مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
  syncProgramSite();
 }
-function markProgramStale(){programRevision++;programStudy=null;zoningResult=null;$("program-zoning").hidden=true;$("zoning-view").hidden=true;$("allocation-review").open=true;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
+function markProgramStale(){programRevision++;programStudy=null;zoningResult=null;zoningStudyRef=null;zoningAlternatives=[];resetChildView();$("program-zoning").hidden=true;$("zoning-view").hidden=true;$("allocation-review").open=true;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
 let programSourceKey="";
 function syncProgramSite(){
  const key=JSON.stringify([siteMode,siteRef,inputRevision]);
@@ -482,7 +550,7 @@ function syncProgramSite(){
  $("program-site").readOnly=bound;
  if(bound)$("program-site").value=String(Math.round(Number($("width").value)*Number($("length").value)*100)/100);
  $("program-source").textContent=bound?"مساحت از مرز تأییدشده فایل گرفته شده و قفل است.":siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
- $("program-run").disabled=!csrf||polling||programBusy||uploadBusy||siteMode==="pending";
+ $("program-run").disabled=!csrf||polling||resumePending||programBusy||uploadBusy||siteMode==="pending";
  $("zoning-run").disabled=$("program-run").disabled||!programStudy;
  $("child-run").disabled=$("program-run").disabled||!zoningStudyRef||!zoningResult||!$("child-parent").value;
 }
@@ -616,13 +684,14 @@ function renderZoningFloor(){
  const svg=$("zoning-svg"),{w,h}=frame.boundary;
  svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
  const legend=$("zoning-legend");legend.replaceChildren();
- resetChildView();
+ childRevision++;resetChildView();
  $("child-parent").replaceChildren(...row.zones.filter(z=>!z.group_id.startsWith("@")).map(z=>{const g=programStudy.program.groups.find(g=>g.group_id===z.group_id);const opt=text("option",(g?.label||z.group_id)+" · "+z.id+" · "+z.w*z.h/4+" m²");opt.value=z.id;return opt;}));
  for(const [i,box] of frame.spaces.entries()){
   const groupId=box.source_key.split(":")[0],index=programStudy.program.groups.findIndex(g=>g.group_id===groupId),label=box.kind==="core"?"هسته عمودی رزروشده":box.kind==="reserve"?"رزرو مشترک":box.label;
   const color=box.kind==="core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
   const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".06",class:"zone-rect","data-node-id":box.node_id});
   const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h+" m²";r.append(title);svg.append(r);
+  if(box.kind==="space"){r.classList.add("selectable-zone");r.addEventListener("click",()=>{$("child-parent").value=box.source_key;$("child-parent").dispatchEvent(new Event("change"));$("child-design").open=true;});}
   const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(1,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
   const entry=text("div",(i+1)+" · "+label+" · "+box.w+" × "+box.h+" m · "+box.w*box.h+" m²");entry.className="zoning-legend-item";legend.append(entry);
  }
@@ -685,7 +754,7 @@ $("child-form").addEventListener("submit",async event=>{
  try{
   const result=await api("/plan/program/subdivide",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
   document.dispatchEvent(new Event("studio:study-completed"));
-  if(parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
+  if(!programMode||parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.alternative!==Number($("zoning-alternative").value||0)||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
   if(result.status!=="ZONING_PASS"){$("child-status").textContent="تقسیم داخلی پذیرفته نشد · "+(result.reason||result.status)+"؛ ظرفیت و ابعاد را بررسی کنید.";return;}
   const parentSnapshot=parent.spatial_snapshot,childSnapshot=result.spatial_snapshot;
   const placement=childSnapshot?.parent_placement;
