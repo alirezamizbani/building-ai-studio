@@ -42,6 +42,7 @@ function resultContext(){
  $("element-edit").disabled=!same||!activeElementOption||!$("element-select").value||polling||resumePending;
  $("save-revision").disabled=!same||!activeSelectedJob||!activeElementOption||polling||resumePending||programBusy||revisionBusy||programMode;
  $("divider-submit").disabled=!same||!activeSelectedJob||!$("divider-select").value||polling||resumePending||programBusy||revisionBusy||programMode;
+ $("swap-submit").disabled=!same||!activeSelectedJob||!$("swap-target").value||polling||resumePending||programBusy||revisionBusy||programMode;
  if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
@@ -58,7 +59,7 @@ function show(job){
  $("publication-status").textContent="بازخوانی مستقل سرور موفق؛ فقط کنترل هندسه، DXF، پیش‌نمایش و مقایسه در محدوده موجود."; 
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
- if(job.result.mission==="DIVIDER-EDIT-01"){link($("job-downloads"),job.id,"edit-parent.json","مدل والد");link($("job-downloads"),job.id,"edit-evidence.json","شواهد تغییر هندسه");}
+ if(["DIVIDER-EDIT-01","ROOM-SWAP-01"].includes(job.result.mission)){link($("job-downloads"),job.id,"edit-parent.json","مدل والد");link($("job-downloads"),job.id,"edit-evidence.json","شواهد تغییر هندسه");}
  renderStrategy(job);resultAvailable=true;resultContext();
  if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
  $("plan-results").hidden=false;
@@ -189,7 +190,7 @@ function focusOption(job,option){
 refreshCanvas();
 
 function clearElementSelection(){
- activeSelectedJob=null;activeElementOption=null;$("divider-inspector").hidden=true;$("divider-select").replaceChildren();$("divider-submit").disabled=true;$("divider-status").textContent="";$("divider-issues").replaceChildren();$("save-revision").disabled=true;$("revision-status").textContent="";$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
+ activeSelectedJob=null;activeElementOption=null;$("swap-inspector").hidden=true;$("swap-target").replaceChildren();$("swap-submit").disabled=true;$("swap-status").textContent="";$("swap-issues").replaceChildren();$("divider-inspector").hidden=true;$("divider-select").replaceChildren();$("divider-submit").disabled=true;$("divider-status").textContent="";$("divider-issues").replaceChildren();$("save-revision").disabled=true;$("revision-status").textContent="";$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
  $("element-inspector").hidden=true;$("element-select").replaceChildren();$("element-properties").replaceChildren();$("element-context").textContent="";$("element-edit").disabled=true;
 }
 function renderElementSelection(option){
@@ -257,8 +258,44 @@ function showElementProperties(){
  const room=activeElementOption.rooms.find(r=>r.role===node.source_key),root=$("element-properties");root.replaceChildren();
  if(room)for(const [label,value] of [["نام",labels[room.role]||room.label],["مساحت خالص",room.area_m2+" m²"],["ابعاد",room.width_m+" × "+room.length_m+" m"]])root.append(text("dt",label),text("dd",value));
  for(const polygon of $("space-overlay").children)polygon.classList.toggle("selected",polygon.dataset.nodeId===id);
- resultContext();
+ renderSwapTargets(id);resultContext();
 }
+function renderSwapTargets(id){
+ const option=activeElementOption;
+ const targets=(option?.swappable_rooms||[]).filter(pair=>pair.first_space_id===id||pair.second_space_id===id)
+  .map(pair=>pair.first_space_id===id?pair.second_space_id:pair.first_space_id);
+ const spaces=option?.spatial_snapshot.levels[0].spaces||[];
+ $("swap-target").replaceChildren(...targets.map(target=>{
+  const node=spaces.find(n=>n.node_id===target);
+  const el=text("option",labels[node.source_key]||node.label);el.value=target;return el;
+ }));
+ $("swap-inspector").hidden=targets.length===0;
+ $("swap-status").textContent="";$("swap-issues").replaceChildren();
+}
+$("swap-target").addEventListener("change",resultContext);
+$("swap-form").addEventListener("submit",async event=>{
+ event.preventDefault();
+ if($("swap-submit").disabled||!activeSelectedJob||!activeElementOption)return;
+ const parent=activeSelectedJob,option=activeElementOption;
+ const payload={job_id:parent.id,option:option.option,command:{parent_digest:option.spatial_snapshot.source_digest,first_space_id:$("element-select").value,second_space_id:$("swap-target").value}};
+ programBusy=true;updateGenerate();$("swap-status").textContent="در حال جابه‌جایی و کنترل مستقل…";$("swap-issues").replaceChildren();
+ try{
+  const result=await api("/plan/edit/room-swap",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify(payload)});
+  if(result.status!=="EDIT_ACCEPTED"){
+   $("swap-status").textContent="جابه‌جایی پذیرفته نشد؛ نسخه والد بدون تغییر باقی ماند.";
+   for(const issue of result.evidence?.issues||[])$("swap-issues").append(text("li",issueLabels[issue.code]||issue.code));
+   return;
+  }
+  if(activeSelectedJob!==parent||activeElementOption!==option||draftSignature()!==submittedDraft){
+   $("swap-status").textContent="نسخه فرزند پذیرفته شد اما ورودی یا گزینه فعال تغییر کرده است؛ شناسه اجرا "+result.job.id;
+   return;
+  }
+  const signature=submittedDraft;clearResults();submittedDraft=signature;show(result.job);
+  $("element-select").value=payload.command.first_space_id;showElementProperties();
+  $("swap-status").textContent="موقعیت فضاها واقعاً عوض شد؛ کنترل هندسه و DXF موفق بود.";
+ }catch(error){$("swap-status").textContent=error.message;}
+ finally{programBusy=false;updateGenerate();}
+});
 $("element-select").addEventListener("change",showElementProperties);
 $("element-edit").addEventListener("click",()=>{
  if(!activeElementOption||$("element-edit").disabled)return;
@@ -437,7 +474,7 @@ renderView();
 function familyLabel(family){return familyNames[family]|| (family.startsWith("graph_h__")?family.slice(9).split("__").map(x=>x==="band"?"│":labels[x]||x).join(" / "):family);}
 const familyNames={horizontal_services_north:"راهروی افقی · خدمات شمال",vertical_spine:"راهروی عمودی",horizontal_kitchen_north:"راهروی افقی · آشپزخانه شمال",horizontal_split_bedrooms:"راهروی افقی · سرویس بین خواب‌ها"};
 const decisionLabels={
- VERIFY_DIVIDER_EDIT:"ویرایش دیوار با حفظ مسئله اصلی",VERIFY_EXPORT:"بررسی نهایی و خروجی",REPAIR_R1_APERTURE:"اصلاح هدفمند بازشو",
+ VERIFY_ROOM_SWAP:"جابه‌جایی موقعیت دو فضا با حفظ قیود",VERIFY_DIVIDER_EDIT:"ویرایش دیوار با حفظ مسئله اصلی",VERIFY_EXPORT:"بررسی نهایی و خروجی",REPAIR_R1_APERTURE:"اصلاح هدفمند بازشو",
  BLOCKED_EVIDENCE:"توقف این گزینه؛ شواهد ناکافی",REJECT_UNSUPPORTED_DEFECT:"رد گزینه؛ عملگر اصلاح مناسب موجود نیست",
  NEXT_SCOPED_HYPOTHESIS:"بررسی فرضیه بعدی در دامنه مجاز",NEXT_BOUNDED_HYPOTHESIS:"ادامه محدود جست‌وجو",NO_CANDIDATE:"بدون نامزد قابل بررسی"
 };
@@ -473,7 +510,7 @@ function renderStrategy(job){
  if(!strategy)return;
  $("strategy-evidence").hidden=false;
  $("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren();renderDecisionOverview(r);
- $("strategy-note").textContent=strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
+ $("strategy-note").textContent=strategy.policy==="ROOM_SWAP"?"جابه‌جایی دو موقعیت فضایی در هندسه موجود؛ دیوارهای ثابت و قیود حفظ شده‌اند.":strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"گزینه منتخب و معتبر":attempt.selection_status==="VALID_NOT_SELECTED"?"معتبر، خارج از مجموعه گزینه‌های منتخب":attempt.selection_status==="VALID_REPEAT"?"معتبر، تکرار طرح قبلی":"پذیرفته نشد";
   const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · اصلاح محدود هندسی":attempt.decision?.action==="REPAIR_R1_APERTURE"?" · اصلاح به پذیرش هندسی نرسید":"";
