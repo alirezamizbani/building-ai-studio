@@ -23,7 +23,7 @@
     link.textContent="مشاهده شواهد JSON";link.href="/plan/studies/"+study.id;link.target="_blank";link.rel="noopener";
     row.append(label,document.createTextNode(" · "),link);
      if(study.kind==="plan_revision"){const open=document.createElement("button");open.type="button";open.textContent="بازکردن نسخه";open.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("studio:restore-plan",{detail:{id:study.id}})));row.append(open);
-      const release=document.createElement("button");release.type="button";release.textContent="آزادسازی از نشست";
+      const release=document.createElement("button");release.type="button";release.dataset.releaseRevision=study.id;release.textContent="آزادسازی از نشست";
       release.title="فایل‌های نسخه ذخیره‌شده باقی می‌مانند؛ فقط اجرای غیرفعال از نشست آزاد می‌شود.";
       release.addEventListener("click",()=>document.dispatchEvent(new CustomEvent("studio:release-plan",{detail:{id:study.id}})));
       row.append(release);
