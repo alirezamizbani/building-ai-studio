@@ -112,6 +112,7 @@ class PlanService:
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
         self.jobs = {}
+        self.tool_proposals = {}
         self.site_refs = {}
         self.program_studies = {}
         self.zoning_studies = {}
@@ -164,6 +165,86 @@ class PlanService:
         return value
 
     @study_errors
+    def propose_design_tool(self, data):
+        from gateway.design_tool_assistant import interpret, select_operation
+
+        if (not isinstance(data, dict) or set(data) != {
+            "message", "history", "job_id", "option", "parent_digest", "selected_space_id"
+        } or not isinstance(data["message"], str) or not 1 <= len(data["message"].strip()) <= 2000
+                or not isinstance(data["history"], list) or len(data["history"]) > 6
+                or any(not isinstance(item, str) or len(item) > 2000 for item in data["history"])
+                or not isinstance(data["job_id"], str) or type(data["option"]) is not int
+                or not isinstance(data["parent_digest"], str)
+                or data["selected_space_id"] is not None and not isinstance(data["selected_space_id"], str)):
+            raise PlanError(400, "مشخصات درخواست ابزار معتبر نیست.")
+        with admit_study(self):
+            job = self.get(data["job_id"])
+            if job["state"] != "COMPLETED" or job.get("publication", {}).get("status") != "PASS":
+                raise PlanError(409, "نسخه فعال پذیرفته نشده است.")
+            if data["option"] not in {o["option"] for o in job["options"]}:
+                raise PlanError(400, "گزینه فعال معتبر نیست.")
+            root = self.root / job["id"] / "product"
+            brief = PlanBrief.model_validate_json((root / "brief.json").read_bytes())
+            check_plan_publication(root, job["result"], brief)
+            parent = BuildingPlan.model_validate_json(
+                (root / f"option-{data['option']}/model.json").read_bytes())
+            if parent.digest() != data["parent_digest"]:
+                raise PlanError(409, "نسخه فعال تغییر کرده است.")
+            if data["selected_space_id"] is not None and data["selected_space_id"] not in {
+                s.element.element_id for s in parent.floor.spaces
+            }:
+                raise PlanError(400, "فضای منتخب متعلق به مدل فعال نیست.")
+            intent, origin, questions = interpret(data["message"], data["history"], parent, data["selected_space_id"])
+            if intent is None:
+                return {"status": "CLARIFY", "origin": origin, "questions": questions, "proposal": None}
+            operation = select_operation(parent, brief, intent)
+            if operation is None:
+                return {"status": "NO_SCOPED_PROPOSAL", "origin": origin, "questions": [
+                    "در محدوده عملگرهای فعلی تغییر معتبر پیدا نشد؛ این نتیجه اثبات ناممکن بودن طراحی نیست."
+                ], "proposal": None}
+            tool, command, child, evidence = operation
+            before = {s.role: s.area_m2() for s in parent.floor.spaces}
+            affected = [s for s in child.floor.spaces if s.element.element_id in evidence["affected_spaces"]]
+            changes = [{"role": s.role, "before_area_m2": str(before[s.role]),
+                        "after_area_m2": str(s.area_m2()),
+                        "delta_area_m2": str(s.area_m2() - before[s.role])} for s in affected]
+            proposal_id = uuid4().hex
+            proposal = {"id": proposal_id, "tool": tool, "intent": intent.model_dump(mode="json"),
+                        "job_id": job["id"], "option": data["option"], "parent_digest": parent.digest(),
+                        "preview_child_digest": child.digest(), "changes": changes,
+                        "command": command.model_dump(mode="json"),
+                        "preview_scope": "GEOMETRY_PASS_NOT_PUBLISHED"}
+            with self.lock:
+                now = time.monotonic()
+                self.tool_proposals = {k: v for k, v in self.tool_proposals.items() if v[0] > now}
+                while len(self.tool_proposals) >= 32:
+                    del self.tool_proposals[next(iter(self.tool_proposals))]
+                self.tool_proposals[proposal_id] = (now + 300, copy.deepcopy(proposal))
+            return {"status": "TOOL_PROPOSED", "origin": origin, "questions": [], "proposal": proposal}
+
+    @study_errors
+    def apply_design_tool(self, data):
+        if (not isinstance(data, dict) or set(data) != {"proposal_id", "job_id", "option", "parent_digest"}
+                or not isinstance(data["proposal_id"], str)
+                or not isinstance(data["job_id"], str) or type(data["option"]) is not int
+                or not isinstance(data["parent_digest"], str)):
+            raise PlanError(400, "درخواست تأیید ابزار معتبر نیست.")
+        with self.lock:
+            if self.active is not None:
+                raise PlanError(409, "یک اجرای طراحی فعال است.")
+            stored = self.tool_proposals.get(data["proposal_id"])
+            if stored is None or stored[0] <= time.monotonic():
+                self.tool_proposals.pop(data["proposal_id"], None)
+                raise PlanError(409, "پیشنهاد منقضی یا قبلاً مصرف شده است؛ پیشنهاد جدید بگیرید.")
+            proposal = stored[1]
+            if any(proposal[key] != data[key] for key in ("job_id", "option", "parent_digest")):
+                raise PlanError(409, "پیشنهاد متعلق به نسخه یا گزینه فعال نیست.")
+            del self.tool_proposals[data["proposal_id"]]
+        payload = {"job_id": proposal["job_id"], "option": proposal["option"], "command": proposal["command"]}
+        return self._edit_plan(payload, room_swap=proposal["tool"] == "ROOM_SWAP",
+                               expected_child_digest=proposal["preview_child_digest"])
+
+    @study_errors
     def edit_divider(self, data):
         return self._edit_plan(data, room_swap=False)
 
@@ -171,7 +252,7 @@ class PlanService:
     def edit_room_swap(self, data):
         return self._edit_plan(data, room_swap=True)
 
-    def _edit_plan(self, data, *, room_swap):
+    def _edit_plan(self, data, *, room_swap, expected_child_digest=None):
         if (not isinstance(data, dict) or set(data) != {"job_id", "option", "command"}
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
             raise PlanError(400, "مشخصات ویرایش معتبر نیست.")
@@ -203,6 +284,8 @@ class PlanService:
                     result, evidence = run_divider_edit(parent, brief, command, root)
                     if result is None:
                         return {"status": "EDIT_REJECTED", "evidence": evidence}
+                    if expected_child_digest is not None and evidence["child_digest"] != expected_child_digest:
+                        raise ValueError("Applied operation differs from approved preview")
                     publication = check_plan_publication(root, result, brief)
                     summary = self._summary(root, result)
                 except (ValueError, KeyError, TypeError, OSError, ArithmeticError) as error:
