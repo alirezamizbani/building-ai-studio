@@ -281,14 +281,27 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const childData=await (await childResponse).json();assert.equal(childData.status,"ZONING_PASS");
   await page.locator("#child-svg .child-zone").first().waitFor();
   assert.deepEqual(await page.locator("#child-svg .child-zone").evaluateAll(nodes=>nodes.map(n=>n.dataset.nodeId).sort()),childData.spatial_snapshot.levels[0].spaces.map(n=>n.node_id).sort());
+  const placement=childData.spatial_snapshot.parent_placement;
+  const overlay=page.locator("#zoning-svg .child-placement-overlay");
+  assert.equal(await overlay.getAttribute("data-parent-node-id"),placement.parent_zone_id);
+  const local=await page.locator("#child-svg .child-zone").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.nodeId,x:Number(n.getAttribute("x")),y:Number(n.getAttribute("y")),w:Number(n.getAttribute("width")),h:Number(n.getAttribute("height"))})));
+  const placed=await overlay.locator("rect").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.childNodeId,x:Number(n.getAttribute("x")),y:Number(n.getAttribute("y")),w:Number(n.getAttribute("width")),h:Number(n.getAttribute("height"))})));
+  const zone=childData.parent.zone, floorHeight=Number(childData.spatial_snapshot.levels[0].boundary.vertices.reduce((m,p)=>Math.max(m,Number(p.y)),0));
+  const parentHeight=Number(await page.locator("#zoning-svg > rect").first().getAttribute("height"));
+  assert.deepEqual(placed,local.map(n=>({...n,x:n.x+Number(placement.origin_x_m),y:n.y+parentHeight-Number(placement.origin_y_m)-floorHeight})));
+  assert.equal(Number(placement.origin_x_m),zone.x/2);
+  assert.equal(Number(placement.origin_y_m),zone.y/2);
+
   await page.screenshot({path:path.join(out,"13-child-zoning.png"),fullPage:true});
+  await page.locator("#child-reserve").fill("0.25");
+  assert.equal(await overlay.count(),0);
   await page.locator("#zoning-edit").click();assert.equal(await page.locator("#program-edit").evaluate(el=>el.open),true);
   await page.locator("#program-total").fill("2999");assert.equal(await page.locator("#program-zoning").isVisible(),false);
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
