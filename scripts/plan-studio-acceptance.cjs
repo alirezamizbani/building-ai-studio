@@ -373,8 +373,13 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.screenshot({path:path.join(out,"07c-room-swap.png"),fullPage:true});
   // Both CI platforms enable the durable store and reclaimed one inactive slot.
   // Use the known real divider and reverse its movement after swapping rooms back.
-  let compoundCheck="STORE_DISABLED";
+  let compoundCheck="STORE_DISABLED",jointCheck="STORE_DISABLED";
   if(savedArchiveId){
+   const saveSwapPending=page.waitForResponse(r=>r.url()===base+"/plan/revisions/save"&&r.request().method()==="POST");
+   await page.locator("#save-revision").click();
+   const saveSwapReply=await saveSwapPending;assert.equal(saveSwapReply.status(),201);
+   const savedSwap=await saveSwapReply.json();
+   await page.locator("#revision-status").filter({hasText:"ذخیره شدند"}).waitFor();
    const divider=beforeSwap.editable_dividers.find(w=>w.wall_id===acceptedEdit.evidence.command.wall_id);
    assert.ok(divider);
    const role=divider.low_role;
@@ -417,8 +422,55 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
    await fs.writeFile(path.join(out,"assistant-sequence.json"),JSON.stringify(published,null,2));
    await page.screenshot({path:path.join(out,"07e-sequence-result.png"),fullPage:true});
    compoundCheck="PASS";
+   // Reclaim the now inactive swap snapshot before testing joint goals.
+   await page.locator("#study-history summary").click();
+   const release=page.locator(`[data-release-revision="${savedSwap.id}"]`);
+   await release.waitFor();
+   const releasePending=page.waitForResponse(r=>r.url()===base+"/plan/revisions/release"&&r.request().method()==="POST");
+   await release.click();const releaseReply=await releasePending;assert.equal(releaseReply.status(),200);
+   assert.equal((await releaseReply.json()).status,"RELEASED");
+   await page.locator("#study-history-status").filter({hasText:"ظرفیت نشست آزاد شد"}).waitFor();
+   await page.locator("#study-history summary").click();
+   const jointParent=published.job.options[0],jointSpaces=jointParent.spatial_snapshot.levels[0].spaces;
+   let jointProposal=null;
+   for(const divider of jointParent.editable_dividers){
+    const low=jointSpaces.find(n=>n.source_key===divider.low_role),high=jointSpaces.find(n=>n.source_key===divider.high_role);
+    const orthogonal=divider.axis==="x"?"y":"x";
+    const coords=low.polygon.vertices.map(p=>Number(p[orthogonal]));
+    const span=Math.max(...coords)-Math.min(...coords);
+    for(const sign of [1,-1]){
+     const delta=sign*span*0.1;
+     const phrase=(role,amount)=>"مساحت "+roles[role]+" را "+Math.abs(amount).toFixed(4)+" مترمربع "+(amount>0?"افزایش":"کاهش")+" بده";
+     const message="همزمان "+phrase(low.source_key,delta)+"؛ "+phrase(high.source_key,-delta)+"؛ خطای مجاز ۰ مترمربع";
+     await page.locator("#assistant-message").fill(message);
+     const pending=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/propose"&&r.request().method()==="POST");
+     await page.locator("#assistant-send").click();const reply=await pending;assert.equal(reply.status(),200);
+     const data=await reply.json();
+     await page.locator("#assistant-send:not([disabled])").waitFor();
+     if(data.status==="TOOL_PROPOSED"){jointProposal=data;break;}
+     assert.equal(data.status,"NO_SCOPED_PROPOSAL");
+    }
+    if(jointProposal)break;
+   }
+   assert.ok(jointProposal,"Real simultaneous goal witness required");
+   assert.equal(jointProposal.proposal.intent.kind,"joint");
+   assert.ok(jointProposal.proposal.search.joint_goals.every(goal=>Number(goal.error_m2)===0));
+   await page.locator("#assistant-apply").waitFor({state:"visible"});
+   assert.match(await page.locator("#assistant-changes").innerText(),/اهداف هم‌زمان/);
+   await page.screenshot({path:path.join(out,"07f-joint-preview.png"),fullPage:true});
+   const jointPending=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/apply"&&r.request().method()==="POST");
+   await page.locator("#assistant-apply").click();const jointReply=await jointPending;assert.equal(jointReply.status(),200);
+   const joint=await jointReply.json();
+   assert.equal(joint.status,"EDIT_ACCEPTED");
+   assert.equal(joint.experience_storage,"STORED");
+   assert.equal(joint.job.parent_job_id,published.job.id);
+   assert.deepEqual(joint.job.options[0].spatial_snapshot,jointProposal.proposal.preview_snapshot);
+   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan.svg`,joint.job.id);
+   await fs.writeFile(path.join(out,"assistant-joint-proposal.json"),JSON.stringify(jointProposal,null,2));
+   await fs.writeFile(path.join(out,"assistant-joint.json"),JSON.stringify(joint,null,2));
+   jointCheck="PASS";
   }
-  if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1")assert.equal(compoundCheck,"PASS");
+  if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1"){assert.equal(compoundCheck,"PASS");assert.equal(jointCheck,"PASS");}
 
 
 
@@ -530,7 +582,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",assistant_atomic_sequence:compoundCheck,polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",assistant_atomic_sequence:compoundCheck,assistant_joint_goals:jointCheck,polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
