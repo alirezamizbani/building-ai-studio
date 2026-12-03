@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -24,6 +25,7 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
@@ -157,6 +159,87 @@ class PlanService:
         if value is None:
             raise PlanError(404, "مطالعه ذخیره‌شده پیدا نشد.")
         return value
+
+    @study_errors
+    def save_plan(self, data):
+        if self.archive is None:
+            raise PlanError(409, "ذخیره دائمی فعال نیست؛ Studio را با --project-store اجرا کنید.")
+        if (not isinstance(data, dict) or set(data) != {"job_id", "option"}
+                or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
+            raise PlanError(400, "شناسه اجرا یا گزینه معتبر نیست.")
+        with admit_study(self):
+            job = self.get(data["job_id"])
+            if job["state"] != "COMPLETED" or job.get("publication", {}).get("status") != "PASS":
+                raise PlanError(409, "فقط اجرای پذیرفته‌شده قابل ذخیره است.")
+            root = self.root / job["id"] / "product"
+            try:
+                brief = PlanBrief.model_validate_json((root / "brief.json").read_bytes())
+                snapshot = pack(root, job, brief, data["option"])
+                saved = self.archive.append("plan_revision", snapshot)
+            except (ArchiveError, sqlite3.Error, ValueError, OSError, KeyError, TypeError) as error:
+                raise PlanError(400, "نسخه انتخابی یا شواهد ذخیره‌سازی معتبر نیست.") from error
+            return {"status": "SAVED", **saved}
+
+    @study_errors
+    def restore_plan(self, data):
+        if (not isinstance(data, dict) or set(data) != {"id"}
+                or not isinstance(data["id"], str) or not re.fullmatch(r"[0-9a-f]{32}", data["id"])):
+            raise PlanError(400, "شناسه نسخه ذخیره‌شده معتبر نیست.")
+        with admit_study(self):
+            saved = self.archive_read(data["id"])
+            if saved["kind"] != "plan_revision":
+                raise PlanError(400, "این مطالعه نسخه پلان تفصیلی نیست.")
+            with tempfile.TemporaryDirectory(prefix="restore-", dir=self.root) as temporary:
+                root = Path(temporary) / "product"
+                try:
+                    job, brief, publication, selected = unpack(saved["snapshot"], root)
+                    if JobRecord.model_validate(job["job_record"]).job_id.replace("-", "") != job["id"]:
+                        raise ValueError("Saved job identity mismatch")
+                    binding = brief.site_binding.model_dump(mode="json") if brief.site_binding else None
+                    witness = job.get("site_scale_witness")
+                    if job.get("site_binding") != binding or (
+                        binding and (not isinstance(witness, dict) or witness.get("status") != "PASS"
+                                     or witness.get("source_sha256") != binding["source_sha256"])
+                    ):
+                        raise ValueError("Saved site binding mismatch")
+                    summary = self._summary(root, job["result"])
+                except (ValueError, KeyError, TypeError, OSError) as error:
+                    raise PlanError(500, "بازخوانی مستقل نسخه ذخیره‌شده ناموفق بود.") from error
+                with self.lock:
+                    ident = job["id"]
+                    existing = self.jobs.get(ident)
+                    if existing is None:
+                        if len(self.jobs) >= MAX_JOBS:
+                            raise PlanError(429, "سقف اجرای این نشست پر شده؛ برنامه را دوباره اجرا کنید.")
+                        destination = self.root / ident
+                        if destination.exists():
+                            raise PlanError(409, "مسیر نسخه در نشست اشغال شده است.")
+                        destination.mkdir()
+                        try:
+                            shutil.move(str(root), str(destination / "product"))
+                            (destination / "brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
+                        except OSError:
+                            shutil.rmtree(destination, ignore_errors=True)
+                            raise
+                        self.jobs[ident] = {**job, **summary, "publication": publication}
+                    else:
+                        # Keep a live result immutable; verify exact archived files before reuse.
+                        live = self.root / ident / "product"
+                        if existing.get("result") != job["result"] or any(
+                            not (live / name).is_file()
+                            or (live / name).read_bytes() != (root / name).read_bytes()
+                            for name in saved["snapshot"]["files"]
+                        ):
+                            raise PlanError(409, "نسخه موجود با نسخه ذخیره‌شده متفاوت است.")
+                    ref = None
+                    if binding:
+                        ref = uuid4().hex
+                        self.site_refs[ref] = (copy.deepcopy(binding), copy.deepcopy(witness))
+                        while len(self.site_refs) > 128:
+                            del self.site_refs[next(iter(self.site_refs))]
+                    return {"job": copy.deepcopy(self.jobs[ident]), "brief": brief.model_dump(mode="json"),
+                            "site_ref": ref, "selected": selected, "archive_id": saved["id"],
+                            "source_file_restored": False}
 
     @study_errors
     def allocate_program(self, data):
