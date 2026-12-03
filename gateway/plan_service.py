@@ -254,7 +254,10 @@ class PlanService:
 
         def settled(record):
             if record["state"] in {"COMMITTED", "REJECTED"}:
-                return copy.deepcopy(record["outcome"])
+                outcome = record["outcome"]
+                if record["state"] == "COMMITTED" and outcome["job"]["id"] not in self.jobs:
+                    raise PlanError(410, "نتیجه قبلاً ثبت و از نشست آزاد شده است؛ نسخه ذخیره‌شده را باز کنید.")
+                return copy.deepcopy(outcome)
             if record["state"] == "FAILED":
                 raise PlanError(record["error_status"], record["error"])
             return None
@@ -330,7 +333,7 @@ class PlanService:
                 raise PlanError(400, "گزینه والد معتبر نیست.")
             with self.lock:
                 if len(self.jobs) >= MAX_JOBS:
-                    raise PlanError(429, "سقف اجرای این نشست پر شده است؛ نسخه‌ها را ذخیره کنید و برنامه را دوباره اجرا کنید.")
+                    raise PlanError(429, "سقف اجرای نشست پر شده است؛ یک نسخه ذخیره‌شده غیرفعال را از تاریخچه آزاد کنید.")
             base = self.root / parent_job["id"] / "product"
             try:
                 brief = PlanBrief.model_validate_json((base / "brief.json").read_bytes())
@@ -419,6 +422,41 @@ class PlanService:
             return {"status": "SAVED", **saved, **self.archive.revision_links(saved["id"])}
 
     @study_errors
+    def release_saved_plan(self, data):
+        """Reclaim a live slot only when the exact accepted result is durable."""
+        if (not isinstance(data, dict) or set(data) != {"id"}
+                or not isinstance(data["id"], str) or not re.fullmatch(r"[0-9a-f]{32}", data["id"])):
+            raise PlanError(400, "شناسه نسخه ذخیره‌شده معتبر نیست.")
+        with admit_study(self):
+            saved = self.archive_read(data["id"])
+            if saved["kind"] != "plan_revision":
+                raise PlanError(400, "فقط نسخه ذخیره‌شده پلان قابل آزادسازی است.")
+            snapshot = saved["snapshot"]
+            ident = snapshot["job"]["id"]
+            with self.lock:
+                if ident not in self.jobs:
+                    return {"status": "ALREADY_RELEASED", "job_id": ident, "archive_id": saved["id"]}
+                job = self.jobs[ident]
+                root = self.root / ident / "product"
+                try:
+                    brief = PlanBrief.model_validate_json((root / "brief.json").read_bytes())
+                    current = pack(root, job, brief, snapshot["selected"])
+                    if current["files"] != snapshot["files"] or current["job"]["result"] != snapshot["job"]["result"]:
+                        raise ValueError("Archived model or deliverables differ")
+                except (ValueError, KeyError, TypeError, OSError) as error:
+                    raise PlanError(409, "نسخه ذخیره‌شده با اجرای فعال منطبق نیست؛ هیچ داده‌ای حذف نشد.") from error
+                tombstone = self.root / ("released-" + uuid4().hex)
+                (self.root / ident).rename(tombstone)
+                del self.jobs[ident]
+                for key in list(self.tool_proposals):
+                    record = self.tool_proposals[key]
+                    if record["state"] == "PROPOSED" and record["proposal"]["job_id"] == ident:
+                        del self.tool_proposals[key]
+                shutil.rmtree(tombstone, ignore_errors=True)
+                return {"status": "RELEASED", "job_id": ident, "archive_id": saved["id"],
+                        "live_jobs": len(self.jobs), "capacity": MAX_JOBS}
+
+    @study_errors
     def restore_plan(self, data):
         if (not isinstance(data, dict) or set(data) != {"id"}
                 or not isinstance(data["id"], str) or not re.fullmatch(r"[0-9a-f]{32}", data["id"])):
@@ -448,7 +486,7 @@ class PlanService:
                     existing = self.jobs.get(ident)
                     if existing is None:
                         if len(self.jobs) >= MAX_JOBS:
-                            raise PlanError(429, "سقف اجرای این نشست پر شده؛ برنامه را دوباره اجرا کنید.")
+                            raise PlanError(429, "سقف اجرای نشست پر شده؛ یک نسخه ذخیره‌شده غیرفعال را آزاد کنید.")
                         destination = self.root / ident
                         if destination.exists():
                             raise PlanError(409, "مسیر نسخه در نشست اشغال شده است.")
@@ -889,30 +927,31 @@ class PlanService:
             return copy.deepcopy(self.jobs[ident])
 
     def file(self, ident, name):
-        job = self.get(ident)
-        if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
-            raise PlanError(409, "خروجی Job هنوز آماده نیست.")
-        allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
-        allowed.update(f for o in job["options"] for f in o["files"])
-        if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"}:
-            allowed.update({"edit-parent.json", "edit-evidence.json"})
-        if job["history"]["status"] == "AVAILABLE":
-            allowed.update({"diff.json", "changeset.json", "edited-brief.json"})
-            for version in ("version-2", "undo-restored"):
-                allowed.update(f"{version}/{f}" for f in FILES)
-        if name not in allowed:
-            raise PlanError(404, "فایل مجاز پیدا نشد.")
-        path = self.root / ident / "product" / name
-        if not path.is_file() or not path.resolve().is_relative_to(
-            (self.root / ident / "product").resolve()
-        ):
-            raise PlanError(404, "فایل پیدا نشد.")
-        media = {
-            ".json": "application/json",
-            ".svg": "image/svg+xml",
-            ".dxf": "application/octet-stream",
-        }[path.suffix]
-        return path.read_bytes(), media
+        with self.lock:
+            job = self.get(ident)
+            if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
+                raise PlanError(409, "خروجی Job هنوز آماده نیست.")
+            allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
+            allowed.update(f for o in job["options"] for f in o["files"])
+            if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"}:
+                allowed.update({"edit-parent.json", "edit-evidence.json"})
+            if job["history"]["status"] == "AVAILABLE":
+                allowed.update({"diff.json", "changeset.json", "edited-brief.json"})
+                for version in ("version-2", "undo-restored"):
+                    allowed.update(f"{version}/{f}" for f in FILES)
+            if name not in allowed:
+                raise PlanError(404, "فایل مجاز پیدا نشد.")
+            path = self.root / ident / "product" / name
+            if not path.is_file() or not path.resolve().is_relative_to(
+                (self.root / ident / "product").resolve()
+            ):
+                raise PlanError(404, "فایل پیدا نشد.")
+            media = {
+                ".json": "application/json",
+                ".svg": "image/svg+xml",
+                ".dxf": "application/octet-stream",
+            }[path.suffix]
+            return path.read_bytes(), media
 
     def close(self):
         with self.lock:
