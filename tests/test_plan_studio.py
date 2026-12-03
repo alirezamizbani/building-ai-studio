@@ -1043,7 +1043,11 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
     from building_ai.building_model.plan import BuildingPlan
     from building_ai.design.edit_sequence import EditSequence, replay_sequence
     from building_ai.design.room_swap import RoomSwap, swap_rooms
-    from building_ai.design.wall_edit import DividerMove, editable_dividers, move_divider
+    from building_ai.design.wall_edit import (
+        DividerMove,
+        editable_dividers,
+        move_divider,
+    )
     from gateway.design_tool_assistant import LABELS
     from gateway.plan_archive import pack, unpack
 
