@@ -258,6 +258,37 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(explore.result.options[2].family,'horizontal_split_bedrooms');
   assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
   await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
+  // A real geometry edit, not a change to the Brief or a simulated rendering.
+  let acceptedEdit=null;
+  for(const candidate of explore.options){
+   await page.locator(`[data-focus-option="${candidate.option}"]`).click();
+   for(const divider of candidate.editable_dividers){
+    for(const delta of ["0.1","-0.1"]){
+     await page.locator("#divider-select").selectOption(divider.wall_id);
+     assert.equal(await page.locator("#space-overlay .selected-divider").getAttribute("data-wall-id"),divider.wall_id);
+     await page.locator("#divider-delta").fill(delta);
+     const pending=page.waitForResponse(r=>r.url()===base+"/plan/edit/divider"&&r.request().method()==="POST");
+     await page.locator("#divider-submit").click();const response=await pending;
+     assert.equal(response.status(),200);const data=await response.json();
+     if(data.status==="EDIT_ACCEPTED"){
+      await page.locator("#divider-status").filter({hasText:"واقعاً تغییر کردند"}).waitFor();
+      acceptedEdit=data;assert.equal(data.job.parent_job_id,explore.id);
+      assert.equal(data.job.publication.status,"PASS");
+      assert.equal(data.job.options[0].spatial_snapshot.problem_hash,candidate.spatial_snapshot.problem_hash);
+      assert.notEqual(data.job.options[0].spatial_snapshot.source_digest,candidate.spatial_snapshot.source_digest);
+      break;
+     }
+     assert.equal(data.status,"EDIT_REJECTED");
+     await page.locator("#divider-status").filter({hasText:"والد بدون تغییر"}).waitFor();
+    }
+    if(acceptedEdit)break;
+   }
+   if(acceptedEdit)break;
+  }
+  assert.ok(acceptedEdit,"Expected a real feasible divider edit");
+  await fs.writeFile(path.join(out,"divider-edit.json"),JSON.stringify(acceptedEdit,null,2));
+  await page.screenshot({path:path.join(out,"07b-divider-edit.png"),fullPage:true});
+
   assert.deepEqual(errors,[]);
   // Real translated nonzero-origin rectangular DXF; bound overlay is not a synthetic site.
   const siteDxf=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","6","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1","10","100","20","200","10","110","20","200","10","110","20","208","10","100","20","208","0","ENDSEC","0","EOF",""].join("\n");
@@ -359,7 +390,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
