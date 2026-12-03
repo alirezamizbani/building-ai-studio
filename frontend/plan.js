@@ -338,6 +338,20 @@ $("save-revision").addEventListener("click",async()=>{
  }catch(error){$("revision-status").textContent=error.message;}
  finally{revisionBusy=false;programBusy=false;updateGenerate();}
 });
+document.addEventListener("studio:release-plan",async event=>{
+ if(!csrf||polling||programBusy||resumePending||uploadBusy||revisionBusy)return;
+ const id=event.detail?.id;if(typeof id!=="string"||!/^[0-9a-f]{32}$/.test(id))return;
+ revisionBusy=true;programBusy=true;updateGenerate();
+ try{
+  const saved=await api("/plan/studies/"+id);
+  if(saved.snapshot?.job?.id===activeSelectedJob?.id||saved.snapshot?.job?.id===pendingToolApply?.parent?.id){
+   throw new Error("ابتدا نسخه دیگری را در محیط طراحی فعال کنید؛ اجرای فعال آزاد نمی‌شود.");
+  }
+  const result=await api("/plan/revisions/release",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({id})});
+  $("study-history-status").textContent=result.status==="RELEASED"?"ظرفیت نشست آزاد شد؛ نسخه و فایل‌های ذخیره‌شده محفوظ‌اند.":"این نسخه از قبل خارج از نشست است.";
+ }catch(error){$("study-history-status").textContent=error.message;}
+ finally{revisionBusy=false;programBusy=false;updateGenerate();}
+});
 document.addEventListener("studio:restore-plan",async event=>{
  if(!template||!csrf||polling||programBusy||resumePending||uploadBusy||revisionBusy)return;
  const id=event.detail?.id;if(typeof id!=="string"||!/^[0-9a-f]{32}$/.test(id))return;
@@ -652,6 +666,8 @@ function toolRecoveryControls(){
  $("assistant-recover").hidden=!pendingToolApply;
  $("assistant-recover").disabled=assistantBusy||programBusy||polling||resumePending||uploadBusy;
  $("assistant-recovery-status").hidden=!pendingToolApply;
+ $("assistant-recovery-dismiss").hidden=!pendingToolApply;
+ $("assistant-recovery-dismiss").disabled=programBusy||assistantBusy;
 }
 async function applyOrRecoverTool(){
  const pending=pendingToolApply;if(!pending||programBusy||polling||resumePending||uploadBusy)return;
@@ -675,6 +691,7 @@ async function applyOrRecoverTool(){
  }finally{programBusy=false;updateGenerate();}
 }
 $("assistant-recover").addEventListener("click",applyOrRecoverTool);
+$("assistant-recovery-dismiss").addEventListener("click",()=>{pendingToolApply=null;toolRecoveryControls();assistantControls();chatLine("assistant","پیگیری این درخواست در رابط پایان یافت؛ این کار عملیات سرور را لغو نمی‌کند.");});
 $("assistant-target").addEventListener("change",()=>{clearProposal();assistantControls();});
 $("assistant-recheck").addEventListener("click",checkAssistant);
 $("assistant-dismiss").addEventListener("click",clearProposal);
