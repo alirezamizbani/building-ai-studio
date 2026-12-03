@@ -18,7 +18,11 @@ from uuid import uuid4
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.plan import BuildingPlan
-from building_ai.building_model.spatial_snapshot import project_plan, project_zoning
+from building_ai.building_model.spatial_snapshot import (
+    bind_child_placement,
+    project_plan,
+    project_zoning,
+)
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
@@ -279,13 +283,27 @@ class PlanService:
                 envelope = ZoningEnvelope(width_m=width, length_m=length)
             except (ValueError, TypeError, DecimalException, OverflowError) as error:
                 raise PlanError(400, "برنامه داخلی با ابعاد فضای والد سازگار نیست.") from error
+            # Reconstruct the parent from the accepted server study, not from
+            # any caller-supplied placement or a detached snapshot.
+            parent_program = self.program_studies[stored[0]][0]
+            parent_snapshot = project_zoning(parent_program, candidate, identity_scope=stored[0])
+            if parent_snapshot.model_dump(mode="json") != candidate["spatial_snapshot"]:
+                raise PlanError(500, "هویت یا هندسه مدل والد با مطالعه پذیرفته‌شده منطبق نیست.")
+            parent_floor = next(f for f in parent_snapshot.levels if f.level == data["level"])
+            parent_node = next(n for n in parent_floor.spaces if n.source_key == zone["id"])
+            placement = bind_child_placement(
+                parent_snapshot, level=data["level"], zone_id=parent_node.node_id,
+                child_envelope=envelope,
+            )
             child = execute_study(self, "child", program, envelope=envelope.model_dump(mode="json"))
             parent = {"zoning_ref": data["zoning_ref"], "alternative": data["alternative"],
-                      "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"]}
+                      "level": data["level"], "zone": zone, "problem_hash": candidate["problem_hash"],
+                      "placement": placement.model_dump(mode="json")}
             if child["status"] == "ZONING_PASS":
-                parent_floor = next(f for f in candidate["spatial_snapshot"]["levels"] if f["level"] == data["level"])
-                parent_node = next(n for n in parent_floor["spaces"] if n["source_key"] == zone["id"])
-                child["spatial_snapshot"] = project_zoning(program, child, parent_zone_id=parent_node["node_id"]).model_dump(mode="json")
+                child["spatial_snapshot"] = project_zoning(
+                    program, child, parent_zone_id=parent_node.node_id,
+                    parent_placement=placement,
+                ).model_dump(mode="json")
             return self._archive_study("child", {**child, "parent": parent,
                     "program": program.model_dump(mode="json"), "scope": "child_rectangular_zones_only",
                     "architectural_plan": False}, {"parent_candidate": candidate})
