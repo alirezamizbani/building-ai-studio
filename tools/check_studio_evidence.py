@@ -29,6 +29,10 @@ def check(root):
     swap = read(root / "room-swap.json")
     proposed = read(root / "assistant-tool-proposal.json")
     assert browser["assistant_tool_explicit_command"] == "PASS"
+    assert browser["assistant_tool_preview"] == browser["assistant_tool_recovery"] == "PASS"
+    assert proposed["proposal"]["preview_snapshot"] == swap["job"]["options"][0]["spatial_snapshot"]
+    assert swap["operation"]["transitions"] == ["PROPOSED", "APPROVED", "EXECUTING", "VERIFIED", "COMMITTED"]
+    assert swap["job"]["assistant_tool_trace"]["id"] == proposed["proposal"]["id"]
     assert proposed["status"] == "TOOL_PROPOSED" and proposed["origin"] == "EXPLICIT_COMMAND"
     assert proposed["proposal"]["tool"] == "ROOM_SWAP"
     assert proposed["proposal"]["job_id"] == divider["job"]["id"]
@@ -56,6 +60,8 @@ def check(root):
     ]
     job = read(root / "job.json")
     windows = job["limits"].get("mechanism") == "Windows Job Object"
+    if windows:
+        assert browser["saved_revision_release"] == "PASS"
     cases = ElementTree.parse(root / "api-tests.xml").findall(".//testcase")
     assert len(cases) >= (19 if windows else 22)
     assert all(
