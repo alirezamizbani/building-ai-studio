@@ -752,3 +752,86 @@ def test_revision_routes_require_csrf_and_enabled_store(server):
     restore = json.dumps({"id": "0" * 32})
     assert request(server, "POST", "/plan/revisions/restore", restore, {})[0] == 403
     assert request(server, "POST", "/plan/revisions/restore", restore, headers(server))[0] == 404
+
+
+def test_divider_edit_changes_real_geometry_and_preserves_parent(server):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.history import ChangeSet
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import DividerMove, move_divider
+    from building_ai.verification.plan_check import rectangular_bounds, verify_plan
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    selected = None
+    for option in parent_job["options"]:
+        root = server.plan_service.root / parent_job["id"] / "product" / f"option-{option['option']}"
+        parent = BuildingPlan.model_validate_json((root / "model.json").read_bytes())
+        snapshot = option["spatial_snapshot"]["levels"][0]
+        assert len(snapshot["physical_elements"]) == len(parent.floor.walls) + len(parent.floor.accesses) + len(parent.floor.adjacencies)
+        assert len(snapshot["relations"]) == len(parent.floor.accesses) + len(parent.floor.adjacencies)
+        for wall in option["editable_dividers"]:
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                expected, _ = move_divider(parent, brief, command)
+                if expected is not None:
+                    selected = (parent, option, wall, command, expected)
+                    break
+            if selected:
+                break
+        if selected:
+            break
+    assert selected is not None, "At least one real bounded edit must be feasible in the fixture"
+    parent, option, wall, command, expected = selected
+    body = {"job_id": parent_job["id"], "option": option["option"], "command": command.model_dump(mode="json")}
+    stale = {**body, "command": {**body["command"], "parent_digest": "0"*64}}
+    assert request(server, "POST", "/plan/edit/divider", json.dumps(stale), headers(server))[0] == 409
+    assert request(server, "POST", "/plan/edit/divider", json.dumps(body), {})[0] == 403
+    for delta in ("0", "0.01", "3"):
+        invalid = {**body, "command": {**body["command"], "delta_m": delta}}
+        assert request(server, "POST", "/plan/edit/divider", json.dumps(invalid), headers(server))[0] == 400
+    assert len(server.plan_service.jobs) == 1
+    code, _, raw = request(server, "POST", "/plan/edit/divider", json.dumps(body), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["status"] == "EDIT_ACCEPTED"
+    job = result["job"]
+    assert job["publication"]["status"] == "PASS"
+    assert job["parent_job_id"] == parent_job["id"]
+    child = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-1/model.json")[2])
+    assert child == expected
+    assert child.digest() != parent.digest()
+    assert child.brief_sha256 == parent.brief_sha256
+    assert child.design_version.parent_version_id == parent.design_version.version_id
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    affected = {wall["low_space_id"], wall["high_space_id"]}
+    for old, new in zip(parent.floor.spaces, child.floor.spaces, strict=True):
+        assert old.element == new.element
+        assert (old != new) == (old.element.element_id in affected)
+    for old, new in zip(parent.floor.walls, child.floor.walls, strict=True):
+        assert old.element == new.element
+        if old.element.element_id == command.wall_id:
+            axis = 0 if wall["axis"] == "x" else 1
+            assert rectangular_bounds(new)[axis] - rectangular_bounds(old)[axis] == command.delta_m
+        else:
+            assert old == new
+    assert ChangeSet.between(parent, child).apply(child, undo=True) == parent
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/option-1/plan.dxf")[0] == 200
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/edit-evidence.json")[0] == 200
+    original = request(server, "GET", f"/plan/jobs/{parent_job['id']}/files/option-{option['option']}/model.json")[2]
+    assert BuildingPlan.model_validate_json(original) == parent
+    for delta in ("2", "-2"):
+        rejected = {**body, "command": {**body["command"], "delta_m": delta}}
+        code, _, raw = request(server, "POST", "/plan/edit/divider", json.dumps(rejected), headers(server))
+        assert code == 200
+        outcome = json.loads(raw)
+        if outcome["status"] == "EDIT_REJECTED":
+            assert outcome["evidence"]["issues"]
+            assert "job" not in outcome
+            break
+    else:
+        pytest.fail("The fixture must exercise a rejected constrained edit")
