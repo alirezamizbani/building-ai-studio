@@ -261,7 +261,8 @@ def test_report_classification_does_not_invent_domain_failure(check, report, exp
     assert bool(reason) == (expected == "BLOCKED")
 
 
-def test_job_blocks_unresolved_geometry_without_repair_or_export(tmp_path, monkeypatch):
+@pytest.mark.parametrize("unresolved_report", [None, [], {"status": "UNKNOWN", "errors": [], "issues": []}])
+def test_job_blocks_unresolved_geometry_without_repair_or_export(tmp_path, monkeypatch, unresolved_report):
     """Injected checker uncertainty, not an actual naturally occurring defect."""
     brief = sample()
     observed = []
@@ -269,7 +270,7 @@ def test_job_blocks_unresolved_geometry_without_repair_or_export(tmp_path, monke
     def unresolved_first(model, active_brief):
         if not observed:
             observed.append(model.digest())
-            return {"status": "UNKNOWN", "errors": [], "issues": []}
+            return unresolved_report
         return verify_plan(model, active_brief)
 
     def unexpected_repair(*args):
@@ -283,6 +284,7 @@ def test_job_blocks_unresolved_geometry_without_repair_or_export(tmp_path, monke
     assert first["decision"]["action"] == "BLOCKED_EVIDENCE"
     assert first["decision"]["input_model_digest"] == observed[0]
     assert first["verdict_bundle"]["status"] == "BLOCKED"
+    assert run["evidence_blocked_count"] == 1
     assert not first["accepted"]
     assert not (output / "option-1/plan.dxf").exists()
     assert not (output / "option-1/plan.svg").exists()
@@ -317,3 +319,13 @@ def test_job_rejects_non_aperture_defect_without_blind_repair(tmp_path, monkeypa
     assert not (output / "option-1/plan.dxf").exists()
     assert any(i["code"] == "FLOOR_ELEVATION_MISMATCH" for i in first["verification"]["issues"])
     assert any(option["accepted"] for option in run["options"][1:])
+
+
+def test_all_unresolved_geometry_is_unknown_not_infeasible(tmp_path, monkeypatch):
+    brief = sample()
+    monkeypatch.setattr(plan_job, "verify_plan", lambda *args: None)
+    run = plan_job.run_job(brief, tmp_path / "all-blocked")
+    assert run["status"] == "UNKNOWN"
+    assert run["accepted_plan_count"] == 0
+    assert run["evidence_blocked_count"] == len(run["options"])
+    assert all(r["decision"]["action"] == "BLOCKED_EVIDENCE" for r in run["options"])
