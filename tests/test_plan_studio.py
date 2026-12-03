@@ -696,3 +696,49 @@ def test_gateway_denies_publication_when_independent_readback_fails(server, monk
     assert job["options"] == []
     assert "بازخوانی مستقل" in job["error"]
     assert request(server, "GET", f"/plan/jobs/{start['id']}/files/option-1/plan.dxf")[0] == 409
+
+
+def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkeypatch):
+    from gateway.plan_service import PlanError, PlanService, default_brief
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    path = tmp_path / "revisions.sqlite3"
+    first = PlanService(project_store=path)
+    try:
+        submitted = first.submit(default_brief())
+        first.thread.join(timeout=20)
+        job = first.get(submitted["id"])
+        assert job["state"] == "COMPLETED"
+        saved = first.save_plan({"job_id": job["id"], "option": 2})
+        assert saved["kind"] == "plan_revision"
+        before = {name: first.file(job["id"], name)[0] for name in job["options"][1]["files"]}
+        job_brief = json.loads(first.file(job["id"], "brief.json")[0])
+        with pytest.raises(PlanError):
+            first.save_plan({"job_id": job["id"], "option": 999})
+    finally:
+        first.close()
+    second = PlanService(project_store=path)
+    try:
+        restored = second.restore_plan({"id": saved["id"]})
+        assert restored["job"]["id"] == job["id"]
+        assert restored["selected"] == 2
+        assert restored["job"]["publication"]["status"] == "PASS"
+        assert restored["source_file_restored"] is False
+        assert restored["brief"] == job_brief
+        assert {name: second.file(job["id"], name)[0] for name in before} == before
+        # A repeat open must not duplicate or mutate a live result.
+        assert second.restore_plan({"id": saved["id"]})["selected"] == 2
+        assert len(second.jobs) == 1
+        with pytest.raises(PlanError):
+            second.restore_plan({"id": "../etc/passwd"})
+    finally:
+        second.close()
+
+
+def test_revision_routes_require_csrf_and_enabled_store(server):
+    body = json.dumps({"job_id": "0" * 32, "option": 1})
+    assert request(server, "POST", "/plan/revisions/save", body, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/save", body, headers(server))[0] == 409
+    restore = json.dumps({"id": "0" * 32})
+    assert request(server, "POST", "/plan/revisions/restore", restore, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/restore", restore, headers(server))[0] == 404
