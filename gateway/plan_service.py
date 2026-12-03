@@ -12,6 +12,7 @@ import sys
 import tempfile
 import threading
 import time
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException
 from pathlib import Path
@@ -213,13 +214,26 @@ class PlanService:
                         "job_id": job["id"], "option": data["option"], "parent_digest": parent.digest(),
                         "preview_child_digest": child.digest(), "changes": changes,
                         "command": command.model_dump(mode="json"),
-                        "preview_scope": "GEOMETRY_PASS_NOT_PUBLISHED"}
+                        "preview_scope": "GEOMETRY_PASS_NOT_PUBLISHED",
+                        "preview_snapshot": project_plan(child).model_dump(mode="json"),
+                        "ranking": evidence.get("ranking"), "origin": origin}
             with self.lock:
                 now = time.monotonic()
-                self.tool_proposals = {k: v for k, v in self.tool_proposals.items() if v[0] > now}
-                while len(self.tool_proposals) >= 32:
-                    del self.tool_proposals[next(iter(self.tool_proposals))]
-                self.tool_proposals[proposal_id] = (now + 300, copy.deepcopy(proposal))
+                self.tool_proposals = {
+                    k: v for k, v in self.tool_proposals.items()
+                    if v["state"] != "PROPOSED" or v["expires"] > now
+                }
+                if len(self.tool_proposals) >= 32:
+                    # Only forget settled records, never an approved in-flight action.
+                    settled = next((k for k, v in self.tool_proposals.items()
+                                    if v["state"] in {"COMMITTED", "REJECTED", "FAILED"}), None)
+                    if settled is None:
+                        raise PlanError(429, "سقف پیشنهادهای فعال پر شده است.")
+                    del self.tool_proposals[settled]
+                self.tool_proposals[proposal_id] = {
+                    "expires": now + 300, "proposal": copy.deepcopy(proposal),
+                    "state": "PROPOSED", "transitions": ["PROPOSED"],
+                }
             return {"status": "TOOL_PROPOSED", "origin": origin, "questions": [], "proposal": proposal}
 
     @study_errors
@@ -229,20 +243,72 @@ class PlanService:
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int
                 or not isinstance(data["parent_digest"], str)):
             raise PlanError(400, "درخواست تأیید ابزار معتبر نیست.")
-        with self.lock:
-            if self.active is not None:
-                raise PlanError(409, "یک اجرای طراحی فعال است.")
-            stored = self.tool_proposals.get(data["proposal_id"])
-            if stored is None or stored[0] <= time.monotonic():
-                self.tool_proposals.pop(data["proposal_id"], None)
-                raise PlanError(409, "پیشنهاد منقضی یا قبلاً مصرف شده است؛ پیشنهاد جدید بگیرید.")
-            proposal = stored[1]
+        def lookup():
+            record = self.tool_proposals.get(data["proposal_id"])
+            if record is None:
+                raise PlanError(409, "پیشنهاد پیدا نشد؛ پیشنهاد جدید بگیرید.")
+            proposal = record["proposal"]
             if any(proposal[key] != data[key] for key in ("job_id", "option", "parent_digest")):
                 raise PlanError(409, "پیشنهاد متعلق به نسخه یا گزینه فعال نیست.")
-            del self.tool_proposals[data["proposal_id"]]
-        payload = {"job_id": proposal["job_id"], "option": proposal["option"], "command": proposal["command"]}
-        return self._edit_plan(payload, room_swap=proposal["tool"] == "ROOM_SWAP",
-                               expected_child_digest=proposal["preview_child_digest"])
+            return record
+
+        def settled(record):
+            if record["state"] in {"COMMITTED", "REJECTED"}:
+                return copy.deepcopy(record["outcome"])
+            if record["state"] == "FAILED":
+                raise PlanError(record["error_status"], record["error"])
+            return None
+
+        # A retry of a settled confirmation is a read, not another edit.
+        with self.lock:
+            record = lookup()
+            outcome = settled(record)
+            if outcome is not None:
+                return outcome
+        with admit_study(self):
+            with self.lock:
+                record = lookup()
+                outcome = settled(record)
+                if outcome is not None:
+                    return outcome
+                if record["state"] != "PROPOSED" or record["expires"] <= time.monotonic():
+                    raise PlanError(409, "پیشنهاد منقضی یا در حال اجرا است.")
+                if len(self.jobs) >= MAX_JOBS:
+                    raise PlanError(429, "ظرفیت نشست پر است؛ ابتدا یک اجرای ذخیره‌شده را آزاد کنید.")
+                proposal = record["proposal"]
+                record["state"] = "EXECUTING"
+                record["transitions"].extend(["APPROVED", "EXECUTING"])
+            payload = {"job_id": proposal["job_id"], "option": proposal["option"], "command": proposal["command"]}
+            trace = {k: copy.deepcopy(proposal[k]) for k in (
+                "id", "origin", "intent", "tool", "parent_digest", "preview_child_digest", "ranking"
+            )}
+            try:
+                result = self._edit_plan(
+                    payload, room_swap=proposal["tool"] == "ROOM_SWAP",
+                    expected_child_digest=proposal["preview_child_digest"],
+                    admitted=True, tool_trace=trace,
+                )
+            except Exception as error:
+                # Terminal errors are retained; do not silently repeat an uncertain edit.
+                with self.lock:
+                    record["state"] = "FAILED"
+                    record["transitions"].append("FAILED")
+                    record["error_status"] = error.status if isinstance(error, PlanError) else 500
+                    record["error"] = str(error) if isinstance(error, PlanError) else "اجرای ابزار ناموفق بود."
+                if isinstance(error, PlanError):
+                    raise
+                raise PlanError(500, "اجرای ابزار ناموفق بود.") from error
+            with self.lock:
+                if result["status"] == "EDIT_ACCEPTED":
+                    record["transitions"].extend(["VERIFIED", "COMMITTED"])
+                    record["state"] = "COMMITTED"
+                else:
+                    record["transitions"].append("REJECTED")
+                    record["state"] = "REJECTED"
+                result["operation"] = {"id": proposal["id"], "state": record["state"],
+                                       "transitions": list(record["transitions"])}
+                record["outcome"] = copy.deepcopy(result)
+                return result
 
     @study_errors
     def edit_divider(self, data):
@@ -252,11 +318,11 @@ class PlanService:
     def edit_room_swap(self, data):
         return self._edit_plan(data, room_swap=True)
 
-    def _edit_plan(self, data, *, room_swap, expected_child_digest=None):
+    def _edit_plan(self, data, *, room_swap, expected_child_digest=None, admitted=False, tool_trace=None):
         if (not isinstance(data, dict) or set(data) != {"job_id", "option", "command"}
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
             raise PlanError(400, "مشخصات ویرایش معتبر نیست.")
-        with admit_study(self):
+        with (nullcontext() if admitted else admit_study(self)):
             parent_job = self.get(data["job_id"])
             if parent_job["state"] != "COMPLETED" or parent_job.get("publication", {}).get("status") != "PASS":
                 raise PlanError(409, "نسخه والد پذیرفته نشده است.")
@@ -306,6 +372,8 @@ class PlanService:
                         "parent_job_id": parent_job["id"], "parent_option": data["option"],
                         **summary, "publication": publication,
                     }
+                    if tool_trace is not None:
+                        job["assistant_tool_trace"] = tool_trace
                     self._state(job, "RUNNING")
                     destination = self.root / ident.hex
                     destination.mkdir()
