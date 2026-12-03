@@ -169,7 +169,12 @@ class PlanService:
     @study_errors
     def propose_design_tool(self, data):
         from gateway.design_tool_assistant import (
-            JointIntent, SequenceIntent, experience_key, interpret, reuse_experience, select_operation,
+            JointIntent,
+            SequenceIntent,
+            experience_key,
+            interpret,
+            reuse_experience,
+            select_operation,
         )
 
         if (not isinstance(data, dict) or set(data) != {
