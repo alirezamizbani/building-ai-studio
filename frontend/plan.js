@@ -6,7 +6,7 @@ let template, csrf, polling = false, programBusy=false, programMode=false, progr
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 let activeJobId=null, resumePending=false, activeElementOption=null, activeSelectedJob=null;
 let revisionBusy=false, savedRevision=null;
-let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
+let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[],pendingToolApply=null;
 function updateGenerate(){
  $("generate").disabled=!template||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
  syncProgramSite();
@@ -262,6 +262,7 @@ function showElementProperties(){
  const room=activeElementOption.rooms.find(r=>r.role===node.source_key),root=$("element-properties");root.replaceChildren();
  if(room)for(const [label,value] of [["نام",labels[room.role]||room.label],["مساحت خالص",room.area_m2+" m²"],["ابعاد",room.width_m+" × "+room.length_m+" m"]])root.append(text("dt",label),text("dd",value));
  for(const polygon of $("space-overlay").children)polygon.classList.toggle("selected",polygon.dataset.nodeId===id);
+ if(assistantProposal?.isTool&&assistantProposal.selected!==id)clearProposal();
  renderSwapTargets(id);resultContext();assistantControls();
 }
 function renderSwapTargets(id){
@@ -606,6 +607,8 @@ function assistantControls(){
  $("assistant-send").disabled=(!assistantReady&&!edit)||assistantBusy||!template||polling||resumePending||programBusy||uploadBusy;
  $("assistant-message").disabled=false;$("assistant-scope").hidden=!programMode;
  $("assistant-recheck").disabled=assistantBusy;
+ toolRecoveryControls();
+ if(pendingToolApply)$("assistant-send").disabled=true;
 }
 async function checkAssistant(){
  try{
@@ -620,7 +623,58 @@ function chatLine(role,value){
  $("assistant-history").scrollTop=$("assistant-history").scrollHeight;
  conversation.push(value.slice(0,2000));conversation=conversation.slice(-6);
 }
-function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=true;$("assistant-changes").replaceChildren();}
+function clearToolPreview(){
+ $("tool-preview-overlay").replaceChildren();$("tool-preview-overlay").setAttribute("hidden","");$("tool-preview-note").hidden=true;
+ $("assistant-ranking").hidden=true;$("assistant-ranking").textContent="";
+}
+function renderToolPreview(p,option){
+ const before=option.spatial_snapshot,after=p.preview_snapshot;
+ if(!after||after.source_digest!==p.preview_child_digest||before.source_digest!==p.parent_digest||after.problem_hash!==before.problem_hash)throw new Error("هویت پیش‌نمایش با مدل فعال تطابق ندارد.");
+ const oldFrame=StudioSpatialView.frame(before,1),newFrame=StudioSpatialView.frame(after,1);
+ const overlay=$("tool-preview-overlay");overlay.replaceChildren();
+ overlay.setAttribute("viewBox",$("space-overlay").getAttribute("viewBox"));
+ const oldNodes=[...oldFrame.spaces,...oldFrame.physicalElements],newNodes=[...newFrame.spaces,...newFrame.physicalElements];
+ for(const next of newNodes){
+  const old=oldNodes.find(node=>node.node_id===next.node_id);
+  if(!old||JSON.stringify(old.polygon)===JSON.stringify(next.polygon))continue;
+  for(const [node,kind] of [[old,"before"],[next,"after"]]){
+   overlay.append(svgNode("polygon",{points:StudioSpatialView.points(node.polygon,oldFrame.boundary),class:"tool-preview-"+kind,"data-node-id":node.node_id}));
+  }
+ }
+ overlay.removeAttribute("hidden");$("tool-preview-note").hidden=false;
+ if(p.ranking){
+  $("assistant-ranking").hidden=false;
+  $("assistant-ranking").textContent="مقایسه محدود: "+p.ranking.verified+" نامزد معتبر از "+p.ranking.attempted+" بررسی؛ "+p.ranking.frontier_count+" نامزد غیرمغلوب. اولویت تحقق هدف و سپس معیارهای هندسی؛ نه کیفیت حرفه‌ای.";
+ }
+}
+function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=true;$("assistant-changes").replaceChildren();clearToolPreview();}
+function toolRecoveryControls(){
+ $("assistant-recover").hidden=!pendingToolApply;
+ $("assistant-recover").disabled=assistantBusy||programBusy||polling||resumePending||uploadBusy;
+ $("assistant-recovery-status").hidden=!pendingToolApply;
+}
+async function applyOrRecoverTool(){
+ const pending=pendingToolApply;if(!pending||programBusy||polling||resumePending||uploadBusy)return;
+ const {context,parent,option,signature,selected,result}=pending;
+ if(!activeModelAvailable()||activeSelectedJob!==parent||activeElementOption!==option||submittedDraft!==signature||$("element-select").value!==selected){
+  $("assistant-recovery-status").textContent="برای بازخوانی، ابتدا همان نسخه و فضای اصلی را انتخاب کنید.";return;
+ }
+ programBusy=true;updateGenerate();$("assistant-status").textContent="در حال اجرای ابزار یا بازخوانی نتیجه ثبت‌شده…";
+ try{
+  const applied=await api("/plan/assistant/tools/apply",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({proposal_id:result.proposal.id,...context})});
+  pendingToolApply=null;
+  if(applied.status!=="EDIT_ACCEPTED"||applied.job.publication?.status!=="PASS"){chatLine("assistant","تغییر پذیرفته نشد؛ نسخه والد حفظ شد.");return;}
+  if(activeSelectedJob!==parent||activeElementOption!==option||draftSignature()!==signature){chatLine("assistant","نسخه فرزند پذیرفته شد اما انتخاب تغییر کرده است؛ شناسه اجرا "+applied.job.id);return;}
+  clearResults();submittedDraft=signature;show(applied.job);chatLine("assistant","ابزار اجرا شد؛ نسخه جدید پس از کنترل مستقل هندسه و DXF در محیط طراحی نمایش داده شد.");
+  $("assistant-status").textContent="ابزار واقعی اجرا شد";
+ }catch(error){
+  chatLine("assistant",error.message);$("assistant-status").textContent="نتیجه عملیات دریافت نشد.";
+  // Preserve the approved identifier for a transport failure or busy response.
+  if(/^400:|^403:|^404:|^410:|^500:|^502:/.test(error.message))pendingToolApply=null;
+  $("assistant-recovery-status").textContent="با بازخوانی همان شناسه، نتیجه موجود دریافت می‌شود؛ عملیات جدید ساخته نمی‌شود.";
+ }finally{programBusy=false;updateGenerate();}
+}
+$("assistant-recover").addEventListener("click",applyOrRecoverTool);
 $("assistant-target").addEventListener("change",()=>{clearProposal();assistantControls();});
 $("assistant-recheck").addEventListener("click",checkAssistant);
 $("assistant-dismiss").addEventListener("click",clearProposal);
@@ -647,7 +701,7 @@ $("assistant-form").addEventListener("submit",async event=>{
     $("assistant-changes").append(text("li",tool));
     if(p.tool==="DIVIDER_MOVE")$("assistant-changes").append(text("li","تغییر مساحت درخواستی: "+p.intent.delta_area_m2+" m²؛ حرکت دیوار: "+p.command.delta_m+" m"));
     for(const c of p.changes)$("assistant-changes").append(text("li",(labels[c.role]||c.role)+" · "+c.before_area_m2+" → "+c.after_area_m2+" m²"));
-    $("assistant-apply").textContent="تأیید و اجرای ابزار";$("assistant-proposal").hidden=false;
+    renderToolPreview(p,option);$("assistant-apply").textContent="تأیید و اجرای ابزار";$("assistant-proposal").hidden=false;
    }
    $("assistant-status").textContent=result.origin==="EXPLICIT_COMMAND"?"دستور صریح پردازش شد؛ بدون فراخوانی مدل":"Qwen محلی · هدف ساختاریافته بررسی شد";
    return;
@@ -684,14 +738,7 @@ $("assistant-apply").addEventListener("click",async()=>{
  if(isTool){
   const {context,parent,option,signature,selected}=assistantProposal;
   if(!activeModelAvailable()||activeSelectedJob!==parent||activeElementOption!==option||submittedDraft!==signature||$("element-select").value!==selected||$("assistant-target").value!=="model"){clearProposal();chatLine("assistant","مدل فعال تغییر کرده؛ پیشنهاد تازه بگیرید.");return;}
-  clearProposal();programBusy=true;updateGenerate();$("assistant-status").textContent="در حال اجرای ابزار و بازخوانی مستقل…";
-  try{
-   const applied=await api("/plan/assistant/tools/apply",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({proposal_id:result.proposal.id,...context})});
-   if(applied.status!=="EDIT_ACCEPTED"||applied.job.publication?.status!=="PASS"){chatLine("assistant","تغییر پذیرفته نشد؛ نسخه والد حفظ شد.");return;}
-   if(activeSelectedJob!==parent||activeElementOption!==option||draftSignature()!==signature){chatLine("assistant","نسخه فرزند پذیرفته شد اما انتخاب تغییر کرده است؛ شناسه اجرا "+applied.job.id);return;}
-   clearResults();submittedDraft=signature;show(applied.job);chatLine("assistant","ابزار اجرا شد؛ نسخه جدید پس از کنترل مستقل هندسه و DXF در محیط طراحی نمایش داده شد.");
-   $("assistant-status").textContent="ابزار واقعی اجرا شد";
-  }catch(error){chatLine("assistant",error.message);$("assistant-status").textContent="انتشار تغییر تأیید نشد.";}finally{programBusy=false;updateGenerate();}
+  pendingToolApply=assistantProposal;clearProposal();await applyOrRecoverTool();
   return;
  }
  if(isProgram){
