@@ -164,7 +164,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal((await page.request.get(base+'/plan/jobs/'+start.id+'/files/version-2/model.json')).status(),404);
   await page.locator('#engineering-inspector').screenshot({path:path.join(out,'03-version-diff.png')});
   const storage=await (await page.request.get(base+"/plan/studies")).json();
-  let savedRevisionCheck="STORE_DISABLED";
+  let savedRevisionCheck="STORE_DISABLED",releasedRevisionCheck="STORE_DISABLED",savedArchiveId=null;
   if(storage.status==="READY"){
    // Explicit save of two selections, then actual persisted parent/child restoration.
    async function saveSelected(){
@@ -174,7 +174,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
     await page.locator("#revision-status").filter({hasText:"ذخیره شدند"}).waitFor();
     return data;
    }
-   const parent=await saveSelected();
+   const parent=await saveSelected();savedArchiveId=parent.id;
    await page.locator('[data-focus-option="3"]').click();
    const child=await saveSelected();assert.equal(child.parent_id,parent.id);
    await page.locator("#study-history summary").click();
@@ -267,6 +267,21 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(explore.result.options[2].family,'horizontal_split_bedrooms');
   assert.ok(explore.options.some(x=>x.family==='horizontal_split_bedrooms'));
   await page.screenshot({path:path.join(out,'07-exploration.png'),fullPage:true});
+  if(savedArchiveId){
+   await page.locator("#study-history summary").click();
+   const release=page.locator(`[data-release-revision="${savedArchiveId}"]`);
+   await release.waitFor();
+   const pending=page.waitForResponse(r=>r.url()===base+"/plan/revisions/release"&&r.request().method()==="POST");
+   await release.click();const response=await pending;assert.equal(response.status(),200);
+   const released=await response.json();assert.equal(released.status,"RELEASED");assert.equal(released.job_id,job.id);
+   await page.locator("#study-history-status").filter({hasText:"ظرفیت نشست آزاد شد"}).waitFor();
+   assert.equal((await page.request.get(base+"/plan/jobs/"+job.id)).status(),404);
+   assert.equal((await page.request.get(base+"/plan/studies/"+savedArchiveId)).status(),200);
+   assert.equal((await page.request.get(base+"/plan/jobs/"+explore.id)).status(),200);
+   releasedRevisionCheck="PASS";
+   await page.locator("#study-history summary").click();
+  }
+  if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1")assert.equal(releasedRevisionCheck,"PASS");
   // A real geometry edit, not a change to the Brief or a simulated rendering.
   let acceptedEdit=null;
   for(const candidate of explore.options){
@@ -331,7 +346,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
    await route.abort();
   },{times:1});
   await page.locator("#assistant-apply").click();
-  await page.locator("#assistant-recover").waitFor({state:"visible"});
+  await page.locator("#assistant-recover:not([disabled])").waitFor({state:"visible"});
   assert.ok(lostOutcome);
   const swapResponse=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/apply"&&r.request().method()==="POST");
   await page.locator("#assistant-recover").click();const swapReply=await swapResponse;
@@ -466,7 +481,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
