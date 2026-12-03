@@ -657,6 +657,7 @@ $("zoning-form").addEventListener("submit",async event=>{
 
 
 function resetChildView(){
+ $("zoning-svg").querySelectorAll(".child-placement-overlay").forEach(node=>node.remove());
  $("child-svg").setAttribute("hidden","");$("child-svg").replaceChildren();$("child-legend").replaceChildren();$("child-status").textContent="";
 }
 let childRevision=0;
@@ -686,8 +687,30 @@ $("child-form").addEventListener("submit",async event=>{
   document.dispatchEvent(new Event("studio:study-completed"));
   if(parent!==zoningResult||ref!==zoningStudyRef||revision!==childRevision||programRev!==programRevision||payload.zone_id!==$("child-parent").value||payload.level!==Number($("zoning-floor").value))return;
   if(result.status!=="ZONING_PASS"){$("child-status").textContent="تقسیم داخلی پذیرفته نشد · "+(result.reason||result.status)+"؛ ظرفیت و ابعاد را بررسی کنید.";return;}
-  const frame=StudioSpatialView.frame(result.spatial_snapshot,1);
+  const parentSnapshot=parent.spatial_snapshot,childSnapshot=result.spatial_snapshot;
+  const placement=childSnapshot?.parent_placement;
+  const parentLevel=parentSnapshot.levels.find(f=>f.level===payload.level);
+  const parentNode=parentLevel?.spaces.find(n=>n.source_key===payload.zone_id);
+  if(!placement||!parentNode||placement.parent_source_digest!==parentSnapshot.source_digest
+     ||placement.parent_problem_hash!==parentSnapshot.problem_hash||placement.parent_root_id!==parentSnapshot.root_id
+     ||placement.parent_level_id!==parentLevel.node_id||placement.parent_level!==payload.level
+     ||placement.parent_zone_id!==parentNode.node_id||childSnapshot.parent_zone_id!==parentNode.node_id){
+   throw new Error("پیوند تقسیم داخلی با نسخه و طبقه والد معتبر نیست.");
+  }
+  const frame=StudioSpatialView.frame(childSnapshot,1);
+  const parentFrame=StudioSpatialView.frame(parentSnapshot,payload.level);
+  const parentBox=parentFrame.spaces.find(n=>n.node_id===parentNode.node_id);
+  const px=Number(placement.origin_x_m),py=Number(placement.origin_y_m);
   const svg=$("child-svg"),{w,h}=frame.boundary;
+  if(!parentBox||px!==parentBox.x||py!==parentBox.y||w!==parentBox.w||h!==parentBox.h){
+   throw new Error("ابعاد یا موقعیت تقسیم داخلی با فضای والد یکسان نیست.");
+  }
+  const overlay=svgNode("g",{class:"child-placement-overlay","pointer-events":"none","data-parent-node-id":parentNode.node_id,"aria-hidden":"true"});
+  const parentH=parentFrame.boundary.h;
+  for(const [i,box] of frame.spaces.entries()){
+   overlay.append(svgNode("rect",{x:px+box.x,y:parentH-py-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#172334","stroke-width":".08","fill-opacity":".85","data-child-node-id":box.node_id}));
+  }
+  $("zoning-svg").append(overlay);
   svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
   for(const [i,box] of frame.spaces.entries()){
    const label=box.kind==="reserve"?"رزرو داخلی":box.label;
@@ -695,7 +718,7 @@ $("child-form").addEventListener("submit",async event=>{
    const title=svgNode("title",{});title.textContent=label;rect.append(title);svg.append(rect);
    $("child-legend").append(text("p",label+" · "+box.w+" × "+box.h+" m"));
   }
-  svg.hidden=false;svg.removeAttribute("hidden");$("child-status").textContent="تقسیم هندسی داخل فضای والد کنترل شد؛ پلان معماری کامل نیست.";
+  svg.hidden=false;svg.removeAttribute("hidden");$("child-status").textContent="تقسیم هندسی داخل فضای والد کنترل شد و روی طبقه "+placement.parent_level+" در موقعیت واقعی محلی نمایش داده شد؛ پلان معماری کامل نیست.";
  }catch(error){if(parent===zoningResult&&revision===childRevision)$("child-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
 });
