@@ -39,6 +39,23 @@ def check(root):
     assert proposed["proposal"]["parent_digest"] == swap["evidence"]["parent_digest"]
     assert proposed["proposal"]["preview_child_digest"] == swap["evidence"]["child_digest"]
     assert proposed["proposal"]["command"] == swap["evidence"]["command"]
+    assert browser["assistant_atomic_sequence"] == "PASS"
+    compound = read(root / "assistant-sequence-proposal.json")["proposal"]
+    sequence = read(root / "assistant-sequence.json")
+    assert compound["tool"] == "EDIT_SEQUENCE" and sequence["status"] == "EDIT_ACCEPTED"
+    assert sequence["job"]["parent_job_id"] == swap["job"]["id"]
+    assert sequence["operation"]["state"] == "COMMITTED"
+    assert sequence["job"]["publication"]["status"] == "PASS"
+    assert sequence["job"]["options"][0]["spatial_snapshot"] == compound["preview_snapshot"]
+    assert sequence["evidence"]["command"] == compound["command"]
+    assert sequence["evidence"]["problem_hash"] == swap["evidence"]["problem_hash"]
+    steps = sequence["evidence"]["steps"]
+    assert len(steps) == 2 and [step["tool"] for step in steps] == ["ROOM_SWAP", "DIVIDER_MOVE"]
+    assert steps[0]["evidence"]["parent_digest"] == swap["evidence"]["child_digest"]
+    assert steps[0]["evidence"]["child_digest"] == steps[1]["evidence"]["parent_digest"]
+    assert steps[1]["evidence"]["child_digest"] == compound["preview_child_digest"]
+    assert all(step["evidence"]["status"] == "GEOMETRY_PASS" for step in steps)
+
     assert divider["status"] == swap["status"] == "EDIT_ACCEPTED"
     assert divider["job"]["publication"]["status"] == swap["job"]["publication"]["status"] == "PASS"
     assert swap["job"]["parent_job_id"] == divider["job"]["id"]
@@ -167,6 +184,7 @@ def check(root):
         "interactive_undo": "DEFERRED",
         "physical_divider_edit": "PASS",
         "room_position_swap": "PASS",
+        "assistant_atomic_sequence": "PASS",
         "polygon_projection": "PASS",
         "unknown_infeasible_no_fake_views": "PASS",
         "actual_limits": job["limits"],
