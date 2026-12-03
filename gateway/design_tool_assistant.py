@@ -358,7 +358,9 @@ def search_compound(parent, brief, intent):
     if finished is None:
         return None
     tool, command, child, evidence = finished
-    planning = [{"index": i, "tool": choice[0], "ranking": choice[3].get("ranking")}
+    planning = [{"index": i, "tool": choice[0],
+                 "chosen_child_digest": choice[2].digest(),
+                 "ranking": choice[3].get("ranking")}
                 for i, choice in enumerate(path, 1)]
     search = {"policy": SEARCH_POLICY, **counts, "trial_limit": SEARCH_TRIALS,
               "branch_width": BRANCH_WIDTH, "complete_paths": len(completed),
