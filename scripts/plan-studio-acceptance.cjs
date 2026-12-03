@@ -296,6 +296,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   }
   assert.ok(acceptedEdit,"Expected a real feasible divider edit");
   await fs.writeFile(path.join(out,"divider-edit.json"),JSON.stringify(acceptedEdit,null,2));
+  await page.screenshot({path:path.join(out,"07b-divider-edit.png"),fullPage:true});
   // Chain the new arrangement operation from the actual accepted divider child.
   const beforeSwap=acceptedEdit.job.options[0],spacesBefore=beforeSwap.spatial_snapshot.levels[0].spaces;
   const firstRoom=spacesBefore.find(n=>n.source_key==="bedroom_a"),secondRoom=spacesBefore.find(n=>n.source_key==="bedroom_b");
@@ -319,7 +320,6 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await fs.writeFile(path.join(out,"room-swap.json"),JSON.stringify(swapped,null,2));
   await page.screenshot({path:path.join(out,"07c-room-swap.png"),fullPage:true});
 
-  await page.screenshot({path:path.join(out,"07b-divider-edit.png"),fullPage:true});
 
   assert.deepEqual(errors,[]);
   // Real translated nonzero-origin rectangular DXF; bound overlay is not a synthetic site.
