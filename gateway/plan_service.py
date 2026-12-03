@@ -25,6 +25,8 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from building_ai.design.wall_edit import DividerMove, editable_dividers
+from building_ai.design.wall_edit_job import run_divider_edit
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
@@ -159,6 +161,72 @@ class PlanService:
         if value is None:
             raise PlanError(404, "مطالعه ذخیره‌شده پیدا نشد.")
         return value
+
+    @study_errors
+    def edit_divider(self, data):
+        if (not isinstance(data, dict) or set(data) != {"job_id", "option", "command"}
+                or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
+            raise PlanError(400, "مشخصات ویرایش معتبر نیست.")
+        with admit_study(self):
+            parent_job = self.get(data["job_id"])
+            if parent_job["state"] != "COMPLETED" or parent_job.get("publication", {}).get("status") != "PASS":
+                raise PlanError(409, "نسخه والد پذیرفته نشده است.")
+            if data["option"] not in {o["option"] for o in parent_job["options"]}:
+                raise PlanError(400, "گزینه والد معتبر نیست.")
+            with self.lock:
+                if len(self.jobs) >= MAX_JOBS:
+                    raise PlanError(429, "سقف اجرای این نشست پر شده است؛ نسخه‌ها را ذخیره کنید و برنامه را دوباره اجرا کنید.")
+            base = self.root / parent_job["id"] / "product"
+            try:
+                brief = PlanBrief.model_validate_json((base / "brief.json").read_bytes())
+                check_plan_publication(base, parent_job["result"], brief)
+                parent = BuildingPlan.model_validate_json(
+                    (base / f"option-{data['option']}/model.json").read_bytes())
+                command = DividerMove.model_validate(data["command"])
+                if parent.digest() != command.parent_digest:
+                    raise PlanError(409, "نسخه والد تغییر کرده است؛ گزینه را دوباره انتخاب کنید.")
+            except PlanError:
+                raise
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                raise PlanError(400, "درخواست یا شواهد والد معتبر نیست.") from error
+            with tempfile.TemporaryDirectory(prefix="edit-", dir=self.root) as temporary:
+                root = Path(temporary) / "product"
+                try:
+                    result, evidence = run_divider_edit(parent, brief, command, root)
+                    if result is None:
+                        return {"status": "EDIT_REJECTED", "evidence": evidence}
+                    publication = check_plan_publication(root, result, brief)
+                    summary = self._summary(root, result)
+                except (ValueError, KeyError, TypeError, OSError, ArithmeticError) as error:
+                    raise PlanError(400, "ویرایش خارج از دامنه مجاز یا شواهد آن نامعتبر است.") from error
+                with self.lock:
+                    if self.closed:
+                        raise PlanError(503, "سرویس در حال توقف است.")
+                    ident = uuid4()
+                    job = {
+                        "id": ident.hex,
+                        "job_record": JobRecord(job_id=str(ident), project_id=brief.project.project_id,
+                                                job_kind="design.divider_edit", created_at=datetime.now(UTC),
+                                                max_agent_tasks=1, max_model_calls=0).model_dump(mode="json"),
+                        "state": "QUEUED", "transitions": ["QUEUED"],
+                        "site_binding": parent_job["site_binding"],
+                        "site_scale_witness": parent_job["site_scale_witness"],
+                        "interactive_undo": "DEFERRED", "error": None,
+                        "parent_job_id": parent_job["id"], "parent_option": data["option"],
+                        **summary, "publication": publication,
+                    }
+                    self._state(job, "RUNNING")
+                    destination = self.root / ident.hex
+                    destination.mkdir()
+                    try:
+                        shutil.move(str(root), str(destination / "product"))
+                        (destination / "brief.json").write_text(brief.model_dump_json(), encoding="utf-8")
+                    except OSError:
+                        shutil.rmtree(destination, ignore_errors=True)
+                        raise
+                    self._state(job, "COMPLETED")
+                    self.jobs[ident.hex] = job
+                    return {"status": "EDIT_ACCEPTED", "job": copy.deepcopy(job), "evidence": evidence}
 
     @study_errors
     def save_plan(self, data):
@@ -631,6 +699,7 @@ class PlanService:
                     "files": [f"{name}/{f}" for f in FILES],
                     "version_id": model.design_version.version_id,
                     "spatial_snapshot": project_plan(model).model_dump(mode="json"),
+                    "editable_dividers": editable_dividers(model),
                 }
             )
         history = {"status": "DEFERRED", "interactive_edit": "DEFERRED"}
@@ -665,6 +734,8 @@ class PlanService:
             raise PlanError(409, "خروجی Job هنوز آماده نیست.")
         allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
         allowed.update(f for o in job["options"] for f in o["files"])
+        if job.get("result", {}).get("mission") == "DIVIDER-EDIT-01":
+            allowed.update({"edit-parent.json", "edit-evidence.json"})
         if job["history"]["status"] == "AVAILABLE":
             allowed.update({"diff.json", "changeset.json", "edited-brief.json"})
             for version in ("version-2", "undo-restored"):
