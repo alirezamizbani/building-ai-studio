@@ -1089,6 +1089,11 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
             "selected_space_id": None, **context}
     code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
     assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    # The first swap is feasible, but the second operation is outside the profile.
+    data["message"] = prefix + "؛ سپس جای خواب A و گردش را عوض کن"
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    assert len(server.plan_service.jobs) == 1
     direction = "افزایش" if delta > 0 else "کاهش"
     data["message"] = f"{prefix}؛ سپس مساحت {LABELS[role]} را {abs(delta):f} مترمربع {direction} بده"
     code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
