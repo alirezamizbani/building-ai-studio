@@ -164,7 +164,7 @@ class PlanService:
     def save_plan(self, data):
         if self.archive is None:
             raise PlanError(409, "ذخیره دائمی فعال نیست؛ Studio را با --project-store اجرا کنید.")
-        if (not isinstance(data, dict) or set(data) != {"job_id", "option"}
+        if (not isinstance(data, dict) or not {"job_id", "option"} <= data.keys() or set(data) - {"job_id", "option", "parent_id"}
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
             raise PlanError(400, "شناسه اجرا یا گزینه معتبر نیست.")
         with admit_study(self):
@@ -175,10 +175,21 @@ class PlanService:
             try:
                 brief = PlanBrief.model_validate_json((root / "brief.json").read_bytes())
                 snapshot = pack(root, job, brief, data["option"])
-                saved = self.archive.append("plan_revision", snapshot)
+                parent_id = data.get("parent_id")
+                if parent_id is not None:
+                    if not isinstance(parent_id, str) or not re.fullmatch(r"[0-9a-f]{32}", parent_id):
+                        raise ValueError("Invalid parent revision")
+                    parent = self.archive.read(parent_id)
+                    if parent is None or parent["kind"] != "plan_revision":
+                        raise ValueError("Parent revision not found")
+                    parent_job = parent["snapshot"]["job"]
+                    if (parent_job["job_record"]["project_id"] != job["job_record"]["project_id"]
+                            or parent_job.get("site_binding") != job.get("site_binding")):
+                        raise ValueError("Parent belongs to another project or site")
+                saved = self.archive.append("plan_revision", snapshot, parent_id=parent_id)
             except (ArchiveError, sqlite3.Error, ValueError, OSError, KeyError, TypeError) as error:
                 raise PlanError(400, "نسخه انتخابی یا شواهد ذخیره‌سازی معتبر نیست.") from error
-            return {"status": "SAVED", **saved}
+            return {"status": "SAVED", **saved, **self.archive.revision_links(saved["id"])}
 
     @study_errors
     def restore_plan(self, data):
@@ -239,7 +250,7 @@ class PlanService:
                             del self.site_refs[next(iter(self.site_refs))]
                     return {"job": copy.deepcopy(self.jobs[ident]), "brief": brief.model_dump(mode="json"),
                             "site_ref": ref, "selected": selected, "archive_id": saved["id"],
-                            "source_file_restored": False}
+                            "source_file_restored": False, **self.archive.revision_links(saved["id"])}
 
     @study_errors
     def allocate_program(self, data):
