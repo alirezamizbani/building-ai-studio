@@ -25,6 +25,7 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
 from gateway.plan_archive import pack, unpack
@@ -164,6 +165,13 @@ class PlanService:
 
     @study_errors
     def edit_divider(self, data):
+        return self._edit_plan(data, room_swap=False)
+
+    @study_errors
+    def edit_room_swap(self, data):
+        return self._edit_plan(data, room_swap=True)
+
+    def _edit_plan(self, data, *, room_swap):
         if (not isinstance(data, dict) or set(data) != {"job_id", "option", "command"}
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
             raise PlanError(400, "مشخصات ویرایش معتبر نیست.")
@@ -182,7 +190,7 @@ class PlanService:
                 check_plan_publication(base, parent_job["result"], brief)
                 parent = BuildingPlan.model_validate_json(
                     (base / f"option-{data['option']}/model.json").read_bytes())
-                command = DividerMove.model_validate(data["command"])
+                command = (RoomSwap if room_swap else DividerMove).model_validate(data["command"])
                 if parent.digest() != command.parent_digest:
                     raise PlanError(409, "نسخه والد تغییر کرده است؛ گزینه را دوباره انتخاب کنید.")
             except PlanError:
@@ -206,7 +214,7 @@ class PlanService:
                     job = {
                         "id": ident.hex,
                         "job_record": JobRecord(job_id=str(ident), project_id=brief.project.project_id,
-                                                job_kind="design.divider_edit", created_at=datetime.now(UTC),
+                                                job_kind="design.room_swap" if room_swap else "design.divider_edit", created_at=datetime.now(UTC),
                                                 max_agent_tasks=1, max_model_calls=0).model_dump(mode="json"),
                         "state": "QUEUED", "transitions": ["QUEUED"],
                         "site_binding": parent_job["site_binding"],
@@ -700,6 +708,7 @@ class PlanService:
                     "version_id": model.design_version.version_id,
                     "spatial_snapshot": project_plan(model).model_dump(mode="json"),
                     "editable_dividers": editable_dividers(model),
+                    "swappable_rooms": swappable_rooms(model),
                 }
             )
         history = {"status": "DEFERRED", "interactive_edit": "DEFERRED"}
@@ -734,7 +743,7 @@ class PlanService:
             raise PlanError(409, "خروجی Job هنوز آماده نیست.")
         allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
         allowed.update(f for o in job["options"] for f in o["files"])
-        if job.get("result", {}).get("mission") == "DIVIDER-EDIT-01":
+        if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"}:
             allowed.update({"edit-parent.json", "edit-evidence.json"})
         if job["history"]["status"] == "AVAILABLE":
             allowed.update({"diff.json", "changeset.json", "edited-brief.json"})
