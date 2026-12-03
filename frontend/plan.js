@@ -6,6 +6,7 @@ let template, csrf, polling = false, programBusy=false, programMode=false, progr
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 let activeJobId=null, resumePending=false, activeElementOption=null, activeSelectedJob=null;
 let revisionBusy=false, savedRevision=null;
+let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
 function updateGenerate(){
  $("generate").disabled=!template||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
  syncProgramSite();
@@ -20,7 +21,7 @@ function updateGenerate(){
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").textContent=siteMode==="bound"?"طراحی روی زمین تأییدشده":"تولید پلان مستقل";
  $("design-gate").textContent=siteMode==="pending"?"ابتدا مرز زمین را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":siteMode==="bound"?"ابعاد فایل قفل شده‌اند؛ ورودی جنوب را مشخص کنید.":"";
- resultContext();
+ resultContext();assistantControls();
 }
 function text(tag, content) { const el=document.createElement(tag);el.textContent=content;return el; }
 async function api(path, options={}) {
@@ -178,6 +179,7 @@ $("site-overlay-toggle").addEventListener("click",()=>{
 function focusOption(job,option){
  renderElementSelection(option);
  activeSelectedJob=job;resultContext();
+ $("assistant-target").value="model";assistantControls();
  setSiteOverlay(job.site_binding||null);
  selectedPlan=true;
  $("focused-title").textContent=`پلان منتخب · گزینه ${option.option}`+(job.site_binding?` · زمین ${job.site_binding.filename} · ${job.site_binding.width_m} × ${job.site_binding.length_m} m`:" · طراحی مستقل");
@@ -190,7 +192,7 @@ function focusOption(job,option){
 refreshCanvas();
 
 function clearElementSelection(){
- activeSelectedJob=null;activeElementOption=null;$("swap-inspector").hidden=true;$("swap-target").replaceChildren();$("swap-submit").disabled=true;$("swap-status").textContent="";$("swap-issues").replaceChildren();$("divider-inspector").hidden=true;$("divider-select").replaceChildren();$("divider-submit").disabled=true;$("divider-status").textContent="";$("divider-issues").replaceChildren();$("save-revision").disabled=true;$("revision-status").textContent="";$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
+ activeSelectedJob=null;activeElementOption=null;$("assistant-target").value="brief";$("assistant-target-label").hidden=true;$("assistant-model-context").hidden=true;if(assistantProposal?.isTool)clearProposal();$("swap-inspector").hidden=true;$("swap-target").replaceChildren();$("swap-submit").disabled=true;$("swap-status").textContent="";$("swap-issues").replaceChildren();$("divider-inspector").hidden=true;$("divider-select").replaceChildren();$("divider-submit").disabled=true;$("divider-status").textContent="";$("divider-issues").replaceChildren();$("save-revision").disabled=true;$("revision-status").textContent="";$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
  $("element-inspector").hidden=true;$("element-select").replaceChildren();$("element-properties").replaceChildren();$("element-context").textContent="";$("element-edit").disabled=true;
 }
 function renderElementSelection(option){
@@ -258,7 +260,7 @@ function showElementProperties(){
  const room=activeElementOption.rooms.find(r=>r.role===node.source_key),root=$("element-properties");root.replaceChildren();
  if(room)for(const [label,value] of [["نام",labels[room.role]||room.label],["مساحت خالص",room.area_m2+" m²"],["ابعاد",room.width_m+" × "+room.length_m+" m"]])root.append(text("dt",label),text("dd",value));
  for(const polygon of $("space-overlay").children)polygon.classList.toggle("selected",polygon.dataset.nodeId===id);
- renderSwapTargets(id);resultContext();
+ renderSwapTargets(id);resultContext();assistantControls();
 }
 function renderSwapTargets(id){
  const option=activeElementOption;
@@ -591,9 +593,15 @@ function currentDraft(){
  for(const rule of draft.spaces)for(const field of fields)rule[field]=$(`${rule.role}-${field}`).value;
  return draft;
 }
-let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[];
+function activeModelAvailable(){return !programMode&&resultAvailable&&activeSelectedJob&&activeElementOption&&submittedDraft&&draftSignature()===submittedDraft;}
 function assistantControls(){
- $("assistant-send").disabled=!assistantReady||assistantBusy||!template;
+ const modelAvailable=Boolean(activeModelAvailable());
+ $("assistant-target-label").hidden=!modelAvailable;
+ if(!modelAvailable)$("assistant-target").value="brief";
+ const edit=modelAvailable&&$("assistant-target").value==="model";
+ $("assistant-model-context").hidden=!edit;
+ $("assistant-model-context").textContent=edit?(assistantReady?"مدل فعال · تغییر هندسه با کنترل مستقل؛ مقدار تغییر را دقیق بگویید.":"مدل محلی آماده نیست؛ دستور صریح «جای خواب A و خواب B را عوض کن» قابل استفاده است."):"";
+ $("assistant-send").disabled=(!assistantReady&&!edit)||assistantBusy||!template||polling||resumePending||programBusy||uploadBusy;
  $("assistant-message").disabled=false;$("assistant-scope").hidden=!programMode;
  $("assistant-recheck").disabled=assistantBusy;
 }
@@ -611,15 +619,37 @@ function chatLine(role,value){
  conversation.push(value.slice(0,2000));conversation=conversation.slice(-6);
 }
 function clearProposal(){assistantProposal=null;$("assistant-proposal").hidden=true;$("assistant-changes").replaceChildren();}
+$("assistant-target").addEventListener("change",()=>{clearProposal();assistantControls();});
 $("assistant-recheck").addEventListener("click",checkAssistant);
 $("assistant-dismiss").addEventListener("click",clearProposal);
 $("assistant-form").addEventListener("submit",async event=>{
- event.preventDefault();if(!assistantReady||assistantBusy||!template)return;
+ event.preventDefault();if($("assistant-send").disabled||assistantBusy||!template)return;
  const message=$("assistant-message").value.trim();if(!message)return;
- clearProposal();const isProgram=programMode,before=isProgram?readProgramDraft():currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,programRev=programRevision,history=conversation.slice();
+ clearProposal();const isProgram=programMode,isTool=Boolean(activeModelAvailable())&&$("assistant-target").value==="model",before=isProgram?readProgramDraft():currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,programRev=programRevision,history=conversation.slice();
+ const parent=isTool?activeSelectedJob:null,option=isTool?activeElementOption:null,selected=isTool?$("element-select").value:null,signature=submittedDraft;
  chatLine("user",message);$("assistant-message").value="";assistantBusy=true;assistantControls();
- $("assistant-status").textContent="در حال فهم خواسته با Qwen محلی…";
+ $("assistant-status").textContent=isTool?"در حال تشخیص هدف و آزمایش ابزار طراحی…":"در حال فهم خواسته با Qwen محلی…";
  try{
+  if(isTool){
+   const context={job_id:parent.id,option:option.option,parent_digest:option.spatial_snapshot.source_digest};
+   const result=await api("/plan/assistant/tools/propose",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,history,...context,selected_space_id:selected||null}),signal:AbortSignal.timeout(100000)});
+   if(activeSelectedJob!==parent||activeElementOption!==option||!activeModelAvailable()||submittedDraft!==signature||$("assistant-target").value!=="model"||$("element-select").value!==selected){
+    chatLine("assistant","مدل یا انتخاب تغییر کرده است؛ پیشنهاد جدید بگیرید.");return;
+   }
+   for(const question of result.questions)chatLine("assistant",question);
+   if(result.proposal){
+    const p=result.proposal;
+    assistantProposal={isTool:true,result,context,parent,option,signature,selected};
+    const tool=p.tool==="ROOM_SWAP"?"جابه‌جایی موقعیت دو فضا":"جابه‌جایی دیوار داخلی";
+    chatLine("assistant",tool+" در پیش‌بررسی هندسی معتبر بود؛ هنوز تغییری منتشر نشده است.");
+    $("assistant-changes").append(text("li",tool));
+    if(p.tool==="DIVIDER_MOVE")$("assistant-changes").append(text("li","تغییر مساحت درخواستی: "+p.intent.delta_area_m2+" m²؛ حرکت دیوار: "+p.command.delta_m+" m"));
+    for(const c of p.changes)$("assistant-changes").append(text("li",(labels[c.role]||c.role)+" · "+c.before_area_m2+" → "+c.after_area_m2+" m²"));
+    $("assistant-apply").textContent="تأیید و اجرای ابزار";$("assistant-proposal").hidden=false;
+   }
+   $("assistant-status").textContent=result.origin==="EXPLICIT_COMMAND"?"دستور صریح پردازش شد؛ بدون فراخوانی مدل":"Qwen محلی · هدف ساختاریافته بررسی شد";
+   return;
+  }
   const result=await api(isProgram?"/plan/program/assistant":"/plan/assistant",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({message,draft:before,site_mode:mode,history}),signal:AbortSignal.timeout(100000)});
   chatLine("assistant",result.reply);
   for(const question of result.questions)chatLine("assistant",question);
@@ -646,9 +676,22 @@ $("assistant-form").addEventListener("submit",async event=>{
  }catch(error){chatLine("assistant",error.message);$("assistant-status").textContent="پاسخ مدل دریافت نشد؛ تغییری اعمال نشد.";}
  finally{assistantBusy=false;assistantControls();}
 });
-$("assistant-apply").addEventListener("click",()=>{
+$("assistant-apply").addEventListener("click",async()=>{
  if(!assistantProposal||polling||resumePending||programBusy||uploadBusy)return;
- const {result,before,mode,ref,revision,isProgram,programRev}=assistantProposal;
+ const {result,before,mode,ref,revision,isProgram,programRev,isTool}=assistantProposal;
+ if(isTool){
+  const {context,parent,option,signature,selected}=assistantProposal;
+  if(!activeModelAvailable()||activeSelectedJob!==parent||activeElementOption!==option||submittedDraft!==signature||$("element-select").value!==selected||$("assistant-target").value!=="model"){clearProposal();chatLine("assistant","مدل فعال تغییر کرده؛ پیشنهاد تازه بگیرید.");return;}
+  clearProposal();programBusy=true;updateGenerate();$("assistant-status").textContent="در حال اجرای ابزار و بازخوانی مستقل…";
+  try{
+   const applied=await api("/plan/assistant/tools/apply",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({proposal_id:result.proposal.id,...context})});
+   if(applied.status!=="EDIT_ACCEPTED"||applied.job.publication?.status!=="PASS"){chatLine("assistant","تغییر پذیرفته نشد؛ نسخه والد حفظ شد.");return;}
+   if(activeSelectedJob!==parent||activeElementOption!==option||draftSignature()!==signature){chatLine("assistant","نسخه فرزند پذیرفته شد اما انتخاب تغییر کرده است؛ شناسه اجرا "+applied.job.id);return;}
+   clearResults();submittedDraft=signature;show(applied.job);chatLine("assistant","ابزار اجرا شد؛ نسخه جدید پس از کنترل مستقل هندسه و DXF در محیط طراحی نمایش داده شد.");
+   $("assistant-status").textContent="ابزار واقعی اجرا شد";
+  }catch(error){chatLine("assistant",error.message);$("assistant-status").textContent="انتشار تغییر تأیید نشد.";}finally{programBusy=false;updateGenerate();}
+  return;
+ }
  if(isProgram){
   if(!programMode||mode!==siteMode||ref!==siteRef||revision!==inputRevision||programRev!==programRevision||before!==JSON.stringify(readProgramDraft())){clearProposal();chatLine("assistant","برنامه تغییر کرده؛ پیشنهاد تازه بگیرید.");return;}
   applyProgramDraft(result.proposal);clearProposal();chatLine("assistant","برنامه به فرم منتقل شد؛ قبل از اجرای تخصیص مرور کنید.");return;
