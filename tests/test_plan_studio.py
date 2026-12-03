@@ -117,6 +117,9 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
     assert record.status == "COMPLETED" and record.max_model_calls == 0
     assert record.job_id.replace("-", "") == job["id"]
     assert job["result"]["status"] == "LOCAL_GEOMETRY_PASS"
+    assert job["publication"]["status"] == "PASS"
+    assert job["publication"]["accepted_count"] == 3
+    assert job["publication"]["problem_hash"] == job["result"]["strategy"]["problem_hash"]
     assert len(job["options"]) == 3
     assert job["result"]["three_options_acceptance"] == "PASS"
     limits = job["limits"]
@@ -644,3 +647,52 @@ def test_publication_gate_rejects_tampered_worker_evidence():
     corrupted["results"][0]["floors"][0]["counts"]["room"] = 0
     with pytest.raises(ValueError):
         check_publication(typed, corrupted)
+
+
+def test_publication_gate_rejects_tampered_plan_artifacts(server):
+    from copy import deepcopy
+
+    from building_ai.building_model.brief import PlanBrief
+    from gateway.plan_publication import check_plan_publication
+
+    brief = PlanBrief.model_validate(payload(server))
+    status, start = submit(server, brief.model_dump(mode="json"))
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    root = server.plan_service.root / job["id"] / "product"
+    report = job["result"]
+    assert check_plan_publication(root, report, brief)["accepted_count"] == 3
+
+    forged = deepcopy(report)
+    forged["accepted_plan_count"] += 1
+    with pytest.raises(ValueError, match="count"):
+        check_plan_publication(root, forged, brief)
+    forged = deepcopy(report)
+    forged["options"][0]["verification"]["model_digest"] = "0" * 64
+    with pytest.raises(ValueError, match="subject"):
+        check_plan_publication(root, forged, brief)
+    svg = root / "option-1/plan.svg"
+    original = svg.read_bytes()
+    try:
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        with pytest.raises(ValueError, match="preview"):
+            check_plan_publication(root, report, brief)
+    finally:
+        svg.write_bytes(original)
+
+
+def test_gateway_denies_publication_when_independent_readback_fails(server, monkeypatch):
+    from gateway import plan_service
+
+    def reject(*args):
+        raise ValueError("injected independent rejection")
+
+    monkeypatch.setattr(plan_service, "check_plan_publication", reject)
+    status, start = submit(server, payload(server))
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "FAILED"
+    assert job["options"] == []
+    assert "بازخوانی مستقل" in job["error"]
+    assert request(server, "GET", f"/plan/jobs/{start['id']}/files/option-1/plan.dxf")[0] == 409
