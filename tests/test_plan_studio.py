@@ -893,3 +893,116 @@ def test_room_position_swap_real_api_and_replay(server, tmp_path):
     assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
     assert publication["status"] == "PASS"
     assert BuildingPlan.model_validate_json((tmp_path / "restored-swap/option-1/model.json").read_bytes()) == child
+
+
+def test_design_tool_proposal_is_bound_to_verified_model_and_single_use(server):
+    code, start = submit(server, payload(server))
+    assert code == 202
+    parent = terminal(server, start["id"])
+    assert parent["state"] == "COMPLETED"
+    option = parent["options"][0]
+    snap = option["spatial_snapshot"]
+    space = next(s for s in snap["levels"][0]["spaces"] if s["source_key"] == "bedroom_a")
+    context = {"job_id": parent["id"], "option": option["option"], "parent_digest": snap["source_digest"]}
+    data = {"message": "جای خواب A و خواب B را عوض کن", "history": [],
+            "selected_space_id": space["node_id"], **context}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data))[0] == 403
+    forged = {**data, "selected_space_id": "not-in-plan"}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(forged), headers(server))[0] == 400
+    stale = {**data, "parent_digest": "0"*64}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(stale), headers(server))[0] == 409
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposed = json.loads(raw)
+    assert proposed["status"] == "TOOL_PROPOSED"
+    assert proposed["origin"] == "EXPLICIT_COMMAND"
+    p = proposed["proposal"]
+    assert p["tool"] == "ROOM_SWAP"
+    assert p["preview_scope"] == "GEOMETRY_PASS_NOT_PUBLISHED"
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": p["id"], **context}
+    forged = {**apply, "option": 999}
+    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(forged), headers(server))[0] == 409
+    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply))[0] == 403
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    edited = json.loads(raw)
+    assert edited["status"] == "EDIT_ACCEPTED"
+    assert edited["job"]["parent_job_id"] == parent["id"]
+    assert edited["job"]["publication"]["status"] == "PASS"
+    assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == p["preview_child_digest"]
+    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))[0] == 409
+    assert len(server.plan_service.jobs) == 2
+
+
+def test_local_model_intent_uses_real_divider_operator_not_model_coordinates(server, monkeypatch):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import DividerMove, move_divider
+    from gateway import architect_assistant
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    witness = None
+    for option in parent_job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        for divider in option["editable_dividers"]:
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=divider["wall_id"], delta_m=delta)
+                child, _ = move_divider(parent, brief, command)
+                if child is not None:
+                    role = divider["low_role"]
+                    old = next(s for s in parent.floor.spaces if s.role == role)
+                    new = next(s for s in child.floor.spaces if s.role == role)
+                    witness = (option, role, old.element.element_id, new.area_m2() - old.area_m2())
+                    break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None
+    option, role, selected, delta_area = witness
+    intent = {"kind": "resize", "role": role, "delta_area_m2": str(delta_area)}
+    response = {"questions": [], "intent": intent}
+
+    def fake(path, body=None, timeout=5):
+        if path == "/api/tags":
+            return {"models": [{"name": "qwen3:8b"}]}
+        assert body["model"] == "qwen3:8b"
+        assert '"selected": true' in body["prompt"]
+        return {"model": "qwen3:8b", "done": True, "response": json.dumps(response)}
+
+    monkeypatch.setattr(architect_assistant, "ollama", fake)
+    context = {"job_id": parent_job["id"], "option": option["option"],
+               "parent_digest": option["spatial_snapshot"]["source_digest"]}
+    data = {"message": "مساحت فضای منتخب را به مقدار مشخص تغییر بده", "history": [],
+            "selected_space_id": selected, **context}
+    response["questions"] = ["مقدار دقیق؟"]
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "CLARIFY"
+    response["questions"] = []
+    response["intent"] = {**intent, "wall_id": "fabricated"}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))[0] == 502
+    response["intent"] = intent
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["origin"] == "LOCAL_MODEL"
+    assert result["status"] == "TOOL_PROPOSED"
+    proposal = result["proposal"]
+    assert proposal["tool"] == "DIVIDER_MOVE"
+    assert proposal["command"]["wall_id"] in {w["wall_id"] for w in option["editable_dividers"]}
+    changed = next(c for c in proposal["changes"] if c["role"] == role)
+    assert Decimal(changed["delta_area_m2"]) == delta_area
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": proposal["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    edited = json.loads(raw)
+    assert edited["status"] == "EDIT_ACCEPTED"
+    assert edited["job"]["publication"]["status"] == "PASS"
+    assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == proposal["preview_child_digest"]
