@@ -154,6 +154,36 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator('#versions').isVisible(),false);
   assert.equal((await page.request.get(base+'/plan/jobs/'+start.id+'/files/version-2/model.json')).status(),404);
   await page.locator('#engineering-inspector').screenshot({path:path.join(out,'03-version-diff.png')});
+  const storage=await (await page.request.get(base+"/plan/studies")).json();
+  let savedRevisionCheck="STORE_DISABLED";
+  if(storage.status==="READY"){
+   // Explicit save of two selections, then actual persisted parent/child restoration.
+   async function saveSelected(){
+    const pending=page.waitForResponse(r=>r.url()===base+"/plan/revisions/save"&&r.request().method()==="POST");
+    await page.locator("#save-revision").click();const response=await pending;
+    assert.equal(response.status(),201);const data=await response.json();
+    await page.locator("#revision-status").filter({hasText:"ذخیره شدند"}).waitFor();
+    return data;
+   }
+   const parent=await saveSelected();
+   await page.locator('[data-focus-option="3"]').click();
+   const child=await saveSelected();assert.equal(child.parent_id,parent.id);
+   await page.locator("#study-history summary").click();
+   async function reopen(button,id,selected){
+    const pending=page.waitForResponse(r=>r.url()===base+"/plan/revisions/restore"&&r.request().method()==="POST");
+    await page.locator(button).click();const response=await pending;assert.equal(response.status(),200);
+    const restored=await response.json();assert.equal(restored.archive_id,id);assert.equal(restored.selected,selected);
+    await page.locator("#revision-status").filter({hasText:"بدون تولید مجدد باز شد"}).waitFor();
+    assert.equal(await page.locator(`[data-focus-option="${selected}"]`).getAttribute("aria-pressed"),"true");
+    assert.equal(restored.job.id,job.id);
+   }
+   await reopen("#revision-undo",parent.id,2);
+   await reopen("#revision-redo",child.id,3);
+   await page.locator("#study-history summary").click();
+   savedRevisionCheck="PASS";
+  }
+  if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1")assert.equal(savedRevisionCheck,"PASS");
+
   await page.locator('#living-target_area_m2').fill('99');
   const bad=await run();assert.equal(bad.status(),400);
   await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();
@@ -329,7 +359,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
