@@ -371,6 +371,55 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
    snap.levels[0].spaces.find(n=>n.source_key==="bedroom_a").polygon,StudioSpatialView.frame(snap,1).boundary),afterSwap));
   await fs.writeFile(path.join(out,"room-swap.json"),JSON.stringify(swapped,null,2));
   await page.screenshot({path:path.join(out,"07c-room-swap.png"),fullPage:true});
+  // Both CI platforms enable the durable store and reclaimed one inactive slot.
+  // Use the known real divider and reverse its movement after swapping rooms back.
+  let compoundCheck="STORE_DISABLED";
+  if(savedArchiveId){
+   const divider=beforeSwap.editable_dividers.find(w=>w.wall_id===acceptedEdit.evidence.command.wall_id);
+   assert.ok(divider);
+   const role=divider.low_role;
+   const node=spacesBefore.find(n=>n.source_key===role);
+   const orthogonal=divider.axis==="x"?"y":"x";
+   const coords=node.polygon.vertices.map(p=>Number(p[orthogonal]));
+   const deltaArea=-Number(acceptedEdit.evidence.command.delta_m)*(Math.max(...coords)-Math.min(...coords));
+   const roles={living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
+   const command="جای خواب A و خواب B را عوض کن؛ سپس مساحت "+roles[role]+" را "+Math.abs(deltaArea).toFixed(4)+" مترمربع "+(deltaArea>0?"افزایش":"کاهش")+" بده";
+   await page.locator("#assistant-target").selectOption("model");
+   await page.locator("#assistant-message").fill(command);
+   const proposalResponse=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/propose"&&r.request().method()==="POST");
+   await page.locator("#assistant-send").click();
+   const reply=await proposalResponse;assert.equal(reply.status(),200);
+   const compound=await reply.json();
+   assert.equal(compound.status,"TOOL_PROPOSED",JSON.stringify(compound));
+   assert.equal(compound.origin,"EXPLICIT_COMMAND");
+   assert.equal(compound.proposal.tool,"EDIT_SEQUENCE");
+   assert.deepEqual(compound.proposal.command.steps.map(x=>x.tool),["ROOM_SWAP","DIVIDER_MOVE"]);
+   assert.equal(compound.proposal.parent_digest,afterSwap.source_digest);
+   await page.locator("#assistant-apply").waitFor({state:"visible"});
+   assert.match(await page.locator("#assistant-changes").innerText(),/زنجیره 2 عملیات/);
+   await page.locator("#tool-preview-overlay").waitFor({state:"visible"});
+   await page.screenshot({path:path.join(out,"07d-sequence-preview.png"),fullPage:true});
+   const pending=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/apply"&&r.request().method()==="POST");
+   await page.locator("#assistant-apply").click();const response=await pending;
+   assert.equal(response.status(),200);const published=await response.json();
+   assert.equal(published.status,"EDIT_ACCEPTED");
+   assert.equal(published.job.result.mission,"EDIT-SEQUENCE-01");
+   assert.equal(published.job.parent_job_id,swapped.job.id);
+   assert.equal(published.job.publication.status,"PASS");
+   assert.equal(published.operation.state,"COMMITTED");
+   assert.deepEqual(published.job.options[0].spatial_snapshot,compound.proposal.preview_snapshot);
+   assert.equal(published.evidence.steps.length,2);
+   assert.equal(published.evidence.steps[0].evidence.child_digest,published.evidence.steps[1].evidence.parent_digest);
+   await page.locator("#focused-image").waitFor({state:"visible"});
+   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan.svg`,published.job.id);
+   assert.equal(await page.locator("#tool-preview-overlay").isVisible(),false);
+   await fs.writeFile(path.join(out,"assistant-sequence-proposal.json"),JSON.stringify(compound,null,2));
+   await fs.writeFile(path.join(out,"assistant-sequence.json"),JSON.stringify(published,null,2));
+   await page.screenshot({path:path.join(out,"07e-sequence-result.png"),fullPage:true});
+   compoundCheck="PASS";
+  }
+  if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1")assert.equal(compoundCheck,"PASS");
+
 
 
   assert.deepEqual(errors,[]);
@@ -481,7 +530,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",assistant_atomic_sequence:compoundCheck,polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
