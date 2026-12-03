@@ -47,6 +47,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator("#reselect-file").isEnabled(),true);
   await page.locator("#manual-design").click();
   assert.equal(await page.locator("#generate").isEnabled(),true);
+  await page.locator('#strategy-settings summary').click();
   await page.locator('#layout-strategy').selectOption('GRAPH_SEARCH');
   const graphResponse=await run();assert.equal(graphResponse.status(),202);
   const graphStart=await graphResponse.json();
@@ -94,6 +95,19 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   for(const img of await page.locator('.plan-card img').all()){await img.waitFor({state:'visible'});assert.ok(await img.evaluate(i=>i.complete&&i.naturalWidth>0));}
   const job=await (await page.request.get(base+'/plan/jobs/'+start.id)).json();
   assert.equal(job.options.length,3);
+  assert.equal(job.publication.status,"PASS");
+  assert.equal(job.publication.accepted_count,3);
+  assert.match(await page.locator("#publication-status").textContent(),/بازخوانی مستقل سرور موفق/);
+  const elements=job.options[0].spatial_snapshot.levels[0].spaces;
+  assert.equal(await page.locator("#space-overlay .space-hit").count(),elements.length);
+  const living=elements.find(n=>n.source_key==="living");
+  await page.locator("#element-select").selectOption(living.node_id);
+  assert.match(await page.locator("#element-properties").innerText(),/پذیرایی/);
+  assert.equal(await page.locator("#space-overlay .selected").getAttribute("data-node-id"),living.node_id);
+  await page.locator("#element-edit").click();
+  assert.equal(await page.evaluate(()=>document.activeElement.id),"living-target_area_m2");
+  assert.equal(await page.locator("#element-edit").isEnabled(),true);
+
   assert.equal(job.result.strategy.policy,'BASELINE');
   assert.equal(await page.locator('#strategy-evidence').isVisible(),true);
   assert.equal(job.result.quality_review.metrics.length,3);
@@ -101,6 +115,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator("#result-context").getAttribute("data-stale"),"false");
   await page.locator("#living-target_area_m2").fill("25");
   assert.equal(await page.locator("#result-context").getAttribute("data-stale"),"true");
+  assert.equal(await page.locator("#element-edit").isDisabled(),true);
   await page.locator("#living-target_area_m2").fill("24");
   assert.equal(await page.locator("#result-context").getAttribute("data-stale"),"false");
   assert.equal(await page.locator("#diagnostics").isVisible(),true);
@@ -146,12 +161,25 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(await page.locator("#decision-overview").isVisible(),false);
   await page.screenshot({path:path.join(out,'04-invalid-brief.png'),fullPage:true});
   await page.locator('#living-target_area_m2').fill('24');await page.locator('#budget').fill('0.000000001');
+  // Simulate one interrupted status read, then resume the same real job.
+  let interrupted=false;
+  await page.route(/\/plan\/jobs\/[0-9a-f]{32}$/,async route=>{
+   if(!interrupted&&route.request().method()==="GET"){interrupted=true;await route.abort();}else await route.continue();
+  });
   const unknownStart=await (await run()).json();
+  await page.locator("#resume-job").waitFor({state:"visible"});
+  assert.equal(await page.locator("#generate").isDisabled(),true);
+  assert.equal(await page.locator("#mode-program").isDisabled(),true);
+  await page.locator("#resume-job").click();
+  await page.unroute(/\/plan\/jobs\/[0-9a-f]{32}$/);
+
   await page.locator('#job-status').filter({hasText:'NO_SOLUTION · UNKNOWN'}).waitFor({timeout:90000});
   assert.equal(await page.locator('.plan-card').count(),0);
   await page.locator("#diagnostics summary").click();
   assert.match(await page.locator("#diagnostic-content").innerText(),/ناممکن بودن اثبات نشده/);
   const unknownJob=await (await page.request.get(base+'/plan/jobs/'+unknownStart.id)).json();
+  assert.equal(unknownJob.id,unknownStart.id);
+  assert.equal(await page.locator("#resume-job").isVisible(),false);
   assert.ok(unknownJob.result.options.every(x=>x.decision.action==="NEXT_BOUNDED_HYPOTHESIS"));
   assert.equal(await page.locator("#strategy-attempts [data-action=NEXT_BOUNDED_HYPOTHESIS][data-verdict=NOT_RUN]").count(),unknownJob.result.options.length);
   assert.deepEqual(await page.locator("#decision-counts dd").allTextContents(),["0","0","0",String(unknownJob.result.options.length)]);
@@ -301,7 +329,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
