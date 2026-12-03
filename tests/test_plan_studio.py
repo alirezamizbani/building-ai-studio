@@ -1218,3 +1218,42 @@ def test_joint_area_goals_require_every_final_tolerance(server):
     assert outcome["job"]["publication"]["status"] == "PASS"
     assert outcome["job"]["options"][0]["spatial_snapshot"] == proposal["preview_snapshot"]
     assert len(server.plan_service.jobs) == 2
+
+
+def test_compound_search_backtracks_when_first_branch_is_blocked(monkeypatch):
+    """Controlled search-logic fixture; actual geometry is covered by API tests."""
+    from types import SimpleNamespace
+
+    from gateway import design_tool_assistant as assistant
+
+    def model(name):
+        return SimpleNamespace(floor=SimpleNamespace(model_dump_json=lambda: name), digest=lambda: name)
+
+    root, blocked, alternative, final = map(model, ("root", "blocked", "alternative", "final"))
+    first = assistant.ResizeIntent(kind="resize", role="bedroom_a", delta_area_m2="1")
+    second = assistant.ResizeIntent(kind="resize", role="bedroom_b", delta_area_m2="-1")
+    sequence = assistant.SequenceIntent(kind="sequence", steps=(first, second))
+    branches = {
+        ("root", "bedroom_a"): [("DIVIDER_MOVE", "first-choice", blocked, {}),
+                                ("DIVIDER_MOVE", "alternative", alternative, {})],
+        ("blocked", "bedroom_b"): [],
+        ("alternative", "bedroom_b"): [("DIVIDER_MOVE", "finish", final, {})],
+    }
+
+    def candidates(parent, _brief, intent, limit):
+        result = branches[(parent.digest(), intent.role)]
+        assert limit > 0
+        return result, max(1, len(result))
+
+    def finish(_parent, _brief, path):
+        assert [step[1] for step in path] == ["alternative", "finish"]
+        return "EDIT_SEQUENCE", "verified-chain-fixture", path[-1][2], {}
+
+    monkeypatch.setattr(assistant, "primitive_candidates", candidates)
+    monkeypatch.setattr(assistant, "_finish_chain", finish)
+    result = assistant.search_compound(root, None, sequence)
+    assert result[2] is final
+    assert result[3]["search"]["dead_ends"] == 1
+    assert result[3]["search"]["alternatives_explored"] == 1
+    assert result[3]["search"]["attempted"] == 4
+    assert result[3]["planning"][0]["chosen_child_digest"] == "alternative"
