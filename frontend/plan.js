@@ -47,8 +47,10 @@ function resultContext(){
  if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
-$("plan-form").addEventListener("input",resultContext);
-$("plan-form").addEventListener("change",resultContext);
+for(const event of ["input","change"])$("plan-form").addEventListener(event,()=>{
+ resultContext();assistantControls();
+ if(assistantProposal?.isTool&&!activeModelAvailable())clearProposal();
+});
 for(const id of ["width","length"])$(id).addEventListener("change",updateGenerate);
 function show(job){
  markStage(["QUEUED","RUNNING"].includes(job.state)?"search":["COMPLETED","NO_SOLUTION"].includes(job.state)?"verify":"input");
@@ -627,7 +629,7 @@ $("assistant-form").addEventListener("submit",async event=>{
  const message=$("assistant-message").value.trim();if(!message)return;
  clearProposal();const isProgram=programMode,isTool=Boolean(activeModelAvailable())&&$("assistant-target").value==="model",before=isProgram?readProgramDraft():currentDraft(),mode=siteMode,ref=siteRef,revision=inputRevision,programRev=programRevision,history=conversation.slice();
  const parent=isTool?activeSelectedJob:null,option=isTool?activeElementOption:null,selected=isTool?$("element-select").value:null,signature=submittedDraft;
- chatLine("user",message);$("assistant-message").value="";assistantBusy=true;assistantControls();
+ chatLine("user",message);$("assistant-message").value="";assistantBusy=true;if(isTool){programBusy=true;updateGenerate();}else assistantControls();
  $("assistant-status").textContent=isTool?"در حال تشخیص هدف و آزمایش ابزار طراحی…":"در حال فهم خواسته با Qwen محلی…";
  try{
   if(isTool){
@@ -674,7 +676,7 @@ $("assistant-form").addEventListener("submit",async event=>{
   }
   $("assistant-status").textContent="Qwen3:8b · پاسخ واقعی دریافت شد";
  }catch(error){chatLine("assistant",error.message);$("assistant-status").textContent="پاسخ مدل دریافت نشد؛ تغییری اعمال نشد.";}
- finally{assistantBusy=false;assistantControls();}
+ finally{assistantBusy=false;if(isTool){programBusy=false;updateGenerate();}else assistantControls();}
 });
 $("assistant-apply").addEventListener("click",async()=>{
  if(!assistantProposal||polling||resumePending||programBusy||uploadBusy)return;
