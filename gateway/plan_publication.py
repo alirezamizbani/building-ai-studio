@@ -29,18 +29,22 @@ def check_plan_publication(root: Path, result, brief: PlanBrief):
     from building_ai.design.layout_strategy import select_layout_strategy
 
     expected_child = None
-    if result.get("mission") == "DIVIDER-EDIT-01":
+    if result.get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"}:
+        from building_ai.design.room_swap import RoomSwap, swap_rooms
         from building_ai.design.wall_edit import DividerMove, move_divider
         from building_ai.design.wall_edit_job import edit_strategy
 
         parent = BuildingPlan.model_validate_json((root / "edit-parent.json").read_bytes())
         evidence = _read(root / "edit-evidence.json")
-        expected_child, expected_evidence = move_divider(
-            parent, brief, DividerMove.model_validate(evidence["command"])
+        is_swap = result["mission"] == "ROOM-SWAP-01"
+        command_type = RoomSwap if is_swap else DividerMove
+        operation = swap_rooms if is_swap else move_divider
+        expected_child, expected_evidence = operation(
+            parent, brief, command_type.model_validate(evidence["command"])
         )
         if expected_child is None or expected_evidence != evidence or result.get("edit") != evidence:
             raise ValueError("Divider edit replay or lineage mismatch")
-        strategy = edit_strategy(parent)
+        strategy = edit_strategy(parent, room_swap=is_swap)
     else:
         if result.get("mission") != "MVP-PLAN-01":
             raise ValueError("Unsupported plan publication profile")
