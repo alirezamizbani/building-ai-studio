@@ -47,7 +47,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/plan-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/plan-browser/node_modules/playwright-core"
-          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8766 > studio-evidence/server.stdout 2> studio-evidence/server.stderr &
+          export STUDIO_REQUIRE_REVISION_STORE=1
+          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8766 --project-store "$RUNNER_TEMP/studio-revisions.sqlite3" > studio-evidence/server.stdout 2> studio-evidence/server.stderr &
           studio_pid=$!
           trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8766/plan/ > /dev/null
