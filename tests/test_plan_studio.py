@@ -1050,7 +1050,10 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
     )
     from gateway.design_tool_assistant import LABELS
     from gateway.plan_archive import pack, unpack
+    from gateway.study_archive import StudyArchive
 
+    store = tmp_path / "tool-experience.sqlite3"
+    server.plan_service.archive = StudyArchive(store)
     brief = PlanBrief.model_validate(payload(server))
     code, start = submit(server, brief.model_dump(mode="json"))
     assert code == 202
@@ -1107,6 +1110,9 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
     assert p["command"]["steps"][0]["command"] == swap.model_dump(mode="json")
     assert p["command"]["steps"][1]["command"]["parent_digest"] == middle.digest()
     assert len(p["planning"]) == 2
+    assert p["search"]["policy"] == "local_edit_search_v2"
+    assert 0 < p["search"]["attempted"] <= p["search"]["trial_limit"] == 48
+    assert p["experience"] == "NEW_SEARCH"
     assert p["preview_snapshot"]["problem_hash"] == parent.brief_sha256
     assert len(server.plan_service.jobs) == 1
     command = EditSequence.model_validate(p["command"])
@@ -1123,6 +1129,15 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
     outcome = json.loads(raw)
     assert outcome["status"] == "EDIT_ACCEPTED"
     assert outcome["operation"]["state"] == "COMMITTED"
+    assert outcome["experience_storage"] == "STORED"
+    server.plan_service.archive = StudyArchive(store)
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    remembered = json.loads(raw)["proposal"]
+    assert remembered["experience"] == "EXACT_CASE_REVALIDATED"
+    assert remembered["preview_child_digest"] == p["preview_child_digest"]
+    assert remembered["id"] != p["id"]
+    assert remembered["command"] == p["command"]
     assert outcome["evidence"] == evidence
     child_job = outcome["job"]
     assert child_job["result"]["mission"] == "EDIT-SEQUENCE-01"
@@ -1137,3 +1152,69 @@ def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
     assert BuildingPlan.model_validate_json((tmp_path / "restored-sequence/option-1/model.json").read_bytes()) == expected
     assert BuildingPlan.model_validate_json(request(
         server, "GET", f"/plan/jobs/{job['id']}/files/option-{option['option']}/model.json")[2]) == parent
+
+
+def test_joint_area_goals_require_every_final_tolerance(server):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import (
+        DividerMove,
+        editable_dividers,
+        move_divider,
+    )
+    from gateway.design_tool_assistant import LABELS
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    job = terminal(server, start["id"])
+    witness = None
+    for option in job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        for wall in editable_dividers(parent):
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                child, _ = move_divider(parent, brief, command)
+                if child is None:
+                    continue
+                old = {s.role: s.area_m2() for s in parent.floor.spaces}
+                new = {s.role: s.area_m2() for s in child.floor.spaces}
+                goals = [(role, new[role] - old[role]) for role in (wall["low_role"], wall["high_role"])]
+                witness = (option, parent, goals)
+                break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None
+    option, parent, goals = witness
+    def phrase(role, delta):
+        direction = "افزایش" if delta > 0 else "کاهش"
+        return f"مساحت {LABELS[role]} را {abs(delta):f} مترمربع {direction} بده"
+
+    context = {"job_id": job["id"], "option": option["option"], "parent_digest": parent.digest()}
+    data = {"message": "همزمان " + "؛ ".join(phrase(role, delta) for role, delta in goals)
+            + "؛ خطای مجاز ۰ مترمربع", "history": [], "selected_space_id": None, **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposal = json.loads(raw)["proposal"]
+    assert proposal["intent"]["kind"] == "joint"
+    search = proposal["search"]
+    assert search["complete_paths"] >= 1
+    assert 0 < search["attempted"] <= 48
+    assert all(Decimal(goal["error_m2"]) == 0 for goal in search["joint_goals"])
+    assert len(server.plan_service.jobs) == 1
+    impossible = {**data, "message": "همزمان " + "؛ ".join(phrase(role, Decimal(20)) for role, _ in goals)
+                  + "؛ خطای مجاز ۰ مترمربع"}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(impossible), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": proposal["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    outcome = json.loads(raw)
+    assert outcome["status"] == "EDIT_ACCEPTED"
+    assert outcome["job"]["publication"]["status"] == "PASS"
+    assert outcome["job"]["options"][0]["spatial_snapshot"] == proposal["preview_snapshot"]
+    assert len(server.plan_service.jobs) == 2
