@@ -12,6 +12,15 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/plan/?utm_source=chatgpt.com');await page.locator('#generate').waitFor({state:'visible'});
   await page.locator('#generate:not([disabled])').waitFor();
+  // Synthetic view-only fixture: concave L polygon, nonzero origin, north-up.
+  // Does not assert solver/Verifier support for irregular building geometry.
+  const concave=await page.evaluate(()=>{
+   const polygon={vertices:[{x:10,y:20},{x:14,y:20},{x:14,y:22},{x:12,y:22},{x:12,y:24},{x:10,y:24}]};
+   const bounds=StudioSpatialView.metrics(polygon);
+   return {area:bounds.area,boxArea:bounds.w*bounds.h,points:StudioSpatialView.points(polygon,bounds)};
+  });
+  assert.deepEqual(concave,{area:12,boxArea:16,points:"0,4 4,4 4,2 2,2 2,0 0,0"});
+
   await page.locator('#study-history summary').click();
   await page.locator('#study-history-status').filter({hasText:/ذخیره دائمی فعال نیست|هنوز مطالعه‌ای ذخیره نشده|مطالعه ذخیره‌شده/}).waitFor();
   await page.locator('#study-history summary').click();
@@ -373,11 +382,18 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const placement=childData.spatial_snapshot.parent_placement;
   const overlay=page.locator("#zoning-svg .child-placement-overlay");
   assert.equal(await overlay.getAttribute("data-parent-node-id"),placement.parent_zone_id);
-  const local=await page.locator("#child-svg .child-zone").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.nodeId,x:Number(n.getAttribute("x")),y:Number(n.getAttribute("y")),w:Number(n.getAttribute("width")),h:Number(n.getAttribute("height"))})));
-  const placed=await overlay.locator("rect").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.childNodeId,x:Number(n.getAttribute("x")),y:Number(n.getAttribute("y")),w:Number(n.getAttribute("width")),h:Number(n.getAttribute("height"))})));
-  const zone=childData.parent.zone, floorHeight=Number(childData.spatial_snapshot.levels[0].boundary.vertices.reduce((m,p)=>Math.max(m,Number(p.y)),0));
-  const parentHeight=Number(await page.locator("#zoning-svg > rect").first().getAttribute("height"));
-  assert.deepEqual(placed,local.map(n=>({...n,x:n.x+Number(placement.origin_x_m),y:n.y+parentHeight-Number(placement.origin_y_m)-floorHeight})));
+  const local=await page.locator("#child-svg .child-zone").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.nodeId,points:n.getAttribute("points")})));
+  const placed=await overlay.locator("polygon").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.childNodeId,points:n.getAttribute("points")})));
+  const zone=childData.parent.zone;
+  const parentBoundary=zoningData.spatial_snapshot.levels[2].boundary.vertices;
+  const parentHeight=Math.max(...parentBoundary.map(p=>Number(p.y)));
+  const floorHeight=Math.max(...childData.spatial_snapshot.levels[0].boundary.vertices.map(p=>Number(p.y)));
+  assert.deepEqual(placed,local.map(n=>({id:n.id,points:n.points.split(" ").map(p=>{
+   const [x,y]=p.split(",").map(Number);return `${x+Number(placement.origin_x_m)},${y+parentHeight-Number(placement.origin_y_m)-floorHeight}`;
+  }).join(" ")})));
+  // Compare actual SVG vertices against the Backend snapshot, not bounding boxes.
+  const actualVertices=await page.locator("#zoning-svg .zone-rect").evaluateAll(nodes=>nodes.map(n=>({id:n.dataset.nodeId,points:n.getAttribute("points")})));
+  assert.deepEqual(actualVertices,zoningData.spatial_snapshot.levels[2].spaces.map(n=>({id:n.node_id,points:n.polygon.vertices.map(p=>`${Number(p.x)},${parentHeight-Number(p.y)}`).join(" ")})));
   assert.equal(Number(placement.origin_x_m),zone.x/2);
   assert.equal(Number(placement.origin_y_m),zone.y/2);
 
@@ -390,7 +406,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
