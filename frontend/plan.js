@@ -716,14 +716,21 @@ $("assistant-form").addEventListener("submit",async event=>{
     const tool=p.tool==="EDIT_SEQUENCE"?"زنجیره "+p.command.steps.length+" عملیات":p.tool==="ROOM_SWAP"?"جابه‌جایی موقعیت دو فضا":"جابه‌جایی دیوار داخلی";
     chatLine("assistant",tool+" در پیش‌بررسی هندسی معتبر بود؛ هنوز تغییری منتشر نشده است.");
     $("assistant-changes").append(text("li",tool));
-    if(p.tool==="EDIT_SEQUENCE"){
+    if(p.tool==="EDIT_SEQUENCE"&&p.intent.kind==="sequence"){
      for(const [i,step] of p.intent.steps.entries()){
       const description=step.kind==="swap"?"جابه‌جایی "+(labels[step.first_role]||step.first_role)+" و "+(labels[step.second_role]||step.second_role):"تغییر مساحت "+(labels[step.role]||step.role)+" به میزان "+step.delta_area_m2+" m²";
       $("assistant-changes").append(text("li",(i+1)+" — "+description));
      }
      $("assistant-changes").append(text("li","مقادیر زیر تغییر نهایی نسبت به والد هستند؛ نتیجه میانی منتشر نمی‌شود."));
     }
-    if(p.tool==="DIVIDER_MOVE")$("assistant-changes").append(text("li","تغییر مساحت درخواستی: "+p.intent.delta_area_m2+" m²؛ حرکت دیوار: "+p.command.delta_m+" m"));
+    if(p.tool==="DIVIDER_MOVE"&&p.intent.kind==="resize")$("assistant-changes").append(text("li","تغییر مساحت درخواستی: "+p.intent.delta_area_m2+" m²؛ حرکت دیوار: "+p.command.delta_m+" m"));
+    if(p.search){
+     $("assistant-changes").append(text("li",p.experience==="EXACT_CASE_REVALIDATED"?"تجربه دقیق قبلی بازخوانی و دوباره کنترل شد.":"جست‌وجوی محدود: "+p.search.attempted+" بررسی، "+p.search.alternatives_explored+" شاخه جایگزین، "+p.search.dead_ends+" بن‌بست."));
+     if(p.intent.kind==="joint"){
+      $("assistant-changes").append(text("li","اهداف هم‌زمان؛ خطای مجاز هر فضا: "+p.search.joint_tolerance_m2+" m²"));
+      for(const goal of p.search.joint_goals)$("assistant-changes").append(text("li",(labels[goal.role]||goal.role)+" · هدف "+goal.requested_delta_m2+"، تحقق "+goal.actual_delta_m2+"، خطا "+goal.error_m2+" m²"));
+     }
+    }
     for(const c of p.changes)$("assistant-changes").append(text("li",(labels[c.role]||c.role)+" · "+c.before_area_m2+" → "+c.after_area_m2+" m²"));
     renderToolPreview(p,option);$("assistant-apply").textContent="تأیید و اجرای ابزار";$("assistant-proposal").hidden=false;
    }
