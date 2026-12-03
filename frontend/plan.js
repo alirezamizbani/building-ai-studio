@@ -156,7 +156,8 @@ $("file").addEventListener("change",()=>{
  uploadBusy=false;
  inputRevision+=1;savedRevision=null;syncRevisionNav();
  const file=$("file").files[0];$("source-file").textContent=file?.name||"فایلی انتخاب نشده است.";
- if(siteMode==="bound"||/\.(dxf|dwg|rvt|rfa|ifc|ifczip|skp|pdf|png|jpe?g|svg|json)$/i.test(file?.name||"")){
+ // Every newly selected source requires a fresh decision, independent of its extension.
+ if(siteMode==="bound"||file){
   siteRef=null;siteMode="pending";$("design-source").textContent="منبع طراحی: فایل جدید هنوز تأیید نشده است.";
   $("manual-design").hidden=false;updateGenerate();
  }
@@ -378,7 +379,8 @@ let currentInput=null;
 function clearInputEvidence(){
  inputRevision+=1;savedRevision=null;syncRevisionNav();
  currentInput=null;sourceReport=null;$("site-size").textContent="";
- if(siteMode==="bound"){siteRef=null;siteMode="pending";updateGenerate();}$("input-evidence").hidden=true;$("input-technical").hidden=true;$("apply-input").hidden=true;
+ // Re-analysis must also invalidate an earlier explicit manual decision.
+ if(siteMode==="bound"||$("file").files[0]){siteRef=null;siteMode="pending";$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();}$("input-evidence").hidden=true;$("input-technical").hidden=true;$("apply-input").hidden=true;
  $("input-checks").replaceChildren();$("input-next").textContent="";$("document-content").replaceChildren();$("document-view").hidden=true;
  $("input-summary").textContent="";$("input-details").textContent="";$("input-confirmation").textContent="";switchView("source");
 }
@@ -393,14 +395,16 @@ document.addEventListener("studio-input",event=>{
  const statuses={EXTRACTED:"اطلاعات محدود استخراج شد؛ معنا و ضوابط هنوز بررسی نشده",BRIEF_READY:"Brief معتبر و آماده تأیید",ADAPTER_REQUIRED:"فرمت شناسایی‌شده بر اساس پسوند؛ موتور استخراج نصب/متصل نیست",UNSUPPORTED:"فرمت پشتیبانی نمی‌شود"};
  $("input-summary").textContent=`${source.filename} · ${statuses[report.status]||report.status}`;
  $("input-details").textContent=JSON.stringify({source,evidence:report.evidence,adapter:report.adapter,site_candidate:report.site_candidate,brief:report.brief},null,2);
- $("apply-input").hidden=!(report.brief||report.site_candidate);
- if(report.dxf_outputs||report.brief||["ADAPTER_REQUIRED","UNSUPPORTED"].includes(report.status)){siteMode="pending";siteRef=null;$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();}
- if(report.site_candidate){const c=report.site_candidate;$("site-size").textContent=`مرز پیشنهادی ${c.width_m} × ${c.length_m} متر · لایه ${c.layer} · شمال +Y؛ قبل از تأیید جهت را بررسی کنید.`;}
+ // An extracted text/document or a proposal without a server witness is not design input.
+ $("apply-input").hidden=!(report.brief||report.site_candidate?.site_ref);
+ siteMode="pending";siteRef=null;$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();
+ if(report.site_candidate){const c=report.site_candidate;$("site-size").textContent=`مرز پیشنهادی ${c.width_m} × ${c.length_m} متر · لایه ${c.layer} · +Y فقط شمال قراردادی است؛ شمال جغرافیایی از فایل اثبات نشده است.`;}
  renderInputChecks(report);renderDocument(report);switchView("source");
 });
 $("apply-input").addEventListener("click",()=>{
  if(!currentInput||!template||polling||resumePending||uploadBusy){$("input-confirmation").textContent="ابتدا تا آماده شدن سرویس یا پایان اجرای جاری صبر کنید.";return;}
  const report=currentInput;
+ if(!report.brief&&!report.site_candidate?.site_ref){$("input-confirmation").textContent="فایل هنوز شاهد معتبر قابل انتقال به طراحی ندارد.";return;}
  clearResults();
  if(report.brief){
   siteMode="manual";siteRef=null;template=structuredClone(report.brief);delete template.site_binding;

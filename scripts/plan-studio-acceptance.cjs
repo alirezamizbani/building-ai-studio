@@ -86,11 +86,27 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator('#manual-design').click();
   assert.equal(await page.locator('#canvas-empty').isVisible(),true);
   assert.equal(await page.locator('#drawing-surface pre').count(),0);
+  // QA-03/07: all source types invalidate previous manual authorization.
   await page.locator('#file').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('Room requirements')});
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  assert.equal(await page.locator('#program-run').isDisabled(),true);
   await page.locator('#submit').click();
   await page.locator('#document-view').waitFor({state:'visible'});
   assert.equal(await page.locator('#document-content').textContent(),'Room requirements');
+  assert.equal(await page.locator('#apply-input').isVisible(),false);
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  assert.equal(await page.locator('#program-run').isDisabled(),true);
+  assert.match(await page.locator('#design-source').textContent(),/هنوز تأیید نشده/);
+  await page.locator('#manual-design').click();
+  assert.equal(await page.locator('#generate').isEnabled(),true);
   assert.match(await page.locator('#design-source').textContent(),/قیود دستی/);
+  // Rechecking the same file is a new source decision, not a stale opt-in.
+  await page.locator('#submit').click();
+  await page.locator('#document-view').waitFor({state:'visible'});
+  assert.equal(await page.locator('#generate').isDisabled(),true);
+  assert.equal(await page.locator('#program-run').isDisabled(),true);
+  await page.locator('#manual-design').click();
+  assert.equal(await page.locator('#generate').isEnabled(),true);
   await page.screenshot({path:path.join(out,'01-brief.png'),fullPage:true});
   assert.equal(await page.locator('#width').inputValue(),'10');assert.equal(await page.locator('#length').inputValue(),'8');
   async function run(){
