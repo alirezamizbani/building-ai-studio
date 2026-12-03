@@ -201,7 +201,7 @@ function renderElementSelection(option){
  overlay.setAttribute("viewBox",`-0.7 -0.8 ${frame.boundary.w+1.4} ${frame.boundary.h+2.1}`);
  for(const node of frame.spaces){
   const item=text("option",labels[node.source_key]||node.label);item.value=node.node_id;$("element-select").append(item);
-  const polygon=svgNode("polygon",{points:node.polygon.vertices.map(p=>`${Number(p.x)},${frame.boundary.h-Number(p.y)}`).join(" "),class:"space-hit","data-node-id":node.node_id});
+  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,frame.boundary),class:"space-hit","data-node-id":node.node_id});
   polygon.addEventListener("click",()=>{$("element-select").value=node.node_id;showElementProperties();});
   overlay.append(polygon);
  }
@@ -215,7 +215,7 @@ function renderDividers(option,overlay,frame){
  for(const d of dividers){
   const node=elements.find(e=>e.node_id===d.wall_id&&e.kind==="wall");if(!node)continue;
   const item=text("option",(labels[d.low_role]||d.low_role)+" / "+(labels[d.high_role]||d.high_role));item.value=d.wall_id;$("divider-select").append(item);
-  const polygon=svgNode("polygon",{points:node.polygon.vertices.map(p=>`${Number(p.x)},${frame.boundary.h-Number(p.y)}`).join(" "),class:"divider-hit","data-wall-id":d.wall_id});
+  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,frame.boundary),class:"divider-hit","data-wall-id":d.wall_id});
   polygon.addEventListener("click",()=>{$("divider-select").value=d.wall_id;showDivider();});
   overlay.append(polygon);
  }
@@ -783,18 +783,18 @@ function renderZoningFloor(){
  if(!row)return;
  const frame=StudioSpatialView.frame(zoningResult.spatial_snapshot,row.level);
  const svg=$("zoning-svg"),{w,h}=frame.boundary;
- svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
+ svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("polygon",{points:StudioSpatialView.points(frame.boundary.polygon,frame.boundary),fill:"#fff",stroke:"#6b7280","stroke-width":".075",class:"level-boundary"}));
  const legend=$("zoning-legend");legend.replaceChildren();
  childRevision++;resetChildView();
  $("child-parent").replaceChildren(...row.zones.filter(z=>!z.group_id.startsWith("@")).map(z=>{const g=programStudy.program.groups.find(g=>g.group_id===z.group_id);const opt=text("option",(g?.label||z.group_id)+" · "+z.id+" · "+z.w*z.h/4+" m²");opt.value=z.id;return opt;}));
  for(const [i,box] of frame.spaces.entries()){
   const groupId=box.source_key.split(":")[0],index=programStudy.program.groups.findIndex(g=>g.group_id===groupId),label=box.kind==="core"?"هسته عمودی رزروشده":box.kind==="reserve"?"رزرو مشترک":box.label;
-  const color=box.kind==="core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=h-box.y-box.h;
-  const r=svgNode("rect",{x:box.x,y,width:box.w,height:box.h,fill:color,stroke:"#334155","stroke-width":".06",class:"zone-rect","data-node-id":box.node_id});
-  const title=svgNode("title",{});title.textContent=label+" · "+box.w*box.h+" m²";r.append(title);svg.append(r);
+  const color=box.kind==="core"?"#e9ad55":index<0?"#d1d5db":zoneColors[index%zoneColors.length],y=frame.boundary.y+h-box.y-box.h;
+  const r=svgNode("polygon",{points:StudioSpatialView.points(box.polygon,frame.boundary),fill:color,stroke:"#334155","stroke-width":".06",class:"zone-rect","data-node-id":box.node_id});
+  const title=svgNode("title",{});title.textContent=label+" · "+box.area+" m²";r.append(title);svg.append(r);
   if(box.kind==="space"){r.classList.add("selectable-zone");r.addEventListener("click",()=>{$("child-parent").value=box.source_key;$("child-parent").dispatchEvent(new Event("change"));$("child-design").open=true;});}
-  const number=svgNode("text",{x:box.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(1,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
-  const entry=text("div",(i+1)+" · "+label+" · "+box.w+" × "+box.h+" m · "+box.w*box.h+" m²");entry.className="zoning-legend-item";legend.append(entry);
+  const number=svgNode("text",{x:box.x-frame.boundary.x+box.w/2,y:y+box.h/2,"text-anchor":"middle","dominant-baseline":"middle","font-size":Math.min(1,Math.min(box.w,box.h)*.55),fill:"#172334","pointer-events":"none"});number.textContent=String(i+1);svg.append(number);
+  const entry=text("div",(i+1)+" · "+label+" · "+box.w+" × "+box.h+" m (محدوده) · "+box.area+" m²");entry.className="zoning-legend-item";legend.append(entry);
  }
 }
 $("zoning-floor").addEventListener("change",()=>{renderZoningFloor();syncProgramSite();});
@@ -876,17 +876,16 @@ $("child-form").addEventListener("submit",async event=>{
    throw new Error("ابعاد یا موقعیت تقسیم داخلی با فضای والد یکسان نیست.");
   }
   const overlay=svgNode("g",{class:"child-placement-overlay","pointer-events":"none","data-parent-node-id":parentNode.node_id,"aria-hidden":"true"});
-  const parentH=parentFrame.boundary.h;
   for(const [i,box] of frame.spaces.entries()){
-   overlay.append(svgNode("rect",{x:px+box.x,y:parentH-py-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#172334","stroke-width":".08","fill-opacity":".85","data-child-node-id":box.node_id}));
+   overlay.append(svgNode("polygon",{points:StudioSpatialView.points(box.polygon,parentFrame.boundary,px-frame.boundary.x,py-frame.boundary.y),fill:zoneColors[i%zoneColors.length],stroke:"#172334","stroke-width":".08","fill-opacity":".85","data-child-node-id":box.node_id}));
   }
   $("zoning-svg").append(overlay);
-  svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("rect",{x:0,y:0,width:w,height:h,fill:"#fff",stroke:"#6b7280","stroke-width":".075"}));
+  svg.setAttribute("viewBox",[-.5,-.5,w+1,h+1].join(" "));svg.replaceChildren(svgNode("polygon",{points:StudioSpatialView.points(frame.boundary.polygon,frame.boundary),fill:"#fff",stroke:"#6b7280","stroke-width":".075",class:"level-boundary"}));
   for(const [i,box] of frame.spaces.entries()){
    const label=box.kind==="reserve"?"رزرو داخلی":box.label;
-   const rect=svgNode("rect",{x:box.x,y:h-box.y-box.h,width:box.w,height:box.h,fill:zoneColors[i%zoneColors.length],stroke:"#334155","stroke-width":".06",class:"child-zone","data-node-id":box.node_id});
+   const rect=svgNode("polygon",{points:StudioSpatialView.points(box.polygon,frame.boundary),fill:zoneColors[i%zoneColors.length],stroke:"#334155","stroke-width":".06",class:"child-zone","data-node-id":box.node_id});
    const title=svgNode("title",{});title.textContent=label;rect.append(title);svg.append(rect);
-   $("child-legend").append(text("p",label+" · "+box.w+" × "+box.h+" m"));
+   $("child-legend").append(text("p",label+" · "+box.area+" m²"));
   }
   svg.hidden=false;svg.removeAttribute("hidden");$("child-status").textContent="تقسیم هندسی داخل فضای والد کنترل شد و روی طبقه "+placement.parent_level+" در موقعیت واقعی محلی نمایش داده شد؛ پلان معماری کامل نیست.";
  }catch(error){if(parent===zoningResult&&revision===childRevision)$("child-status").textContent=error.message;}
