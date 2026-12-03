@@ -28,6 +28,10 @@ class StudyArchive:
                 parent_id TEXT REFERENCES study_snapshot(id)
             )""")
             db.execute("CREATE INDEX IF NOT EXISTS revision_parent ON plan_revision_link(parent_id)")
+            db.execute("""CREATE TABLE IF NOT EXISTS tool_experience (
+                cache_key TEXT PRIMARY KEY, created_at TEXT NOT NULL,
+                digest TEXT NOT NULL, payload BLOB NOT NULL
+            )""")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=3)
@@ -53,6 +57,28 @@ class StudyArchive:
             if kind == "plan_revision":
                 db.execute("INSERT INTO plan_revision_link VALUES (?, ?)", (ident, parent_id))
         return {"id": ident, "version": 1, "kind": kind, "created_at": created, "sha256": digest}
+
+    def record_experience(self, key, value):
+        payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                             allow_nan=False).encode("utf-8")
+        if len(payload) > 256 * 1024:
+            raise ArchiveError("Experience exceeds storage profile")
+        with closing(self.connect()) as db, db:
+            db.execute("INSERT OR REPLACE INTO tool_experience VALUES (?, ?, ?, ?)",
+                       (key, datetime.now(UTC).isoformat(), hashlib.sha256(payload).hexdigest(), payload))
+            db.execute("DELETE FROM tool_experience WHERE cache_key IN ("
+                       "SELECT cache_key FROM tool_experience ORDER BY created_at DESC, cache_key DESC "
+                       "LIMIT -1 OFFSET 64)")
+
+    def read_experience(self, key):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT digest, payload FROM tool_experience WHERE cache_key=?", (key,)).fetchone()
+        if row is None:
+            return None
+        digest, payload = row
+        if len(payload) > 256 * 1024 or hashlib.sha256(payload).hexdigest() != digest:
+            raise ArchiveError("Experience integrity mismatch")
+        return json.loads(payload)
 
     def revision_links(self, ident):
         with closing(self.connect()) as db:
