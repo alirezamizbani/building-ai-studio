@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+from decimal import Decimal
 from html import escape
 from pathlib import Path
 from xml.etree import ElementTree
@@ -55,6 +56,25 @@ def check(root):
     assert steps[0]["evidence"]["child_digest"] == steps[1]["evidence"]["parent_digest"]
     assert steps[1]["evidence"]["child_digest"] == compound["preview_child_digest"]
     assert all(step["evidence"]["status"] == "GEOMETRY_PASS" for step in steps)
+    assert browser["assistant_joint_goals"] == "PASS"
+    joint_proposal = read(root / "assistant-joint-proposal.json")["proposal"]
+    joint = read(root / "assistant-joint.json")
+    assert joint["status"] == "EDIT_ACCEPTED" and joint["experience_storage"] == "STORED"
+    assert joint["job"]["parent_job_id"] == sequence["job"]["id"]
+    assert joint["job"]["publication"]["status"] == "PASS"
+    assert joint["job"]["options"][0]["spatial_snapshot"] == joint_proposal["preview_snapshot"]
+    assert joint_proposal["intent"]["kind"] == "joint"
+    search = joint_proposal["search"]
+    assert search["attempted"] <= search["trial_limit"] == 48
+    assert len(search["joint_goals"]) == 2
+    # Independent area values come from the published option room schedules.
+    old_areas = {s["role"]: Decimal(s["area_m2"]) for s in sequence["job"]["options"][0]["rooms"]}
+    new_areas = {s["role"]: Decimal(s["area_m2"]) for s in joint["job"]["options"][0]["rooms"]}
+    for goal in search["joint_goals"]:
+        actual = new_areas[goal["role"]] - old_areas[goal["role"]]
+        assert actual == Decimal(goal["actual_delta_m2"])
+        assert abs(actual - Decimal(goal["requested_delta_m2"])) <= Decimal(search["joint_tolerance_m2"])
+
 
     assert divider["status"] == swap["status"] == "EDIT_ACCEPTED"
     assert divider["job"]["publication"]["status"] == swap["job"]["publication"]["status"] == "PASS"
@@ -185,6 +205,7 @@ def check(root):
         "physical_divider_edit": "PASS",
         "room_position_swap": "PASS",
         "assistant_atomic_sequence": "PASS",
+        "assistant_joint_goals": "PASS",
         "polygon_projection": "PASS",
         "unknown_infeasible_no_fake_views": "PASS",
         "actual_limits": job["limits"],
