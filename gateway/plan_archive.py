@@ -16,7 +16,7 @@ OPTION_FILES = ("model.json", "plan.svg", "plan.dxf", "validation.json",
 
 
 def artifact_names(result):
-    extra = {"edit-parent.json", "edit-evidence.json"} if result.get("mission") == "DIVIDER-EDIT-01" else set()
+    extra = {"edit-parent.json", "edit-evidence.json"} if result.get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"} else set()
     return set(ROOT_FILES) | extra | {
         f"option-{record['option']}/{name}"
         for record in result["options"] if record["accepted"] is True
