@@ -26,6 +26,7 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
@@ -226,7 +227,7 @@ class PlanService:
                         "command": command.model_dump(mode="json"),
                         "preview_scope": "GEOMETRY_PASS_NOT_PUBLISHED",
                         "preview_snapshot": project_plan(child).model_dump(mode="json"),
-                        "ranking": evidence.get("ranking"), "origin": origin}
+                        "ranking": evidence.get("ranking"), "planning": evidence.get("planning"), "origin": origin}
             with self.lock:
                 now = time.monotonic()
                 self.tool_proposals = {
@@ -293,11 +294,12 @@ class PlanService:
                 record["transitions"].extend(["APPROVED", "EXECUTING"])
             payload = {"job_id": proposal["job_id"], "option": proposal["option"], "command": proposal["command"]}
             trace = {k: copy.deepcopy(proposal[k]) for k in (
-                "id", "origin", "intent", "tool", "parent_digest", "preview_child_digest", "ranking"
+                "id", "origin", "intent", "tool", "parent_digest", "preview_child_digest", "ranking", "planning"
             )}
             try:
                 result = self._edit_plan(
                     payload, room_swap=proposal["tool"] == "ROOM_SWAP",
+                    sequence=proposal["tool"] == "EDIT_SEQUENCE",
                     expected_child_digest=proposal["preview_child_digest"],
                     admitted=True, tool_trace=trace,
                 )
@@ -331,7 +333,7 @@ class PlanService:
     def edit_room_swap(self, data):
         return self._edit_plan(data, room_swap=True)
 
-    def _edit_plan(self, data, *, room_swap, expected_child_digest=None, admitted=False, tool_trace=None):
+    def _edit_plan(self, data, *, room_swap, sequence=False, expected_child_digest=None, admitted=False, tool_trace=None):
         if (not isinstance(data, dict) or set(data) != {"job_id", "option", "command"}
                 or not isinstance(data["job_id"], str) or type(data["option"]) is not int):
             raise PlanError(400, "مشخصات ویرایش معتبر نیست.")
@@ -350,7 +352,8 @@ class PlanService:
                 check_plan_publication(base, parent_job["result"], brief)
                 parent = BuildingPlan.model_validate_json(
                     (base / f"option-{data['option']}/model.json").read_bytes())
-                command = (RoomSwap if room_swap else DividerMove).model_validate(data["command"])
+                command_type = EditSequence if sequence else RoomSwap if room_swap else DividerMove
+                command = command_type.model_validate(data["command"])
                 if parent.digest() != command.parent_digest:
                     raise PlanError(409, "نسخه والد تغییر کرده است؛ گزینه را دوباره انتخاب کنید.")
             except PlanError:
@@ -376,8 +379,8 @@ class PlanService:
                     job = {
                         "id": ident.hex,
                         "job_record": JobRecord(job_id=str(ident), project_id=brief.project.project_id,
-                                                job_kind="design.room_swap" if room_swap else "design.divider_edit", created_at=datetime.now(UTC),
-                                                max_agent_tasks=1, max_model_calls=0).model_dump(mode="json"),
+                                                job_kind="design.edit_sequence" if sequence else "design.room_swap" if room_swap else "design.divider_edit", created_at=datetime.now(UTC),
+                                                max_agent_tasks=len(command.steps) if sequence else 1, max_model_calls=0).model_dump(mode="json"),
                         "state": "QUEUED", "transitions": ["QUEUED"],
                         "site_binding": parent_job["site_binding"],
                         "site_scale_witness": parent_job["site_scale_witness"],
@@ -943,7 +946,7 @@ class PlanService:
                 raise PlanError(409, "خروجی Job هنوز آماده نیست.")
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
             allowed.update(f for o in job["options"] for f in o["files"])
-            if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01"}:
+            if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01", "EDIT-SEQUENCE-01"}:
                 allowed.update({"edit-parent.json", "edit-evidence.json"})
             if job["history"]["status"] == "AVAILABLE":
                 allowed.update({"diff.json", "changeset.json", "edited-brief.json"})
