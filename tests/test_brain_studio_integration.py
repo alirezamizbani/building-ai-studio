@@ -300,7 +300,7 @@ def test_job_rejects_non_aperture_defect_without_blind_repair(tmp_path, monkeypa
         result, model = solve(active_brief, family, **kwargs)
         if not injected and model is not None:
             model = model.model_copy(update={"floor": model.floor.model_copy(update={
-                "elevation_m": model.floor.elevation_m + Decimal("1")
+                "elevation_m": model.floor.elevation_m + Decimal(1)
             })})
             injected.append(model.digest())
         return result, model
