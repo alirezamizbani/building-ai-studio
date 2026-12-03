@@ -4,7 +4,8 @@ const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خوا
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
 let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
-let activeJobId=null, resumePending=false, activeElementOption=null;
+let activeJobId=null, resumePending=false, activeElementOption=null, activeSelectedJob=null;
+let revisionBusy=false;
 function updateGenerate(){
  $("generate").disabled=!template||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
  syncProgramSite();
@@ -38,6 +39,7 @@ function resultContext(){
  const same=draftSignature()===submittedDraft;
  const node=$("result-context");node.hidden=programMode;node.dataset.stale=String(!same);
  $("element-edit").disabled=!same||!activeElementOption||!$("element-select").value||polling||resumePending;
+ $("save-revision").disabled=!same||!activeSelectedJob||!activeElementOption||polling||resumePending||programBusy||revisionBusy||programMode;
  if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
@@ -171,6 +173,7 @@ $("site-overlay-toggle").addEventListener("click",()=>{
 });
 function focusOption(job,option){
  renderElementSelection(option);
+ activeSelectedJob=job;resultContext();
  setSiteOverlay(job.site_binding||null);
  selectedPlan=true;
  $("focused-title").textContent=`پلان منتخب · گزینه ${option.option}`+(job.site_binding?` · زمین ${job.site_binding.filename} · ${job.site_binding.width_m} × ${job.site_binding.length_m} m`:" · طراحی مستقل");
@@ -183,7 +186,7 @@ function focusOption(job,option){
 refreshCanvas();
 
 function clearElementSelection(){
- activeElementOption=null;$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
+ activeSelectedJob=null;activeElementOption=null;$("save-revision").disabled=true;$("revision-status").textContent="";$("space-overlay").replaceChildren();$("space-overlay").setAttribute("hidden","");
  $("element-inspector").hidden=true;$("element-select").replaceChildren();$("element-properties").replaceChildren();$("element-context").textContent="";$("element-edit").disabled=true;
 }
 function renderElementSelection(option){
@@ -215,6 +218,40 @@ $("element-edit").addEventListener("click",()=>{
  if(!activeElementOption||$("element-edit").disabled)return;
  const node=activeElementOption.spatial_snapshot.levels[0].spaces.find(n=>n.node_id===$("element-select").value);
  if(node){const field=$(`${node.source_key}-target_area_m2`);if(field){field.scrollIntoView({block:"nearest"});field.focus();}}
+});
+
+$("save-revision").addEventListener("click",async()=>{
+ if($("save-revision").disabled||!activeSelectedJob||!activeElementOption)return;
+ const jobId=activeSelectedJob.id,option=activeElementOption.option;
+ revisionBusy=true;programBusy=true;updateGenerate();
+ $("revision-status").textContent="در حال ذخیره نسخه پذیرفته‌شده…";
+ try{
+  const result=await api("/plan/revisions/save",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({job_id:jobId,option})});
+  $("revision-status").textContent="نسخه و فایل‌های معتبر ذخیره شدند.";
+  document.dispatchEvent(new Event("studio:study-completed"));
+ }catch(error){$("revision-status").textContent=error.message;}
+ finally{revisionBusy=false;programBusy=false;updateGenerate();}
+});
+document.addEventListener("studio:restore-plan",async event=>{
+ if(!template||!csrf||polling||programBusy||resumePending||uploadBusy||revisionBusy)return;
+ const id=event.detail?.id;if(typeof id!=="string"||!/^[0-9a-f]{32}$/.test(id))return;
+ revisionBusy=true;programBusy=true;updateGenerate();
+ $("study-history-status").textContent="در حال بازخوانی مستقل نسخه…";
+ try{
+  const saved=await api("/plan/revisions/restore",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({id})});
+  if(saved.job.publication?.status!=="PASS"||!saved.job.options.some(o=>o.option===saved.selected))throw new Error("نسخه بازخوانی‌شده قابل پذیرش نیست.");
+  clearResults();clearProposal();clearInputEvidence();$("results").hidden=true;$("preview").replaceChildren();$("file").value="";$("source-file").textContent="فایل خام بازگردانده نشده است.";
+  template=structuredClone(saved.brief);delete template.site_binding;
+  siteRef=saved.site_ref;siteMode=siteRef?"bound":"manual";
+  $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;$("layout-strategy").value=template.layout_strategy||"BASELINE";
+  for(const rule of template.spaces)for(const field of fields)$((rule.role)+"-"+field).value=rule[field];
+  $("assumptions").replaceChildren(...template.assumptions.map(a=>text("li",a)));
+  $("design-source").textContent=siteRef?"منبع طراحی: شاهد ذخیره‌شده زمین؛ فایل خام بازگردانده نشده است.":"منبع طراحی: Brief نسخه ذخیره‌شده.";
+  setProgramMode(false);submittedDraft=draftSignature();show(saved.job);focusOption(saved.job,saved.job.options.find(o=>o.option===saved.selected));
+  $("revision-status").textContent="نسخه ذخیره‌شده بدون تولید مجدد باز شد. تغییر قیود به حل جدید نیاز دارد.";
+  $("study-history-status").textContent="نسخه بازخوانی و در محیط طراحی فعال شد.";
+ }catch(error){$("study-history-status").textContent=error.message;}
+ finally{revisionBusy=false;programBusy=false;updateGenerate();}
 });
 
 let currentInput=null;
