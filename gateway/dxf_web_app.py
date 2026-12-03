@@ -144,7 +144,8 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
             is_program_assistant = plans is not None and self.path == "/plan/program/assistant"
             is_save = plans is not None and self.path == "/plan/revisions/save"
             is_restore = plans is not None and self.path == "/plan/revisions/restore"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore:
+            is_edit = plans is not None and self.path == "/plan/edit/divider"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore and not is_edit:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -169,7 +170,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore:
+            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore or is_edit:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -201,6 +202,8 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                         self._json(201, plans.save_plan(payload))
                     elif is_restore:
                         self._json(200, plans.restore_plan(payload))
+                    elif is_edit:
+                        self._json(200, plans.edit_divider(payload))
                     else:
                         self._json(202, plans.submit(payload))
                 except PlanError as error:
