@@ -22,6 +22,21 @@ class SpatialNode(FrozenModel):
     polygon: Polygon2D
 
 
+class PhysicalNode(FrozenModel):
+    node_id: str
+    parent_id: str
+    kind: Literal["wall", "opening", "interface"]
+    polygon: Polygon2D
+
+
+class SpatialRelation(FrozenModel):
+    relation_id: str
+    kind: Literal["access", "adjacency"]
+    source_id: str
+    target_id: str
+    geometry_id: str
+
+
 class SpatialLevel(FrozenModel):
     node_id: str
     parent_id: str
@@ -29,6 +44,8 @@ class SpatialLevel(FrozenModel):
     elevation_m: Measure | None = None
     boundary: Polygon2D
     spaces: tuple[SpatialNode, ...]
+    physical_elements: tuple[PhysicalNode, ...] = ()
+    relations: tuple[SpatialRelation, ...] = ()
 
 
 class ParentPlacement(FrozenModel):
@@ -71,6 +88,19 @@ class SpatialSnapshot(FrozenModel):
                 if space.parent_id != level.node_id or space.node_id in ids:
                     raise ValueError("Invalid space identity or parent")
                 ids.add(space.node_id)
+            for element in level.physical_elements:
+                if element.parent_id != level.node_id or element.node_id in ids:
+                    raise ValueError("Invalid physical element identity or parent")
+                ids.add(element.node_id)
+            endpoints = {self.root_id, *(s.node_id for s in level.spaces)}
+            geometry = {e.node_id: e.kind for e in level.physical_elements}
+            for relation in level.relations:
+                if (relation.relation_id in ids or relation.source_id not in endpoints
+                        or relation.target_id not in endpoints
+                        or geometry.get(relation.geometry_id) != (
+                            "opening" if relation.kind == "access" else "interface")):
+                    raise ValueError("Invalid spatial relation or geometry reference")
+                ids.add(relation.relation_id)
         if self.root_kind == "child_envelope" and self.parent_zone_id is None:
             raise ValueError("Child requires parent identity")
         if self.parent_placement is not None and (
@@ -96,7 +126,24 @@ def project_plan(model):
                              elevation_m=floor.elevation_m, boundary=floor.boundary.polygon,
                              spaces=tuple(SpatialNode(node_id=s.element.element_id, parent_id=floor.element.element_id,
                                                       source_key=s.role, kind="space", label=s.label,
-                                                      polygon=s.boundary.polygon) for s in floor.spaces)),),
+                                                      polygon=s.boundary.polygon) for s in floor.spaces),
+                             physical_elements=tuple(
+                                 PhysicalNode(node_id=b.element.element_id, parent_id=floor.element.element_id,
+                                              kind=kind, polygon=b.polygon)
+                                 for kind, b in [
+                                     *(("wall", w) for w in floor.walls),
+                                     *(("opening", a.opening) for a in floor.accesses),
+                                     *(("interface", a.interface) for a in floor.adjacencies),
+                                 ]),
+                             relations=tuple(
+                                 SpatialRelation(relation_id=a.relation.relation_id, kind=kind,
+                                                 source_id=a.relation.source_element_id,
+                                                 target_id=a.relation.target_element_id,
+                                                 geometry_id=b.element.element_id)
+                                 for kind, a, b in [
+                                     *(("access", a, a.opening) for a in floor.accesses),
+                                     *(("adjacency", a, a.interface) for a in floor.adjacencies),
+                                 ])),),
     )
 
 
