@@ -23,13 +23,19 @@ class StudyArchive:
                 id TEXT PRIMARY KEY, version INTEGER NOT NULL, kind TEXT NOT NULL,
                 created_at TEXT NOT NULL, digest TEXT NOT NULL, payload BLOB NOT NULL
             )""")
+            db.execute("""CREATE TABLE IF NOT EXISTS plan_revision_link (
+                id TEXT PRIMARY KEY REFERENCES study_snapshot(id),
+                parent_id TEXT REFERENCES study_snapshot(id)
+            )""")
+            db.execute("CREATE INDEX IF NOT EXISTS revision_parent ON plan_revision_link(parent_id)")
 
     def connect(self):
         db = sqlite3.connect(self.path, timeout=3)
         db.execute("PRAGMA synchronous=FULL")
+        db.execute("PRAGMA foreign_keys=ON")
         return db
 
-    def append(self, kind, value):
+    def append(self, kind, value, *, parent_id=None):
         ident = uuid4().hex
         payload = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
                              allow_nan=False).encode("utf-8")
@@ -38,9 +44,21 @@ class StudyArchive:
         digest = hashlib.sha256(payload).hexdigest()
         created = datetime.now(UTC).isoformat()
         with closing(self.connect()) as db, db:
+            if parent_id is not None and (kind != "plan_revision" or db.execute(
+                "SELECT 1 FROM study_snapshot WHERE id=? AND kind=?", (parent_id, "plan_revision")
+            ).fetchone() is None):
+                raise ArchiveError("Revision parent is not a saved plan")
             db.execute("INSERT INTO study_snapshot VALUES (?, ?, ?, ?, ?, ?)",
                        (ident, 1, kind, created, digest, payload))
+            if kind == "plan_revision":
+                db.execute("INSERT INTO plan_revision_link VALUES (?, ?)", (ident, parent_id))
         return {"id": ident, "version": 1, "kind": kind, "created_at": created, "sha256": digest}
+
+    def revision_links(self, ident):
+        with closing(self.connect()) as db:
+            row = db.execute("SELECT parent_id FROM plan_revision_link WHERE id=?", (ident,)).fetchone()
+            children = db.execute("SELECT id FROM plan_revision_link WHERE parent_id=? ORDER BY id", (ident,)).fetchall()
+        return {"parent_id": row[0] if row else None, "children": [r[0] for r in children]}
 
     def recent(self):
         with closing(self.connect()) as db:
