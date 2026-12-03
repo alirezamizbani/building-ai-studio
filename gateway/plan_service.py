@@ -25,6 +25,7 @@ from building_ai.building_model.spatial_snapshot import (
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
 from gateway.plan_process import ConfinementError, PlanProcess
+from gateway.plan_publication import check_plan_publication
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
 from gateway.study_archive import ArchiveError, StudyArchive
 
@@ -419,6 +420,7 @@ class PlanService:
         process = None
         started = time.monotonic()
         try:
+            original_brief = PlanBrief.model_validate_json((folder / "brief.json").read_bytes())
             with (
                 (folder / "stdout.log").open("wb") as out,
                 (folder / "stderr.log").open("wb") as err,
@@ -465,7 +467,12 @@ class PlanService:
                     "اجرای موتور ناموفق یا با محدودیت منابع متوقف شد؛ هیچ پلان پذیرفته‌شده‌ای نمایش داده نمی‌شود.",
                 )
             result = json.loads(result_path.read_text(encoding="utf-8"))
+            try:
+                publication = check_plan_publication(folder / "product", result, original_brief)
+            except (ValueError, KeyError, TypeError, OSError) as error:
+                raise PlanError(500, "بازخوانی مستقل خروجی ناموفق بود؛ هیچ گزینه‌ای منتشر نشد.") from error
             summary = self._summary(folder / "product", result)
+            summary["publication"] = publication
             with self.lock:
                 job.update(
                     summary,
