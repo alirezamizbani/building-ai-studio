@@ -296,6 +296,29 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   }
   assert.ok(acceptedEdit,"Expected a real feasible divider edit");
   await fs.writeFile(path.join(out,"divider-edit.json"),JSON.stringify(acceptedEdit,null,2));
+  // Chain the new arrangement operation from the actual accepted divider child.
+  const beforeSwap=acceptedEdit.job.options[0],spacesBefore=beforeSwap.spatial_snapshot.levels[0].spaces;
+  const firstRoom=spacesBefore.find(n=>n.source_key==="bedroom_a"),secondRoom=spacesBefore.find(n=>n.source_key==="bedroom_b");
+  await page.locator("#element-select").selectOption(firstRoom.node_id);
+  await page.locator("#swap-target").selectOption(secondRoom.node_id);
+  const swapResponse=page.waitForResponse(r=>r.url()===base+"/plan/edit/room-swap"&&r.request().method()==="POST");
+  await page.locator("#swap-submit").click();const swapReply=await swapResponse;
+  assert.equal(swapReply.status(),200);
+  const swapped=await swapReply.json();assert.equal(swapped.status,"EDIT_ACCEPTED");
+  await page.locator("#swap-status").filter({hasText:"واقعاً عوض شد"}).waitFor();
+  assert.equal(swapped.job.parent_job_id,acceptedEdit.job.id);
+  assert.equal(swapped.job.publication.status,"PASS");
+  const afterSwap=swapped.job.options[0].spatial_snapshot;
+  assert.equal(afterSwap.problem_hash,beforeSwap.spatial_snapshot.problem_hash);
+  assert.notEqual(afterSwap.source_digest,beforeSwap.spatial_snapshot.source_digest);
+  const actualFirst=afterSwap.levels[0].spaces.find(n=>n.node_id===firstRoom.node_id);
+  assert.deepEqual(actualFirst.polygon,secondRoom.polygon);
+  const actualPoints=await page.locator(`#space-overlay [data-node-id="${firstRoom.node_id}"]`).getAttribute("points");
+  assert.equal(actualPoints,await page.evaluate(snap=>StudioSpatialView.points(
+   snap.levels[0].spaces.find(n=>n.source_key==="bedroom_a").polygon,StudioSpatialView.frame(snap,1).boundary),afterSwap));
+  await fs.writeFile(path.join(out,"room-swap.json"),JSON.stringify(swapped,null,2));
+  await page.screenshot({path:path.join(out,"07c-room-swap.png"),fullPage:true});
+
   await page.screenshot({path:path.join(out,"07b-divider-edit.png"),fullPage:true});
 
   assert.deepEqual(errors,[]);
@@ -406,7 +429,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
