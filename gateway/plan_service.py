@@ -195,9 +195,19 @@ class PlanService:
                 s.element.element_id for s in parent.floor.spaces
             }:
                 raise PlanError(400, "فضای منتخب متعلق به مدل فعال نیست.")
-            intent, origin, questions = interpret(data["message"], data["history"], parent, data["selected_space_id"])
-            if intent is None:
-                return {"status": "CLARIFY", "origin": origin, "questions": questions, "proposal": None}
+        # Language interpretation has its own admission lock; do not hold the
+        # shared design compute slot while waiting for the local model.
+        intent, origin, questions = interpret(data["message"], data["history"], parent, data["selected_space_id"])
+        if intent is None:
+            return {"status": "CLARIFY", "origin": origin, "questions": questions, "proposal": None}
+        with admit_study(self):
+            current = self.get(data["job_id"])
+            if current.get("result") != job["result"] or current.get("publication") != job["publication"]:
+                raise PlanError(409, "نسخه فعال هنگام تحلیل تغییر کرده است.")
+            reread = BuildingPlan.model_validate_json(
+                (root / f"option-{data['option']}/model.json").read_bytes())
+            if reread.digest() != parent.digest():
+                raise PlanError(409, "هندسه مدل هنگام تحلیل تغییر کرده است.")
             operation = select_operation(parent, brief, intent)
             if operation is None:
                 return {"status": "NO_SCOPED_PROPOSAL", "origin": origin, "questions": [
