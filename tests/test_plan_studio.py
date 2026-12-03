@@ -754,12 +754,13 @@ def test_revision_routes_require_csrf_and_enabled_store(server):
     assert request(server, "POST", "/plan/revisions/restore", restore, headers(server))[0] == 404
 
 
-def test_divider_edit_changes_real_geometry_and_preserves_parent(server):
+def test_divider_edit_changes_real_geometry_and_preserves_parent(server, tmp_path):
     from building_ai.building_model.brief import PlanBrief
     from building_ai.building_model.history import ChangeSet
     from building_ai.building_model.plan import BuildingPlan
     from building_ai.design.wall_edit import DividerMove, move_divider
     from building_ai.verification.plan_check import rectangular_bounds, verify_plan
+    from gateway.plan_archive import pack, unpack
 
     brief = PlanBrief.model_validate(payload(server))
     code, start = submit(server, brief.model_dump(mode="json"))
@@ -824,6 +825,11 @@ def test_divider_edit_changes_real_geometry_and_preserves_parent(server):
     assert request(server, "GET", f"/plan/jobs/{job['id']}/files/edit-evidence.json")[0] == 200
     original = request(server, "GET", f"/plan/jobs/{parent_job['id']}/files/option-{option['option']}/model.json")[2]
     assert BuildingPlan.model_validate_json(original) == parent
+    archived = pack(server.plan_service.root / job["id"] / "product", job, brief, 1)
+    restored, restored_brief, publication, selection = unpack(archived, tmp_path / "restored-edit")
+    assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
+    assert publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-edit/option-1/model.json").read_bytes()) == child
     for delta in ("2", "-2"):
         rejected = {**body, "command": {**body["command"], "delta_m": delta}}
         code, _, raw = request(server, "POST", "/plan/edit/divider", json.dumps(rejected), headers(server))
