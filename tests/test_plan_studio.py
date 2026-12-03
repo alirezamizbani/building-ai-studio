@@ -841,3 +841,55 @@ def test_divider_edit_changes_real_geometry_and_preserves_parent(server, tmp_pat
             break
     else:
         pytest.fail("The fixture must exercise a rejected constrained edit")
+
+
+def test_room_position_swap_real_api_and_replay(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_check import verify_plan
+    from gateway.plan_archive import pack, unpack
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    option = parent_job["options"][0]
+    parent = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json")[2])
+    ids = {space.role: space.element.element_id for space in parent.floor.spaces}
+    pair = {ids["bedroom_a"], ids["bedroom_b"]}
+    assert any(set(item.values()) == pair for item in option["swappable_rooms"])
+    command = {"parent_digest": parent.digest(), "first_space_id": ids["bedroom_a"],
+               "second_space_id": ids["bedroom_b"]}
+    body = {"job_id": start["id"], "option": option["option"], "command": command}
+    stale = {**body, "command": {**command, "parent_digest": "0"*64}}
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(stale), headers(server))[0] == 409
+    forbidden = {**body, "command": {**command, "second_space_id": ids["circulation"]}}
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(forbidden), headers(server))[0] == 400
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(body), {})[0] == 403
+    code, _, raw = request(server, "POST", "/plan/edit/room-swap", json.dumps(body), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["status"] == "EDIT_ACCEPTED", result
+    job = result["job"]
+    assert job["publication"]["status"] == "PASS"
+    assert job["result"]["mission"] == "ROOM-SWAP-01"
+    child = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-1/model.json")[2])
+    assert child.brief_sha256 == parent.brief_sha256
+    assert child.design_version.parent_version_id == parent.design_version.version_id
+    assert child.floor.walls == parent.floor.walls
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    before = {s.element.element_id: s for s in parent.floor.spaces}
+    after = {s.element.element_id: s for s in child.floor.spaces}
+    assert before.keys() == after.keys()
+    assert after[ids["bedroom_a"]].boundary.polygon == before[ids["bedroom_b"]].boundary.polygon
+    assert after[ids["bedroom_b"]].boundary.polygon == before[ids["bedroom_a"]].boundary.polygon
+    assert all(after[sid] == before[sid] for sid in before if sid not in pair)
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/edit-evidence.json")[0] == 200
+    snapshot = pack(server.plan_service.root / job["id"] / "product", job, brief, 1)
+    restored, restored_brief, publication, selection = unpack(snapshot, tmp_path / "restored-swap")
+    assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
+    assert publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-swap/option-1/model.json").read_bytes()) == child
