@@ -739,6 +739,12 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         # A repeat open must not duplicate or mutate a live result.
         assert second.restore_plan({"id": saved["id"]})["selected"] == 2
         assert len(second.jobs) == 1
+        # The live slot can be reclaimed without deleting the durable snapshot.
+        assert second.release_saved_plan({"id": saved["id"]})["status"] == "RELEASED"
+        assert not second.jobs
+        assert second.release_saved_plan({"id": saved["id"]})["status"] == "ALREADY_RELEASED"
+        assert second.restore_plan({"id": saved["id"]})["selected"] == 2
+        assert {name: second.file(job["id"], name)[0] for name in before} == before
         with pytest.raises(PlanError):
             second.restore_plan({"id": "../etc/passwd"})
     finally:
@@ -752,6 +758,8 @@ def test_revision_routes_require_csrf_and_enabled_store(server):
     restore = json.dumps({"id": "0" * 32})
     assert request(server, "POST", "/plan/revisions/restore", restore, {})[0] == 403
     assert request(server, "POST", "/plan/revisions/restore", restore, headers(server))[0] == 404
+    assert request(server, "POST", "/plan/revisions/release", restore, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/release", restore, headers(server))[0] == 404
 
 
 def test_divider_edit_changes_real_geometry_and_preserves_parent(server, tmp_path):
@@ -895,7 +903,7 @@ def test_room_position_swap_real_api_and_replay(server, tmp_path):
     assert BuildingPlan.model_validate_json((tmp_path / "restored-swap/option-1/model.json").read_bytes()) == child
 
 
-def test_design_tool_proposal_is_bound_to_verified_model_and_single_use(server):
+def test_design_tool_proposal_is_bound_to_verified_model_and_idempotent(server):
     code, start = submit(server, payload(server))
     assert code == 202
     parent = terminal(server, start["id"])
@@ -919,11 +927,22 @@ def test_design_tool_proposal_is_bound_to_verified_model_and_single_use(server):
     p = proposed["proposal"]
     assert p["tool"] == "ROOM_SWAP"
     assert p["preview_scope"] == "GEOMETRY_PASS_NOT_PUBLISHED"
+    assert p["preview_snapshot"]["source_digest"] == p["preview_child_digest"]
+    assert p["preview_snapshot"]["problem_hash"] == snap["problem_hash"]
     assert len(server.plan_service.jobs) == 1
     apply = {"proposal_id": p["id"], **context}
     forged = {**apply, "option": 999}
     assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(forged), headers(server))[0] == 409
     assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply))[0] == 403
+    service = server.plan_service
+    with service.lock:
+        service.active = "injected-busy"
+    try:
+        assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))[0] == 409
+        assert service.tool_proposals[p["id"]]["state"] == "PROPOSED"
+    finally:
+        with service.lock:
+            service.active = None
     code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
     assert code == 200, raw
     edited = json.loads(raw)
@@ -931,7 +950,11 @@ def test_design_tool_proposal_is_bound_to_verified_model_and_single_use(server):
     assert edited["job"]["parent_job_id"] == parent["id"]
     assert edited["job"]["publication"]["status"] == "PASS"
     assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == p["preview_child_digest"]
-    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))[0] == 409
+    assert edited["operation"]["transitions"] == ["PROPOSED", "APPROVED", "EXECUTING", "VERIFIED", "COMMITTED"]
+    assert edited["job"]["assistant_tool_trace"]["id"] == p["id"]
+    assert edited["job"]["options"][0]["spatial_snapshot"] == p["preview_snapshot"]
+    code, _, repeated = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200 and json.loads(repeated) == edited
     assert len(server.plan_service.jobs) == 2
 
 
@@ -995,6 +1018,13 @@ def test_local_model_intent_uses_real_divider_operator_not_model_coordinates(ser
     assert result["status"] == "TOOL_PROPOSED"
     proposal = result["proposal"]
     assert proposal["tool"] == "DIVIDER_MOVE"
+    ranking = proposal["ranking"]
+    assert ranking["policy"] == "PARETO_THEN_LEXICOGRAPHIC_GOAL_FIRST"
+    assert 1 <= ranking["frontier_count"] <= ranking["verified"] <= ranking["attempted"] <= 12
+    assert ranking["selected_digest"] == proposal["preview_child_digest"]
+    frontier = [row for row in ranking["candidates"] if row["nondominated"]]
+    chosen = next(row for row in frontier if row["child_digest"] == ranking["selected_digest"])
+    assert tuple(map(Decimal, chosen["objectives"])) == min(tuple(map(Decimal, row["objectives"])) for row in frontier)
     assert proposal["command"]["wall_id"] in {w["wall_id"] for w in option["editable_dividers"]}
     changed = next(c for c in proposal["changes"] if c["role"] == role)
     assert Decimal(changed["delta_area_m2"]) == delta_area
