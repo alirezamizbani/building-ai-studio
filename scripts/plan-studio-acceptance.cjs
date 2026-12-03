@@ -313,10 +313,34 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.equal(proposed.proposal.parent_digest,beforeSwap.spatial_snapshot.source_digest);
   await page.locator("#assistant-apply").waitFor({state:"visible"});
   assert.match(await page.locator("#assistant-changes").innerText(),/جابه‌جایی موقعیت دو فضا/);
+  await page.locator("#tool-preview-overlay").waitFor({state:"visible"});
+  const previewFirst=page.locator(`#tool-preview-overlay .tool-preview-after[data-node-id="${firstRoom.node_id}"]`);
+  const previewPoints=await previewFirst.getAttribute("points");
+  assert.equal(previewPoints,await page.evaluate(snap=>StudioSpatialView.points(
+   snap.levels[0].spaces.find(n=>n.source_key==="bedroom_a").polygon,StudioSpatialView.frame(snap,1).boundary),proposed.proposal.preview_snapshot));
+  assert.equal(await page.locator("#space-overlay [data-node-id='"+firstRoom.node_id+"']").getAttribute("points"),
+   await page.evaluate(snap=>StudioSpatialView.points(
+    snap.levels[0].spaces.find(n=>n.source_key==="bedroom_a").polygon,StudioSpatialView.frame(snap,1).boundary),beforeSwap.spatial_snapshot));
+  await page.screenshot({path:path.join(out,"07c-tool-preview.png"),fullPage:true});
+  // Execute on the actual server, then deliberately lose only the response.
+  let lostOutcome=null;
+  await page.route(base+"/plan/assistant/tools/apply",async route=>{
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   lostOutcome=await response.json();
+   await route.abort();
+  },{times:1});
+  await page.locator("#assistant-apply").click();
+  await page.locator("#assistant-recover").waitFor({state:"visible"});
+  assert.ok(lostOutcome);
   const swapResponse=page.waitForResponse(r=>r.url()===base+"/plan/assistant/tools/apply"&&r.request().method()==="POST");
-  await page.locator("#assistant-apply").click();const swapReply=await swapResponse;
+  await page.locator("#assistant-recover").click();const swapReply=await swapResponse;
   assert.equal(swapReply.status(),200);
   const swapped=await swapReply.json();assert.equal(swapped.status,"EDIT_ACCEPTED");
+  assert.deepEqual(swapped,lostOutcome);
+  assert.equal(swapped.operation.state,"COMMITTED");
+  assert.deepEqual(swapped.operation.transitions,["PROPOSED","APPROVED","EXECUTING","VERIFIED","COMMITTED"]);
+  assert.equal(await page.locator("#tool-preview-overlay").isVisible(),false);
   await page.locator("#assistant-history").filter({hasText:"ابزار اجرا شد"}).waitFor();
   assert.equal(swapped.job.options[0].spatial_snapshot.source_digest,proposed.proposal.preview_child_digest);
   await fs.writeFile(path.join(out,"assistant-tool-proposal.json"),JSON.stringify(proposed,null,2));
@@ -442,7 +466,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
