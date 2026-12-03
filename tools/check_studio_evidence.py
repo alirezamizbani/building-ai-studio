@@ -24,6 +24,28 @@ def check(root):
     assert browser["status"] == "STUDIO_BROWSER_PASS"
     assert browser["interactive_undo"] == browser["interactive_edit"] == "DEFERRED"
     assert browser["javascript_errors"] == []
+    assert browser["physical_divider_edit"] == browser["room_swap"] == browser["polygon_projection"] == "PASS"
+    divider = read(root / "divider-edit.json")
+    swap = read(root / "room-swap.json")
+    assert divider["status"] == swap["status"] == "EDIT_ACCEPTED"
+    assert divider["job"]["publication"]["status"] == swap["job"]["publication"]["status"] == "PASS"
+    assert swap["job"]["parent_job_id"] == divider["job"]["id"]
+    before = divider["job"]["options"][0]["spatial_snapshot"]
+    after = swap["job"]["options"][0]["spatial_snapshot"]
+    command = swap["evidence"]["command"]
+    assert before["source_digest"] == command["parent_digest"]
+    assert after["source_digest"] != before["source_digest"]
+    assert after["problem_hash"] == before["problem_hash"]
+    old_spaces = {n["node_id"]: n for n in before["levels"][0]["spaces"]}
+    new_spaces = {n["node_id"]: n for n in after["levels"][0]["spaces"]}
+    a, b = command["first_space_id"], command["second_space_id"]
+    assert old_spaces.keys() == new_spaces.keys()
+    assert new_spaces[a]["polygon"] == old_spaces[b]["polygon"]
+    assert new_spaces[b]["polygon"] == old_spaces[a]["polygon"]
+    assert all(old_spaces[k] == new_spaces[k] for k in old_spaces if k not in {a, b})
+    assert [n for n in before["levels"][0]["physical_elements"] if n["kind"] == "wall"] == [
+        n for n in after["levels"][0]["physical_elements"] if n["kind"] == "wall"
+    ]
     job = read(root / "job.json")
     windows = job["limits"].get("mechanism") == "Windows Job Object"
     cases = ElementTree.parse(root / "api-tests.xml").findall(".//testcase")
@@ -129,6 +151,9 @@ def check(root):
         "no_implicit_sample_edit": "PASS",
         "interactive_edit": "DEFERRED",
         "interactive_undo": "DEFERRED",
+        "physical_divider_edit": "PASS",
+        "room_position_swap": "PASS",
+        "polygon_projection": "PASS",
         "unknown_infeasible_no_fake_views": "PASS",
         "actual_limits": job["limits"],
         "architecture_quality": "NEEDS_DESIGN_REVIEW",
