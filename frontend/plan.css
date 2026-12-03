@@ -60,7 +60,7 @@
    General studies keep the wider two-column layout until their editor is shared. */
 @media(min-width:1250px){
  body:not(.program-mode) .workspace{grid-template-columns:minmax(210px,250px) minmax(0,1fr) minmax(260px,310px);grid-template-areas:"project canvas design" "inspector inspector inspector"}
- body:not(.program-mode) .design-panel{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
+ body:not(.program-mode) .design-panel{position:relative;max-height:calc(100vh - 92px);overflow:auto}
  body:not(.program-mode) #plan-form .inputs{grid-template-columns:minmax(0,1fr)}
  body:not(.program-mode) #plan-form .scroll table{min-width:440px}
 }
