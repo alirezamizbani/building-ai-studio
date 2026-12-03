@@ -21,7 +21,7 @@ function text(tag, content) { const el=document.createElement(tag);el.textConten
 async function api(path, options={}) {const r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});const data=await r.json();if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;}
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function markStage(stage){for(const node of $("design-progress").children){if(node.dataset.stage===stage)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}}
 function draftSignature(){return JSON.stringify({brief:currentDraft(),siteMode,inputRevision});}
 function resultContext(){
@@ -42,7 +42,7 @@ function show(job){
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
  renderStrategy(job);resultAvailable=true;resultContext();
- if(!job.options.length){$("job-error").textContent="پلان پذیرفته‌شده‌ای تولید نشد؛ UNKNOWN اثبات ناممکن بودن نیست و INFEASIBLE فقط در دامنهٔ همین خانواده‌هاست.";return;}
+ if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
  $("plan-results").hidden=false;
  $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
  for(const option of job.options){
@@ -267,15 +267,50 @@ renderView();
 
 function familyLabel(family){return familyNames[family]|| (family.startsWith("graph_h__")?family.slice(9).split("__").map(x=>x==="band"?"│":labels[x]||x).join(" / "):family);}
 const familyNames={horizontal_services_north:"راهروی افقی · خدمات شمال",vertical_spine:"راهروی عمودی",horizontal_kitchen_north:"راهروی افقی · آشپزخانه شمال",horizontal_split_bedrooms:"راهروی افقی · سرویس بین خواب‌ها"};
+const decisionLabels={
+ VERIFY_EXPORT:"بررسی نهایی و خروجی",REPAIR_R1_APERTURE:"اصلاح هدفمند بازشو",
+ BLOCKED_EVIDENCE:"توقف این گزینه؛ شواهد ناکافی",REJECT_UNSUPPORTED_DEFECT:"رد گزینه؛ عملگر اصلاح مناسب موجود نیست",
+ NEXT_SCOPED_HYPOTHESIS:"بررسی فرضیه بعدی در دامنه مجاز",NEXT_BOUNDED_HYPOTHESIS:"ادامه محدود جست‌وجو",NO_CANDIDATE:"بدون نامزد قابل بررسی"
+};
+const verdictLabels={PASS:"کنترل‌های این محدوده موفق",FAIL:"نقص اثبات‌شده در محدوده کنترل",BLOCKED:"شواهد ناکافی؛ نتیجه نامعلوم"};
+function decisionText(attempt){return decisionLabels[attempt.decision?.action]||"دلیل تصمیم در این گزارش ثبت نشده";}
+function verdictText(attempt){return verdictLabels[attempt.verdict_bundle?.status]||"رأی مستقل ثبت نشده";}
+function noPlanMessage(result){
+ if((result?.evidence_blocked_count||0)>0)return "پلان پذیرفته‌شده‌ای تولید نشد؛ شواهد بعضی گزینه‌ها ناکافی است. ناممکن بودن مسئله اثبات نشده است.";
+ if(result?.status==="INFEASIBLE")return "در خانواده‌ها و شبکه فعلی راه‌حل پیدا نمی‌شود؛ این نتیجه درباره همه راهبردهای معماری نیست.";
+ if(result?.status==="UNKNOWN")return "نتیجه قطعی به دست نیامد؛ ناممکن بودن اثبات نشده است.";
+ return "پلان پذیرفته‌شده‌ای تولید نشد. علت هر گزینه را در گزارش تصمیم و کنترل بررسی کنید.";
+}
+function renderDecisionOverview(result){
+ const attempts=Array.isArray(result.options)?result.options:[];
+ const root=$("decision-overview"),counts=$("decision-counts");
+ counts.replaceChildren();root.hidden=attempts.length===0;
+ if(root.hidden)return;
+ const count=fn=>attempts.filter(fn).length;
+ for(const [label,value] of [
+  ["گزینه منتخب",count(a=>a.accepted===true)],
+  ["نقص اثبات‌شده",count(a=>a.verdict_bundle?.status==="FAIL")],
+  ["شواهد ناکافی",count(a=>a.verdict_bundle?.status==="BLOCKED")],
+  ["بدون رأی مستقل",count(a=>!verdictLabels[a.verdict_bundle?.status])]
+ ]){
+  const cell=document.createElement("div");cell.append(text("dt",label),text("dd",String(value)));counts.append(cell);
+ }
+ const repaired=count(a=>a.repair?.status==="SCOPED_REPAIR_PASS"&&a.verdict_bundle?.status==="PASS");
+ $("decision-message").textContent=repaired>0?`اصلاح محدود بازشو و کنترل مجدد موفق: ${repaired} گزینه. پذیرش حرفه‌ای معماری هنوز انجام نشده است.`:
+ "فقط گزینه‌های عبورکرده از کنترل هندسه و بازخوانی DXF می‌توانند برای تحویل انتخاب شوند؛ این کنترل‌ها تأیید کیفیت حرفه‌ای نیستند.";
+}
 function renderStrategy(job){
  const r=job.result||{}, strategy=r.strategy;
  if(!strategy)return;
  $("strategy-evidence").hidden=false;
+ $("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren();renderDecisionOverview(r);
  $("strategy-note").textContent=strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"گزینه منتخب و معتبر":attempt.selection_status==="VALID_NOT_SELECTED"?"معتبر، خارج از مجموعه گزینه‌های منتخب":attempt.selection_status==="VALID_REPEAT"?"معتبر، تکرار طرح قبلی":"پذیرفته نشد";
-  const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · ترمیم محدود موفق":attempt.repair?.status==="NOT_REPAIRED"?" · ترمیم ناموفق":"";
-  $("strategy-attempts").append(text("li",familyLabel(attempt.family)+" · "+status+" · "+attempt.solver.status+repair+(attempt.pool_nondominated?" · غیرمغلوب در معیارهای سنجیده‌شده":"")));
+  const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · اصلاح محدود هندسی":attempt.decision?.action==="REPAIR_R1_APERTURE"?" · اصلاح به پذیرش هندسی نرسید":"";
+  const item=text("li",familyLabel(attempt.family)+" · "+status+" · "+verdictText(attempt)+" · "+decisionText(attempt)+repair+(attempt.pool_nondominated?" · غیرمغلوب در معیارهای سنجیده‌شده":""));
+  item.dataset.verdict=attempt.verdict_bundle?.status||"NOT_RUN";item.dataset.action=attempt.decision?.action||"UNREPORTED";
+  $("strategy-attempts").append(item);
  }
  renderDiagnostics(r.options||[]);
  const table=document.createElement("table"),head=document.createElement("tr");
@@ -296,14 +331,29 @@ function renderDiagnostics(attempts){
   const section=document.createElement("section");section.className="diagnostic-attempt";
   section.append(text("h4",familyLabel(a.family)));
   const v=a.verification;
+  section.dataset.verdict=a.verdict_bundle?.status||"NOT_RUN";
+  section.dataset.action=a.decision?.action||"UNREPORTED";
+  const decision=text("p",decisionText(a));decision.className="decision-action";section.append(decision);
+  section.append(text("p",verdictText(a)));
+  if(a.decision?.action==="BLOCKED_EVIDENCE"||a.verdict_bundle?.status==="BLOCKED"){
+   section.append(text("p","شواهد کافی برای نتیجه قطعی وجود ندارد؛ این وضعیت نقص اثبات‌شده یا ناممکن بودن طرح نیست."));
+  }
+  if(a.decision?.action==="REJECT_UNSUPPORTED_DEFECT"){
+   section.append(text("p","نقص ثبت شده، اما عملگر اصلاح مجاز برای آن در موتور فعلی موجود نیست."));
+  }
   if(!v||v.status==="NOT_RUN"){
    section.append(text("p",a.solver.status==="UNKNOWN"?"بودجه حل پایان یافت؛ ناممکن بودن اثبات نشده است.":a.solver.status==="INFEASIBLE"?"در محدوده همین توپولوژی و شبکه راه‌حل پیدا نمی‌شود.":"هندسه قابل کنترل تولید نشد."));
   }else{
    section.append(text("p",a.accepted?"کنترل هندسه و DXF موفق؛ کیفیت حرفه‌ای هنوز بررسی نشده.":a.selection_status==="VALID_NOT_SELECTED"?"هندسه و DXF معتبر؛ برای نمایش مجموعه محدود گزینه‌های متمایز انتخاب نشد.":a.selection_status==="VALID_REPEAT"?"هندسه معتبر اما امضای معنایی تکراری است.":"این گزینه برای خروجی پذیرفته نشده است."));
-   const items=[...(a.repair?.status==="SCOPED_REPAIR_PASS"?a.repair.before.issues:[]),...v.issues];
+   const items=[...(a.repair?.status==="SCOPED_REPAIR_PASS"&&Array.isArray(a.repair.before?.issues)?a.repair.before.issues:[]),...(Array.isArray(v.issues)?v.issues:[])].filter(i=>i&&typeof i.code==="string");
    for(const issue of items){const subject=issue.role?(labels[issue.role]||issue.role):issue.roles?.map(r=>labels[r]||r).join(" / ")||"";section.append(text("p",(issueLabels[issue.code]||issue.code)+(subject?" · "+subject:"")));}
-   if(a.repair?.status==="SCOPED_REPAIR_PASS")section.append(text("p","خطای بازشو در نسخه فرزند رفع و دوباره کنترل شد."));
-   for(const error of v.dxf_errors||[])section.append(text("p","کنترل DXF: "+error));
+   if(a.repair?.status==="SCOPED_REPAIR_PASS"){
+    section.append(text("p",a.verdict_bundle?.status==="PASS"?"خطای بازشو در نسخه فرزند رفع شد و کنترل هندسه و DXF موفق بود.":"اصلاح هندسی بازشو ثبت شد؛ پذیرش نهایی این گزینه تأیید نشده است."));
+    const changed=a.repair.changed_openings;
+    if(Array.isArray(changed))section.append(text("p","تعداد بازشوهای تغییرکرده: "+changed.length));
+    section.append(text("p","نسخه والد و فرزند در شواهد Backend ثبت شده‌اند؛ مقایسه تصویری نسخه مردود هنوز در این رابط موجود نیست."));
+   }
+   for(const error of Array.isArray(v.dxf_errors)?v.dxf_errors:[])section.append(text("p","کنترل DXF: "+error));
   }
   panel.append(section);
  }
