@@ -171,3 +171,33 @@ def test_verifier_rejects_compiler_omission_even_when_solver_uses_bad_instance_l
     assert result["status"] == "INVALID"
     assert result["floors"] == []
     assert "ZONE_IDENTITY_MISMATCH" in result["verification"]["issues"]
+
+
+def test_publication_rejects_scope_promotion_and_detached_selected_alternative():
+    pytest.importorskip("ortools")
+    from building_ai.design.program_zoning import search_zoning
+    from gateway.program_contract import REQUEST, check_publication
+
+    program = SpatialProgram.model_validate({
+        "site_area_m2": "100",
+        "floors": [{"level": 1, "gross_limit_m2": "100", "reserved_m2": "4"}],
+        "groups": [{"group_id": "room", "label": "Room", "count": 1, "area_each_m2": "16"}],
+    })
+    allocation = solve_allocation(program)
+    envelope = ZoningEnvelope(width_m="10", length_m="10", core={"width_m": "2", "length_m": "2"})
+    result = search_zoning(program, allocation, envelope)
+    assert result["status"] == "ZONING_PASS"
+    assert len(result["alternatives"]) >= 2
+    request = REQUEST.validate_python({
+        "kind": "zoning", "program": program, "envelope": envelope,
+        "allocation": allocation, "alternatives": [], "allow_reallocation": False,
+    })
+    check_publication(request, result)
+    promoted = deepcopy(result)
+    promoted["architectural_plan"] = True
+    with pytest.raises(ValueError, match="cannot claim"):
+        check_publication(request, promoted)
+    detached = deepcopy(result)
+    detached["alternatives"].reverse()
+    with pytest.raises(ValueError, match="first alternative"):
+        check_publication(request, detached)

@@ -12,12 +12,16 @@ from xml.etree import ElementTree
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.history import ChangeSet
+from building_ai.contracts.verification import VerificationStatus
 from building_ai.exporters.plan_files import write_dxf, write_svg
 from building_ai.foundation.process_usage import process_usage
 from building_ai.verification.plan_check import verify_plan
 from building_ai.verification.plan_compare import compare_options, review_layouts
 from building_ai.verification.plan_dxf import verify_dxf
-from building_ai.verification.verdict_adapter import build_verdict_bundle
+from building_ai.verification.verdict_adapter import (
+    build_verdict_bundle,
+    classify_report,
+)
 
 from .layout_strategy import select_layout_strategy
 from .plan_solver import solve
@@ -31,12 +35,15 @@ def write_json(path, value):
     )
 
 
-def _publish(model, brief, directory):
+_CHECK_NOT_RUN = object()
+
+
+def _publish(model, brief, directory, *, geometry_report=_CHECK_NOT_RUN):
     directory.mkdir(parents=True, exist_ok=False)
-    checked = verify_plan(model, brief)
+    checked = verify_plan(model, brief) if geometry_report is _CHECK_NOT_RUN else geometry_report
     write_json(directory / "validation.json", checked)
     write_json(directory / "model.json", model.model_dump(mode="json"))
-    if checked["status"] != "GEOMETRY_PASS":
+    if classify_report("plan.geometry", checked)[0] != VerificationStatus.PASS:
         return False, checked, None
     write_svg(model, directory / "plan.svg")
     write_dxf(model, directory / "plan.dxf")
@@ -52,7 +59,7 @@ def _publish(model, brief, directory):
         raise ValueError("Exported file is not an SVG document")
     cad = verify_dxf(model, directory / "plan.dxf")
     write_json(directory / "dxf-validation.json", cad)
-    if cad["status"] != "DXF_PASS":
+    if classify_report("plan.dxf", cad)[0] != VerificationStatus.PASS:
         # Keep failed CAD explicitly separate from downloadable accepted plan names.
         for name in ("plan.svg", "plan.dxf"):
             (directory / name).rename(directory / ("rejected-" + name))
@@ -88,30 +95,66 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         }
         if model is not None:
             initial = verify_plan(model, brief)
-            if initial["status"] != "GEOMETRY_PASS":
-                child, repair = repair_portal_defect(model, brief)
-                write_json(output / f"repair-{index}.json", repair)
-                record["repair"] = repair
-                if child is not None:
+            domain_status, reason = classify_report("plan.geometry", initial)
+            decision = {
+                "input_model_digest": model.digest(),
+                "geometry_verdict": domain_status.value,
+                "reason": reason,
+            }
+            if domain_status == VerificationStatus.BLOCKED:
+                decision["action"] = "BLOCKED_EVIDENCE"
+                record["repair"] = {"status": "NOT_REPAIRED", "reason": reason}
+            elif domain_status == VerificationStatus.PASS:
+                decision["action"] = "VERIFY_EXPORT"
+                record["repair"] = {"status": "NOT_NEEDED"}
+            else:
+                # The only currently qualified repair operator is rectangular
+                # aperture repair. Do not retry blindly on other defects.
+                targeted = any(
+                    issue["code"] == "ACCESS_CLEAR_WIDTH_INVALID"
+                    and issue.get("opening_id")
+                    for issue in initial["issues"]
+                )
+                same_problem = (
+                    model.brief_sha256 == strategy["problem_hash"]
+                    and model.project == brief.project
+                )
+                if not targeted or not same_problem:
+                    decision["action"] = "REJECT_UNSUPPORTED_DEFECT"
+                    record["repair"] = {
+                        "status": "NOT_REPAIRED",
+                        "reason": "No qualified same-problem repair operator",
+                    }
+                else:
+                    decision["action"] = "REPAIR_R1_APERTURE"
                     rejected = output / f"rejected-parent-{index}"
                     rejected.mkdir()
                     write_json(rejected / "model.json", model.model_dump(mode="json"))
                     write_json(rejected / "validation.json", initial)
-                    model = child
-            else:
-                record["repair"] = {"status": "NOT_NEEDED"}
-            passed, checked, cad = _publish(model, brief, output / f"option-{index}")
+                    child, repair = repair_portal_defect(model, brief)
+                    write_json(output / f"repair-{index}.json", repair)
+                    record["repair"] = repair
+                    if child is not None:
+                        model = child
+            record["decision"] = decision
+            passed, checked, cad = _publish(
+                model, brief, output / f"option-{index}",
+                geometry_report=(initial if model.digest() == decision["input_model_digest"]
+                                 else _CHECK_NOT_RUN),
+            )
+            checked_view = checked if isinstance(checked, dict) else {}
+            cad_view = cad if isinstance(cad, dict) else {}
             record.update(
                 accepted=passed,
-                geometry_status=checked["status"],
-                dxf_status=cad["status"] if cad else "NOT_EXPORTED",
+                geometry_status=checked_view.get("status", "UNKNOWN"),
+                dxf_status=cad_view.get("status", "UNKNOWN") if cad is not None else "NOT_EXPORTED",
                 verification={
-                    "status": checked["status"],
+                    "status": checked_view.get("status", "UNKNOWN"),
                     "model_digest": model.digest(),
                     "problem_hash": strategy["problem_hash"],
                     "version_id": model.design_version.version_id,
-                    "issues": checked["issues"],
-                    "dxf_errors": cad.get("errors", []) if cad else [],
+                    "issues": checked_view.get("issues", []),
+                    "dxf_errors": cad_view.get("errors", []),
                 },
             )
             bundle = build_verdict_bundle(model, brief, output / f"option-{index}", checked, cad)
@@ -128,6 +171,12 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
                     accepted.append(model)
             else:
                 record["accepted"] = False
+        else:
+            record["decision"] = {"action": {
+                "INFEASIBLE": "NEXT_SCOPED_HYPOTHESIS",
+                "UNKNOWN": "NEXT_BOUNDED_HYPOTHESIS",
+            }.get(solver.get("status"), "NO_CANDIDATE"),
+                "solver_status": solver.get("status")}
         results.append(record)
     if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
         # Compare measured proxies across the complete independently valid pool.
@@ -212,6 +261,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
     unresolved = all(
         r["solver"]["status"] in {"INFEASIBLE", "UNKNOWN"} for r in results
     )
+    evidence_blocked = sum(r.get("verdict_bundle", {}).get("status") == "BLOCKED" for r in results)
     status = (
         "MVP_PASS"
         if acceptance_demo and is_ci and comparison["three_options_acceptance"] == "PASS"
@@ -221,13 +271,14 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
         else "INFEASIBLE"
         if infeasible
         else "UNKNOWN"
-        if unresolved
+        if unresolved or evidence_blocked
         else "NOT_ACCEPTED"
     )
     run = {
         "mission": "MVP-PLAN-01",
         "status": status,
         "accepted_plan_count": len(accepted),
+        "evidence_blocked_count": evidence_blocked,
         "three_options_acceptance": comparison["three_options_acceptance"],
         "strategy": strategy,
         "diversity_pairs": comparison["pairs"],

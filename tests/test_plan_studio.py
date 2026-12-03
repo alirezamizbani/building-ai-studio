@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+from decimal import Decimal
 from http.client import HTTPConnection
 from pathlib import Path
 
@@ -116,6 +117,9 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
     assert record.status == "COMPLETED" and record.max_model_calls == 0
     assert record.job_id.replace("-", "") == job["id"]
     assert job["result"]["status"] == "LOCAL_GEOMETRY_PASS"
+    assert job["publication"]["status"] == "PASS"
+    assert job["publication"]["accepted_count"] == 3
+    assert job["publication"]["problem_hash"] == job["result"]["strategy"]["problem_hash"]
     assert len(job["options"]) == 3
     assert job["result"]["three_options_acceptance"] == "PASS"
     limits = job["limits"]
@@ -515,6 +519,19 @@ def test_zoning_api_requires_verified_server_study(server):
     assert subdivided["verification"]["status"] == "PASS"
     parent_id = next(n["node_id"] for n in snapshot["levels"][0]["spaces"] if n["source_key"] == zone["id"])
     assert subdivided["spatial_snapshot"]["parent_zone_id"] == parent_id
+    placement = subdivided["spatial_snapshot"]["parent_placement"]
+    assert placement == subdivided["parent"]["placement"]
+    assert placement["parent_source_digest"] == snapshot["source_digest"]
+    assert placement["parent_problem_hash"] == snapshot["problem_hash"]
+    assert placement["parent_root_id"] == snapshot["root_id"]
+    assert placement["parent_level_id"] == snapshot["levels"][0]["node_id"]
+    assert placement["parent_level"] == 1
+    assert placement["parent_zone_id"] == parent_id
+    assert Decimal(placement["origin_x_m"]) == Decimal(zone["x"]) / 2
+    assert Decimal(placement["origin_y_m"]) == Decimal(zone["y"]) / 2
+    forged = {**child, "parent_placement": {**placement, "origin_x_m": "999"}}
+    assert request(server, "POST", "/plan/program/subdivide", json.dumps(forged), headers(server))[0] == 400
+
     child["zone_id"] = "@reserve"
     assert request(server, "POST", "/plan/program/subdivide", json.dumps(child), headers(server))[0] == 400
     assert request(server, "POST", "/plan/program/zoning", json.dumps(payload), {})[0] == 403
@@ -630,3 +647,613 @@ def test_publication_gate_rejects_tampered_worker_evidence():
     corrupted["results"][0]["floors"][0]["counts"]["room"] = 0
     with pytest.raises(ValueError):
         check_publication(typed, corrupted)
+
+
+def test_publication_gate_rejects_tampered_plan_artifacts(server):
+    from copy import deepcopy
+
+    from building_ai.building_model.brief import PlanBrief
+    from gateway.plan_publication import check_plan_publication
+
+    brief = PlanBrief.model_validate(payload(server))
+    status, start = submit(server, brief.model_dump(mode="json"))
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    root = server.plan_service.root / job["id"] / "product"
+    report = job["result"]
+    assert check_plan_publication(root, report, brief)["accepted_count"] == 3
+
+    forged = deepcopy(report)
+    forged["accepted_plan_count"] += 1
+    with pytest.raises(ValueError, match="count"):
+        check_plan_publication(root, forged, brief)
+    forged = deepcopy(report)
+    forged["options"][0]["verification"]["model_digest"] = "0" * 64
+    with pytest.raises(ValueError, match="subject"):
+        check_plan_publication(root, forged, brief)
+    svg = root / "option-1/plan.svg"
+    original = svg.read_bytes()
+    try:
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+        with pytest.raises(ValueError, match="preview"):
+            check_plan_publication(root, report, brief)
+    finally:
+        svg.write_bytes(original)
+
+
+def test_gateway_denies_publication_when_independent_readback_fails(server, monkeypatch):
+    from gateway import plan_service
+
+    def reject(*args):
+        raise ValueError("injected independent rejection")
+
+    monkeypatch.setattr(plan_service, "check_plan_publication", reject)
+    status, start = submit(server, payload(server))
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "FAILED"
+    assert job["options"] == []
+    assert "بازخوانی مستقل" in job["error"]
+    assert request(server, "GET", f"/plan/jobs/{start['id']}/files/option-1/plan.dxf")[0] == 409
+
+
+def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkeypatch):
+    from gateway.plan_service import PlanError, PlanService, default_brief
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    path = tmp_path / "revisions.sqlite3"
+    first = PlanService(project_store=path)
+    try:
+        submitted = first.submit(default_brief())
+        first.thread.join(timeout=20)
+        job = first.get(submitted["id"])
+        assert job["state"] == "COMPLETED"
+        saved = first.save_plan({"job_id": job["id"], "option": 2})
+        assert saved["kind"] == "plan_revision"
+        assert saved["parent_id"] is None
+        child = first.save_plan({"job_id": job["id"], "option": 3, "parent_id": saved["id"]})
+        assert child["parent_id"] == saved["id"]
+        before = {name: first.file(job["id"], name)[0] for name in job["options"][1]["files"]}
+        job_brief = json.loads(first.file(job["id"], "brief.json")[0])
+        with pytest.raises(PlanError):
+            first.save_plan({"job_id": job["id"], "option": 999})
+        with pytest.raises(PlanError):
+            first.save_plan({"job_id": job["id"], "option": 1, "parent_id": "0" * 32})
+    finally:
+        first.close()
+    second = PlanService(project_store=path)
+    try:
+        restored = second.restore_plan({"id": saved["id"]})
+        assert restored["job"]["id"] == job["id"]
+        assert restored["selected"] == 2
+        assert restored["children"] == [child["id"]]
+        following = second.restore_plan({"id": child["id"]})
+        assert following["selected"] == 3
+        assert following["parent_id"] == saved["id"]
+        assert second.restore_plan({"id": following["parent_id"]})["selected"] == 2
+        assert restored["job"]["publication"]["status"] == "PASS"
+        assert restored["source_file_restored"] is False
+        assert restored["brief"] == job_brief
+        assert {name: second.file(job["id"], name)[0] for name in before} == before
+        # A repeat open must not duplicate or mutate a live result.
+        assert second.restore_plan({"id": saved["id"]})["selected"] == 2
+        assert len(second.jobs) == 1
+        # The live slot can be reclaimed without deleting the durable snapshot.
+        assert second.release_saved_plan({"id": saved["id"]})["status"] == "RELEASED"
+        assert not second.jobs
+        assert second.release_saved_plan({"id": saved["id"]})["status"] == "ALREADY_RELEASED"
+        assert second.restore_plan({"id": saved["id"]})["selected"] == 2
+        assert {name: second.file(job["id"], name)[0] for name in before} == before
+        with pytest.raises(PlanError):
+            second.restore_plan({"id": "../etc/passwd"})
+    finally:
+        second.close()
+
+
+def test_revision_routes_require_csrf_and_enabled_store(server):
+    body = json.dumps({"job_id": "0" * 32, "option": 1})
+    assert request(server, "POST", "/plan/revisions/save", body, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/save", body, headers(server))[0] == 409
+    restore = json.dumps({"id": "0" * 32})
+    assert request(server, "POST", "/plan/revisions/restore", restore, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/restore", restore, headers(server))[0] == 404
+    assert request(server, "POST", "/plan/revisions/release", restore, {})[0] == 403
+    assert request(server, "POST", "/plan/revisions/release", restore, headers(server))[0] == 404
+
+
+def test_divider_edit_changes_real_geometry_and_preserves_parent(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.history import ChangeSet
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import DividerMove, move_divider
+    from building_ai.verification.plan_check import rectangular_bounds, verify_plan
+    from gateway.plan_archive import pack, unpack
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    selected = None
+    for option in parent_job["options"]:
+        root = server.plan_service.root / parent_job["id"] / "product" / f"option-{option['option']}"
+        parent = BuildingPlan.model_validate_json((root / "model.json").read_bytes())
+        snapshot = option["spatial_snapshot"]["levels"][0]
+        assert len(snapshot["physical_elements"]) == len(parent.floor.walls) + len(parent.floor.accesses) + len(parent.floor.adjacencies)
+        assert len(snapshot["relations"]) == len(parent.floor.accesses) + len(parent.floor.adjacencies)
+        for wall in option["editable_dividers"]:
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                expected, _ = move_divider(parent, brief, command)
+                if expected is not None:
+                    selected = (parent, option, wall, command, expected)
+                    break
+            if selected:
+                break
+        if selected:
+            break
+    assert selected is not None, "At least one real bounded edit must be feasible in the fixture"
+    parent, option, wall, command, expected = selected
+    body = {"job_id": parent_job["id"], "option": option["option"], "command": command.model_dump(mode="json")}
+    stale = {**body, "command": {**body["command"], "parent_digest": "0"*64}}
+    assert request(server, "POST", "/plan/edit/divider", json.dumps(stale), headers(server))[0] == 409
+    assert request(server, "POST", "/plan/edit/divider", json.dumps(body), {})[0] == 403
+    for delta in ("0", "0.01", "3"):
+        invalid = {**body, "command": {**body["command"], "delta_m": delta}}
+        assert request(server, "POST", "/plan/edit/divider", json.dumps(invalid), headers(server))[0] == 400
+    assert len(server.plan_service.jobs) == 1
+    code, _, raw = request(server, "POST", "/plan/edit/divider", json.dumps(body), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["status"] == "EDIT_ACCEPTED"
+    job = result["job"]
+    assert job["publication"]["status"] == "PASS"
+    assert job["parent_job_id"] == parent_job["id"]
+    child = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-1/model.json")[2])
+    assert child == expected
+    assert child.digest() != parent.digest()
+    assert child.brief_sha256 == parent.brief_sha256
+    assert child.design_version.parent_version_id == parent.design_version.version_id
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    affected = {wall["low_space_id"], wall["high_space_id"]}
+    for old, new in zip(parent.floor.spaces, child.floor.spaces, strict=True):
+        assert old.element == new.element
+        assert (old != new) == (old.element.element_id in affected)
+    for old, new in zip(parent.floor.walls, child.floor.walls, strict=True):
+        assert old.element == new.element
+        if old.element.element_id == command.wall_id:
+            axis = 0 if wall["axis"] == "x" else 1
+            assert rectangular_bounds(new)[axis] - rectangular_bounds(old)[axis] == command.delta_m
+        else:
+            assert old == new
+    assert ChangeSet.between(parent, child).apply(child, undo=True) == parent
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/option-1/plan.dxf")[0] == 200
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/edit-evidence.json")[0] == 200
+    original = request(server, "GET", f"/plan/jobs/{parent_job['id']}/files/option-{option['option']}/model.json")[2]
+    assert BuildingPlan.model_validate_json(original) == parent
+    archived = pack(server.plan_service.root / job["id"] / "product", job, brief, 1)
+    restored, restored_brief, publication, selection = unpack(archived, tmp_path / "restored-edit")
+    assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
+    assert publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-edit/option-1/model.json").read_bytes()) == child
+    for delta in ("2", "-2"):
+        rejected = {**body, "command": {**body["command"], "delta_m": delta}}
+        code, _, raw = request(server, "POST", "/plan/edit/divider", json.dumps(rejected), headers(server))
+        assert code == 200
+        outcome = json.loads(raw)
+        if outcome["status"] == "EDIT_REJECTED":
+            assert outcome["evidence"]["issues"]
+            assert "job" not in outcome
+            break
+    else:
+        pytest.fail("The fixture must exercise a rejected constrained edit")
+
+
+def test_room_position_swap_real_api_and_replay(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_check import verify_plan
+    from gateway.plan_archive import pack, unpack
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    option = parent_job["options"][0]
+    parent = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json")[2])
+    ids = {space.role: space.element.element_id for space in parent.floor.spaces}
+    pair = {ids["bedroom_a"], ids["bedroom_b"]}
+    assert any(set(item.values()) == pair for item in option["swappable_rooms"])
+    command = {"parent_digest": parent.digest(), "first_space_id": ids["bedroom_a"],
+               "second_space_id": ids["bedroom_b"]}
+    body = {"job_id": start["id"], "option": option["option"], "command": command}
+    stale = {**body, "command": {**command, "parent_digest": "0"*64}}
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(stale), headers(server))[0] == 409
+    forbidden = {**body, "command": {**command, "second_space_id": ids["circulation"]}}
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(forbidden), headers(server))[0] == 400
+    assert request(server, "POST", "/plan/edit/room-swap", json.dumps(body), {})[0] == 403
+    code, _, raw = request(server, "POST", "/plan/edit/room-swap", json.dumps(body), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["status"] == "EDIT_ACCEPTED", result
+    job = result["job"]
+    assert job["publication"]["status"] == "PASS"
+    assert job["result"]["mission"] == "ROOM-SWAP-01"
+    child = BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-1/model.json")[2])
+    assert child.brief_sha256 == parent.brief_sha256
+    assert child.design_version.parent_version_id == parent.design_version.version_id
+    assert child.floor.walls == parent.floor.walls
+    assert verify_plan(child, brief)["status"] == "GEOMETRY_PASS"
+    before = {s.element.element_id: s for s in parent.floor.spaces}
+    after = {s.element.element_id: s for s in child.floor.spaces}
+    assert before.keys() == after.keys()
+    assert after[ids["bedroom_a"]].boundary.polygon == before[ids["bedroom_b"]].boundary.polygon
+    assert after[ids["bedroom_b"]].boundary.polygon == before[ids["bedroom_a"]].boundary.polygon
+    assert all(after[sid] == before[sid] for sid in before if sid not in pair)
+    assert request(server, "GET", f"/plan/jobs/{job['id']}/files/edit-evidence.json")[0] == 200
+    snapshot = pack(server.plan_service.root / job["id"] / "product", job, brief, 1)
+    restored, restored_brief, publication, selection = unpack(snapshot, tmp_path / "restored-swap")
+    assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
+    assert publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-swap/option-1/model.json").read_bytes()) == child
+
+
+def test_design_tool_proposal_is_bound_to_verified_model_and_idempotent(server):
+    code, start = submit(server, payload(server))
+    assert code == 202
+    parent = terminal(server, start["id"])
+    assert parent["state"] == "COMPLETED"
+    option = parent["options"][0]
+    snap = option["spatial_snapshot"]
+    space = next(s for s in snap["levels"][0]["spaces"] if s["source_key"] == "bedroom_a")
+    context = {"job_id": parent["id"], "option": option["option"], "parent_digest": snap["source_digest"]}
+    data = {"message": "جای خواب A و خواب B را عوض کن", "history": [],
+            "selected_space_id": space["node_id"], **context}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data))[0] == 403
+    forged = {**data, "selected_space_id": "not-in-plan"}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(forged), headers(server))[0] == 400
+    stale = {**data, "parent_digest": "0"*64}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(stale), headers(server))[0] == 409
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposed = json.loads(raw)
+    assert proposed["status"] == "TOOL_PROPOSED"
+    assert proposed["origin"] == "EXPLICIT_COMMAND"
+    p = proposed["proposal"]
+    assert p["tool"] == "ROOM_SWAP"
+    assert p["preview_scope"] == "GEOMETRY_PASS_NOT_PUBLISHED"
+    assert p["preview_snapshot"]["source_digest"] == p["preview_child_digest"]
+    assert p["preview_snapshot"]["problem_hash"] == snap["problem_hash"]
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": p["id"], **context}
+    forged = {**apply, "option": 999}
+    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(forged), headers(server))[0] == 409
+    assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply))[0] == 403
+    service = server.plan_service
+    with service.lock:
+        service.active = "injected-busy"
+    try:
+        assert request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))[0] == 409
+        assert service.tool_proposals[p["id"]]["state"] == "PROPOSED"
+    finally:
+        with service.lock:
+            service.active = None
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    edited = json.loads(raw)
+    assert edited["status"] == "EDIT_ACCEPTED"
+    assert edited["job"]["parent_job_id"] == parent["id"]
+    assert edited["job"]["publication"]["status"] == "PASS"
+    assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == p["preview_child_digest"]
+    assert edited["operation"]["transitions"] == ["PROPOSED", "APPROVED", "EXECUTING", "VERIFIED", "COMMITTED"]
+    assert edited["job"]["assistant_tool_trace"]["id"] == p["id"]
+    assert edited["job"]["options"][0]["spatial_snapshot"] == p["preview_snapshot"]
+    code, _, repeated = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200 and json.loads(repeated) == edited
+    assert len(server.plan_service.jobs) == 2
+
+
+def test_local_model_intent_uses_real_divider_operator_not_model_coordinates(server, monkeypatch):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import DividerMove, move_divider
+    from gateway import architect_assistant
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    parent_job = terminal(server, start["id"])
+    assert parent_job["state"] == "COMPLETED"
+    witness = None
+    for option in parent_job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        for divider in option["editable_dividers"]:
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=divider["wall_id"], delta_m=delta)
+                child, _ = move_divider(parent, brief, command)
+                if child is not None:
+                    role = divider["low_role"]
+                    old = next(s for s in parent.floor.spaces if s.role == role)
+                    new = next(s for s in child.floor.spaces if s.role == role)
+                    witness = (option, role, old.element.element_id, new.area_m2() - old.area_m2())
+                    break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None
+    option, role, selected, delta_area = witness
+    intent = {"kind": "resize", "role": role, "delta_area_m2": str(delta_area)}
+    response = {"questions": [], "intent": intent}
+
+    def fake(path, body=None, timeout=5):
+        if path == "/api/tags":
+            return {"models": [{"name": "qwen3:8b"}]}
+        assert body["model"] == "qwen3:8b"
+        assert '"selected": true' in body["prompt"]
+        return {"model": "qwen3:8b", "done": True, "response": json.dumps(response)}
+
+    monkeypatch.setattr(architect_assistant, "ollama", fake)
+    context = {"job_id": parent_job["id"], "option": option["option"],
+               "parent_digest": option["spatial_snapshot"]["source_digest"]}
+    data = {"message": "مساحت فضای منتخب را به مقدار مشخص تغییر بده", "history": [],
+            "selected_space_id": selected, **context}
+    response["questions"] = ["مقدار دقیق؟"]
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "CLARIFY"
+    response["questions"] = []
+    response["intent"] = {**intent, "wall_id": "fabricated"}
+    assert request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))[0] == 502
+    response["intent"] = intent
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    result = json.loads(raw)
+    assert result["origin"] == "LOCAL_MODEL"
+    assert result["status"] == "TOOL_PROPOSED"
+    proposal = result["proposal"]
+    assert proposal["tool"] == "DIVIDER_MOVE"
+    ranking = proposal["ranking"]
+    assert ranking["policy"] == "PARETO_THEN_LEXICOGRAPHIC_GOAL_FIRST"
+    assert 1 <= ranking["frontier_count"] <= ranking["verified"] <= ranking["attempted"] <= 12
+    assert ranking["selected_digest"] == proposal["preview_child_digest"]
+    frontier = [row for row in ranking["candidates"] if row["nondominated"]]
+    chosen = next(row for row in frontier if row["child_digest"] == ranking["selected_digest"])
+    assert tuple(map(Decimal, chosen["objectives"])) == min(tuple(map(Decimal, row["objectives"])) for row in frontier)
+    assert proposal["command"]["wall_id"] in {w["wall_id"] for w in option["editable_dividers"]}
+    changed = next(c for c in proposal["changes"] if c["role"] == role)
+    assert Decimal(changed["delta_area_m2"]) == delta_area
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": proposal["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    edited = json.loads(raw)
+    assert edited["status"] == "EDIT_ACCEPTED"
+    assert edited["job"]["publication"]["status"] == "PASS"
+    assert edited["job"]["options"][0]["spatial_snapshot"]["source_digest"] == proposal["preview_child_digest"]
+
+
+def test_assistant_atomic_ordered_edit_sequence(server, tmp_path):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.edit_sequence import EditSequence, replay_sequence
+    from building_ai.design.room_swap import RoomSwap, swap_rooms
+    from building_ai.design.wall_edit import (
+        DividerMove,
+        editable_dividers,
+        move_divider,
+    )
+    from gateway.design_tool_assistant import LABELS
+    from gateway.plan_archive import pack, unpack
+    from gateway.study_archive import StudyArchive
+
+    store = tmp_path / "tool-experience.sqlite3"
+    server.plan_service.archive = StudyArchive(store)
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED"
+    witness = None
+    for option in job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        ids = {s.role: s.element.element_id for s in parent.floor.spaces}
+        swap = RoomSwap(parent_digest=parent.digest(), first_space_id=ids["bedroom_a"],
+                        second_space_id=ids["bedroom_b"])
+        middle, _ = swap_rooms(parent, brief, swap)
+        if middle is None:
+            continue
+        for wall in editable_dividers(middle):
+            for delta in ("0.1", "-0.1"):
+                move = DividerMove(parent_digest=middle.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                child, _ = move_divider(middle, brief, move)
+                if child is None:
+                    continue
+                role = wall["low_role"]
+                before = next(s for s in middle.floor.spaces if s.role == role)
+                after = next(s for s in child.floor.spaces if s.role == role)
+                witness = (option, parent, swap, middle, role, after.area_m2() - before.area_m2())
+                break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None, "A real two-operation witness is required"
+    option, parent, swap, middle, role, delta = witness
+    context = {"job_id": job["id"], "option": option["option"], "parent_digest": parent.digest()}
+    prefix = "جای خواب A و خواب B را عوض کن"
+    data = {"message": prefix + "؛ سپس " + prefix, "history": [],
+            "selected_space_id": None, **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    # The first swap is feasible, but the second operation is outside the profile.
+    data["message"] = prefix + "؛ سپس جای خواب A و گردش را عوض کن"
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    assert len(server.plan_service.jobs) == 1
+    direction = "افزایش" if delta > 0 else "کاهش"
+    data["message"] = f"{prefix}؛ سپس مساحت {LABELS[role]} را {abs(delta):f} مترمربع {direction} بده"
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposed = json.loads(raw)
+    assert proposed["origin"] == "EXPLICIT_COMMAND"
+    assert proposed["status"] == "TOOL_PROPOSED"
+    p = proposed["proposal"]
+    assert p["tool"] == "EDIT_SEQUENCE"
+    assert len(p["command"]["steps"]) == 2
+    assert p["command"]["steps"][0]["command"] == swap.model_dump(mode="json")
+    assert p["command"]["steps"][1]["command"]["parent_digest"] == middle.digest()
+    assert len(p["planning"]) == 2
+    assert p["search"]["policy"] == "local_edit_search_v2"
+    assert 0 < p["search"]["attempted"] <= p["search"]["trial_limit"] == 48
+    assert p["experience"] == "NEW_SEARCH"
+    assert p["preview_snapshot"]["problem_hash"] == parent.brief_sha256
+    assert len(server.plan_service.jobs) == 1
+    command = EditSequence.model_validate(p["command"])
+    expected, evidence = replay_sequence(parent, brief, command)
+    assert expected is not None and expected.digest() == p["preview_child_digest"]
+    broken = json.loads(command.model_dump_json())
+    broken["steps"][1]["command"]["parent_digest"] = parent.digest()
+    with pytest.raises(ValueError, match="step parent digest"):
+        replay_sequence(parent, brief, EditSequence.model_validate(broken))
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": p["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    outcome = json.loads(raw)
+    assert outcome["status"] == "EDIT_ACCEPTED"
+    assert outcome["operation"]["state"] == "COMMITTED"
+    assert outcome["experience_storage"] == "STORED"
+    server.plan_service.archive = StudyArchive(store)
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    remembered = json.loads(raw)["proposal"]
+    assert remembered["experience"] == "EXACT_CASE_REVALIDATED"
+    assert remembered["preview_child_digest"] == p["preview_child_digest"]
+    assert remembered["id"] != p["id"]
+    assert remembered["command"] == p["command"]
+    assert outcome["evidence"] == evidence
+    child_job = outcome["job"]
+    assert child_job["result"]["mission"] == "EDIT-SEQUENCE-01"
+    assert child_job["parent_job_id"] == job["id"]
+    assert child_job["options"][0]["spatial_snapshot"] == p["preview_snapshot"]
+    assert child_job["publication"]["status"] == "PASS"
+    assert len(server.plan_service.jobs) == 2  # one final child, no intermediate jobs
+    assert request(server, "GET", f"/plan/jobs/{child_job['id']}/files/option-1/plan.dxf")[0] == 200
+    snapshot = pack(server.plan_service.root / child_job["id"] / "product", child_job, brief, 1)
+    restored, _, publication, _ = unpack(snapshot, tmp_path / "restored-sequence")
+    assert restored["id"] == child_job["id"] and publication["status"] == "PASS"
+    assert BuildingPlan.model_validate_json((tmp_path / "restored-sequence/option-1/model.json").read_bytes()) == expected
+    assert BuildingPlan.model_validate_json(request(
+        server, "GET", f"/plan/jobs/{job['id']}/files/option-{option['option']}/model.json")[2]) == parent
+
+
+def test_joint_area_goals_require_every_final_tolerance(server):
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.wall_edit import (
+        DividerMove,
+        editable_dividers,
+        move_divider,
+    )
+    from gateway.design_tool_assistant import LABELS
+
+    brief = PlanBrief.model_validate(payload(server))
+    code, start = submit(server, brief.model_dump(mode="json"))
+    assert code == 202
+    job = terminal(server, start["id"])
+    witness = None
+    for option in job["options"]:
+        path = f"/plan/jobs/{start['id']}/files/option-{option['option']}/model.json"
+        parent = BuildingPlan.model_validate_json(request(server, "GET", path)[2])
+        for wall in editable_dividers(parent):
+            for delta in ("0.1", "-0.1"):
+                command = DividerMove(parent_digest=parent.digest(), wall_id=wall["wall_id"], delta_m=delta)
+                child, _ = move_divider(parent, brief, command)
+                if child is None:
+                    continue
+                old = {s.role: s.area_m2() for s in parent.floor.spaces}
+                new = {s.role: s.area_m2() for s in child.floor.spaces}
+                goals = [(role, new[role] - old[role]) for role in (wall["low_role"], wall["high_role"])]
+                witness = (option, parent, goals)
+                break
+            if witness:
+                break
+        if witness:
+            break
+    assert witness is not None
+    option, parent, goals = witness
+    def phrase(role, delta):
+        direction = "افزایش" if delta > 0 else "کاهش"
+        return f"مساحت {LABELS[role]} را {abs(delta):f} مترمربع {direction} بده"
+
+    context = {"job_id": job["id"], "option": option["option"], "parent_digest": parent.digest()}
+    data = {"message": "همزمان " + "؛ ".join(phrase(role, delta) for role, delta in goals)
+            + "؛ خطای مجاز ۰ مترمربع", "history": [], "selected_space_id": None, **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(data), headers(server))
+    assert code == 200, raw
+    proposal = json.loads(raw)["proposal"]
+    assert proposal["intent"]["kind"] == "joint"
+    search = proposal["search"]
+    assert search["complete_paths"] >= 1
+    assert 0 < search["attempted"] <= 48
+    assert all(Decimal(goal["error_m2"]) == 0 for goal in search["joint_goals"])
+    assert len(server.plan_service.jobs) == 1
+    impossible = {**data, "message": "همزمان " + "؛ ".join(phrase(role, Decimal(20)) for role, _ in goals)
+                  + "؛ خطای مجاز ۰ مترمربع"}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/propose", json.dumps(impossible), headers(server))
+    assert code == 200 and json.loads(raw)["status"] == "NO_SCOPED_PROPOSAL"
+    assert len(server.plan_service.jobs) == 1
+    apply = {"proposal_id": proposal["id"], **context}
+    code, _, raw = request(server, "POST", "/plan/assistant/tools/apply", json.dumps(apply), headers(server))
+    assert code == 200, raw
+    outcome = json.loads(raw)
+    assert outcome["status"] == "EDIT_ACCEPTED"
+    assert outcome["job"]["publication"]["status"] == "PASS"
+    assert outcome["job"]["options"][0]["spatial_snapshot"] == proposal["preview_snapshot"]
+    assert len(server.plan_service.jobs) == 2
+
+
+def test_compound_search_backtracks_when_first_branch_is_blocked(monkeypatch):
+    """Controlled search-logic fixture; actual geometry is covered by API tests."""
+    from types import SimpleNamespace
+
+    from gateway import design_tool_assistant as assistant
+
+    def model(name):
+        return SimpleNamespace(floor=SimpleNamespace(model_dump_json=lambda: name), digest=lambda: name)
+
+    root, blocked, alternative, final = map(model, ("root", "blocked", "alternative", "final"))
+    first = assistant.ResizeIntent(kind="resize", role="bedroom_a", delta_area_m2="1")
+    second = assistant.ResizeIntent(kind="resize", role="bedroom_b", delta_area_m2="-1")
+    sequence = assistant.SequenceIntent(kind="sequence", steps=(first, second))
+    branches = {
+        ("root", "bedroom_a"): [("DIVIDER_MOVE", "first-choice", blocked, {}),
+                                ("DIVIDER_MOVE", "alternative", alternative, {})],
+        ("blocked", "bedroom_b"): [],
+        ("alternative", "bedroom_b"): [("DIVIDER_MOVE", "finish", final, {})],
+    }
+
+    def candidates(parent, _brief, intent, limit):
+        result = branches[(parent.digest(), intent.role)]
+        assert limit > 0
+        return result, max(1, len(result))
+
+    def finish(_parent, _brief, path):
+        assert [step[1] for step in path] == ["alternative", "finish"]
+        return "EDIT_SEQUENCE", "verified-chain-fixture", path[-1][2], {}
+
+    monkeypatch.setattr(assistant, "primitive_candidates", candidates)
+    monkeypatch.setattr(assistant, "_finish_chain", finish)
+    result = assistant.search_compound(root, None, sequence)
+    assert result[2] is final
+    assert result[3]["search"]["dead_ends"] == 1
+    assert result[3]["search"]["alternatives_explored"] == 1
+    assert result[3]["search"]["attempted"] == 4
+    assert result[3]["planning"][0]["chosen_child_digest"] == "alternative"

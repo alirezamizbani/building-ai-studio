@@ -97,6 +97,8 @@ def test_pipeline_persists_rejected_parent_and_verified_child(tmp_path, monkeypa
     run = plan_job.run_job(brief, output)
     assert run["options"][0]["accepted"]
     assert run["options"][0]["repair"]["status"] == "SCOPED_REPAIR_PASS"
+    assert run["options"][0]["decision"]["action"] == "REPAIR_R1_APERTURE"
+    assert run["options"][0]["decision"]["geometry_verdict"] == "FAIL"
     verification = run["options"][0]["verification"]
     assert verification["status"] == "GEOMETRY_PASS"
     assert verification["issues"] == []
@@ -235,3 +237,95 @@ def test_search_signature_separates_lineage_problem_and_access():
         update={"target_element_id": other})})
     changed_floor = model.floor.model_copy(update={"accesses": (changed, *model.floor.accesses[1:])})
     assert search_signature(model.model_copy(update={"floor": changed_floor}), model.brief_sha256) != original
+
+
+@pytest.mark.parametrize("check,report,expected", [
+    ("plan.geometry", None, "BLOCKED"),
+    ("plan.geometry", {"status": "UNKNOWN", "errors": [], "issues": []}, "BLOCKED"),
+    ("plan.geometry", {"status": "ERROR", "errors": ["tool stopped"], "issues": []}, "BLOCKED"),
+    ("plan.geometry", {"status": "INVALID", "errors": [], "issues": []}, "BLOCKED"),
+    ("plan.geometry", {"status": "INVALID", "errors": ["missing evidence"], "issues": []}, "BLOCKED"),
+    ("plan.geometry", {"status": "GEOMETRY_PASS", "errors": ["contradiction"], "issues": [{"code": "X"}]}, "BLOCKED"),
+    ("plan.geometry", {"status": "GEOMETRY_PASS", "errors": [], "issues": []}, "PASS"),
+    ("plan.geometry", {"status": "INVALID", "errors": ["width"], "issues": [{"code": "ACCESS_CLEAR_WIDTH_INVALID"}]}, "FAIL"),
+    ("plan.dxf", {"status": "UNKNOWN", "errors": []}, "BLOCKED"),
+    ("plan.dxf", {"status": "DXF_PASS", "errors": []}, "PASS"),
+    ("plan.dxf", {"status": "DXF_PASS", "errors": ["mismatch"]}, "BLOCKED"),
+    ("plan.dxf", {"status": "INVALID", "errors": ["mismatch"]}, "FAIL"),
+])
+def test_report_classification_does_not_invent_domain_failure(check, report, expected):
+    from building_ai.verification.verdict_adapter import classify_report
+
+    status, reason = classify_report(check, report)
+    assert status.value == expected
+    assert bool(reason) == (expected == "BLOCKED")
+
+
+@pytest.mark.parametrize("unresolved_report", [None, [], {"status": "UNKNOWN", "errors": [], "issues": []}])
+def test_job_blocks_unresolved_geometry_without_repair_or_export(tmp_path, monkeypatch, unresolved_report):
+    """Injected checker uncertainty, not an actual naturally occurring defect."""
+    brief = sample()
+    observed = []
+
+    def unresolved_first(model, active_brief):
+        if not observed:
+            observed.append(model.digest())
+            return unresolved_report
+        return verify_plan(model, active_brief)
+
+    def unexpected_repair(*args):
+        pytest.fail("Unresolved evidence must not enter the aperture repair operator")
+
+    monkeypatch.setattr(plan_job, "verify_plan", unresolved_first)
+    monkeypatch.setattr(plan_job, "repair_portal_defect", unexpected_repair)
+    output = tmp_path / "blocked"
+    run = plan_job.run_job(brief, output)
+    first = run["options"][0]
+    assert first["decision"]["action"] == "BLOCKED_EVIDENCE"
+    assert first["decision"]["input_model_digest"] == observed[0]
+    assert first["verdict_bundle"]["status"] == "BLOCKED"
+    assert run["evidence_blocked_count"] == 1
+    assert not first["accepted"]
+    assert not (output / "option-1/plan.dxf").exists()
+    assert not (output / "option-1/plan.svg").exists()
+    assert (output / "option-1/validation.json").is_file()
+    assert any(option["accepted"] for option in run["options"][1:])
+
+
+def test_job_rejects_non_aperture_defect_without_blind_repair(tmp_path, monkeypatch):
+    brief = sample()
+    injected = []
+
+    def solve_with_wrong_elevation(active_brief, family, **kwargs):
+        result, model = solve(active_brief, family, **kwargs)
+        if not injected and model is not None:
+            model = model.model_copy(update={"floor": model.floor.model_copy(update={
+                "elevation_m": model.floor.elevation_m + Decimal(1)
+            })})
+            injected.append(model.digest())
+        return result, model
+
+    def unexpected_repair(*args):
+        pytest.fail("Non-aperture failure must not enter the aperture repair operator")
+
+    monkeypatch.setattr(plan_job, "solve", solve_with_wrong_elevation)
+    monkeypatch.setattr(plan_job, "repair_portal_defect", unexpected_repair)
+    output = tmp_path / "unsupported"
+    run = plan_job.run_job(brief, output)
+    first = run["options"][0]
+    assert first["decision"]["action"] == "REJECT_UNSUPPORTED_DEFECT"
+    assert first["verdict_bundle"]["status"] == "FAIL"
+    assert not first["accepted"]
+    assert not (output / "option-1/plan.dxf").exists()
+    assert any(i["code"] == "FLOOR_ELEVATION_MISMATCH" for i in first["verification"]["issues"])
+    assert any(option["accepted"] for option in run["options"][1:])
+
+
+def test_all_unresolved_geometry_is_unknown_not_infeasible(tmp_path, monkeypatch):
+    brief = sample()
+    monkeypatch.setattr(plan_job, "verify_plan", lambda *args: None)
+    run = plan_job.run_job(brief, tmp_path / "all-blocked")
+    assert run["status"] == "UNKNOWN"
+    assert run["accepted_plan_count"] == 0
+    assert run["evidence_blocked_count"] == len(run["options"])
+    assert all(r["decision"]["action"] == "BLOCKED_EVIDENCE" for r in run["options"])

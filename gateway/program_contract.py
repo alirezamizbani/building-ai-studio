@@ -68,7 +68,15 @@ def check_publication(request, result):
         allocations = [result["child_allocation"]]
     else:
         allocations = [request.allocation, *(request.alternatives if request.allow_reallocation else [])]
-    for candidate in [result, *result.get("alternatives", [])]:
+    alternatives = result.get("alternatives", [])
+    if not isinstance(alternatives, list) or len(alternatives) > 3:
+        raise ValueError("Invalid zoning alternative matrix")
+    if alternatives and any(result.get(key) != alternatives[0].get(key)
+                            for key in ("problem_hash", "envelope", "floors", "allocation")):
+        raise ValueError("Selected zoning differs from first alternative")
+    for candidate in [result, *alternatives]:
+        if candidate.get("architectural_plan") is not False:
+            raise ValueError("Zoning cannot claim physical architectural design")
         if candidate.get("status") != "ZONING_PASS":
             raise ValueError("Unaccepted alternative")
         allocation = next((a for a in allocations if a["floors"] == candidate["allocation"]), None)

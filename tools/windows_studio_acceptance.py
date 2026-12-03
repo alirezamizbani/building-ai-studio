@@ -103,8 +103,10 @@ def main():
         "model": junit("model-tests.xml", 38),
     }
     os.environ["PLAN_STUDIO_URL"] = "http://127.0.0.1:8765"
+    os.environ["STUDIO_REQUIRE_REVISION_STORE"] = "1"
     server = start(
-        [py, "-m", "gateway.dxf_web_app", "--plan-studio", "--port", "8765"], "server"
+        [py, "-m", "gateway.dxf_web_app", "--plan-studio", "--port", "8765",
+         "--project-store", str(EVIDENCE / "revision-store.sqlite3")], "server"
     )
     try:
         for _ in range(50):
