@@ -27,6 +27,14 @@ def check(root):
     assert browser["physical_divider_edit"] == browser["room_swap"] == browser["polygon_projection"] == "PASS"
     divider = read(root / "divider-edit.json")
     swap = read(root / "room-swap.json")
+    proposed = read(root / "assistant-tool-proposal.json")
+    assert browser["assistant_tool_explicit_command"] == "PASS"
+    assert proposed["status"] == "TOOL_PROPOSED" and proposed["origin"] == "EXPLICIT_COMMAND"
+    assert proposed["proposal"]["tool"] == "ROOM_SWAP"
+    assert proposed["proposal"]["job_id"] == divider["job"]["id"]
+    assert proposed["proposal"]["parent_digest"] == swap["evidence"]["parent_digest"]
+    assert proposed["proposal"]["preview_child_digest"] == swap["evidence"]["child_digest"]
+    assert proposed["proposal"]["command"] == swap["evidence"]["command"]
     assert divider["status"] == swap["status"] == "EDIT_ACCEPTED"
     assert divider["job"]["publication"]["status"] == swap["job"]["publication"]["status"] == "PASS"
     assert swap["job"]["parent_job_id"] == divider["job"]["id"]
