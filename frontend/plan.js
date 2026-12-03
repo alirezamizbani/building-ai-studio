@@ -62,7 +62,7 @@ function show(job){
  $("publication-status").textContent="بازخوانی مستقل سرور موفق؛ فقط کنترل هندسه، DXF، پیش‌نمایش و مقایسه در محدوده موجود."; 
  $("job-downloads").className="downloads";
  link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
- if(["DIVIDER-EDIT-01","ROOM-SWAP-01"].includes(job.result.mission)){link($("job-downloads"),job.id,"edit-parent.json","مدل والد");link($("job-downloads"),job.id,"edit-evidence.json","شواهد تغییر هندسه");}
+ if(["DIVIDER-EDIT-01","ROOM-SWAP-01","EDIT-SEQUENCE-01"].includes(job.result.mission)){link($("job-downloads"),job.id,"edit-parent.json","مدل والد");link($("job-downloads"),job.id,"edit-evidence.json","شواهد تغییر هندسه");}
  renderStrategy(job);resultAvailable=true;resultContext();
  if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
  $("plan-results").hidden=false;
@@ -493,7 +493,7 @@ renderView();
 function familyLabel(family){return familyNames[family]|| (family.startsWith("graph_h__")?family.slice(9).split("__").map(x=>x==="band"?"│":labels[x]||x).join(" / "):family);}
 const familyNames={horizontal_services_north:"راهروی افقی · خدمات شمال",vertical_spine:"راهروی عمودی",horizontal_kitchen_north:"راهروی افقی · آشپزخانه شمال",horizontal_split_bedrooms:"راهروی افقی · سرویس بین خواب‌ها"};
 const decisionLabels={
- VERIFY_ROOM_SWAP:"جابه‌جایی موقعیت دو فضا با حفظ قیود",VERIFY_DIVIDER_EDIT:"ویرایش دیوار با حفظ مسئله اصلی",VERIFY_EXPORT:"بررسی نهایی و خروجی",REPAIR_R1_APERTURE:"اصلاح هدفمند بازشو",
+ VERIFY_EDIT_SEQUENCE:"کنترل زنجیره تغییرات هندسی",VERIFY_ROOM_SWAP:"جابه‌جایی موقعیت دو فضا با حفظ قیود",VERIFY_DIVIDER_EDIT:"ویرایش دیوار با حفظ مسئله اصلی",VERIFY_EXPORT:"بررسی نهایی و خروجی",REPAIR_R1_APERTURE:"اصلاح هدفمند بازشو",
  BLOCKED_EVIDENCE:"توقف این گزینه؛ شواهد ناکافی",REJECT_UNSUPPORTED_DEFECT:"رد گزینه؛ عملگر اصلاح مناسب موجود نیست",
  NEXT_SCOPED_HYPOTHESIS:"بررسی فرضیه بعدی در دامنه مجاز",NEXT_BOUNDED_HYPOTHESIS:"ادامه محدود جست‌وجو",NO_CANDIDATE:"بدون نامزد قابل بررسی"
 };
@@ -529,7 +529,7 @@ function renderStrategy(job){
  if(!strategy)return;
  $("strategy-evidence").hidden=false;
  $("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren();renderDecisionOverview(r);
- $("strategy-note").textContent=strategy.policy==="ROOM_SWAP"?"جابه‌جایی دو موقعیت فضایی در هندسه موجود؛ دیوارهای ثابت و قیود حفظ شده‌اند.":strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
+ $("strategy-note").textContent=strategy.policy==="EDIT_SEQUENCE"?"زنجیره مرتب تغییرات روی مدل موقت کنترل شد؛ فقط نتیجه نهایی منتشر شد.":strategy.policy==="ROOM_SWAP"?"جابه‌جایی دو موقعیت فضایی در هندسه موجود؛ دیوارهای ثابت و قیود حفظ شده‌اند.":strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"گزینه منتخب و معتبر":attempt.selection_status==="VALID_NOT_SELECTED"?"معتبر، خارج از مجموعه گزینه‌های منتخب":attempt.selection_status==="VALID_REPEAT"?"معتبر، تکرار طرح قبلی":"پذیرفته نشد";
   const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · اصلاح محدود هندسی":attempt.decision?.action==="REPAIR_R1_APERTURE"?" · اصلاح به پذیرش هندسی نرسید":"";
@@ -617,7 +617,7 @@ function assistantControls(){
  if(!modelAvailable)$("assistant-target").value="brief";
  const edit=modelAvailable&&$("assistant-target").value==="model";
  $("assistant-model-context").hidden=!edit;
- $("assistant-model-context").textContent=edit?(assistantReady?"مدل فعال · تغییر هندسه با کنترل مستقل؛ مقدار تغییر را دقیق بگویید.":"مدل محلی آماده نیست؛ دستور صریح «جای خواب A و خواب B را عوض کن» قابل استفاده است."):"";
+ $("assistant-model-context").textContent=edit?(assistantReady?"مدل فعال · تغییر هندسه با کنترل مستقل؛ مقدار تغییر را دقیق بگویید.":"مدل محلی آماده نیست؛ دستورهای صریح «جای خواب A و خواب B را عوض کن» یا «مساحت خواب A را ۰.۵ مترمربع افزایش بده» و توالی با «؛ سپس» قابل استفاده‌اند."):"";
  $("assistant-send").disabled=(!assistantReady&&!edit)||assistantBusy||!template||polling||resumePending||programBusy||uploadBusy;
  $("assistant-message").disabled=false;$("assistant-scope").hidden=!programMode;
  $("assistant-recheck").disabled=assistantBusy;
@@ -713,9 +713,16 @@ $("assistant-form").addEventListener("submit",async event=>{
    if(result.proposal){
     const p=result.proposal;
     assistantProposal={isTool:true,result,context,parent,option,signature,selected};
-    const tool=p.tool==="ROOM_SWAP"?"جابه‌جایی موقعیت دو فضا":"جابه‌جایی دیوار داخلی";
+    const tool=p.tool==="EDIT_SEQUENCE"?"زنجیره "+p.command.steps.length+" عملیات":p.tool==="ROOM_SWAP"?"جابه‌جایی موقعیت دو فضا":"جابه‌جایی دیوار داخلی";
     chatLine("assistant",tool+" در پیش‌بررسی هندسی معتبر بود؛ هنوز تغییری منتشر نشده است.");
     $("assistant-changes").append(text("li",tool));
+    if(p.tool==="EDIT_SEQUENCE"){
+     for(const [i,step] of p.intent.steps.entries()){
+      const description=step.kind==="swap"?"جابه‌جایی "+(labels[step.first_role]||step.first_role)+" و "+(labels[step.second_role]||step.second_role):"تغییر مساحت "+(labels[step.role]||step.role)+" به میزان "+step.delta_area_m2+" m²";
+      $("assistant-changes").append(text("li",(i+1)+" — "+description));
+     }
+     $("assistant-changes").append(text("li","مقادیر زیر تغییر نهایی نسبت به والد هستند؛ نتیجه میانی منتشر نمی‌شود."));
+    }
     if(p.tool==="DIVIDER_MOVE")$("assistant-changes").append(text("li","تغییر مساحت درخواستی: "+p.intent.delta_area_m2+" m²؛ حرکت دیوار: "+p.command.delta_m+" m"));
     for(const c of p.changes)$("assistant-changes").append(text("li",(labels[c.role]||c.role)+" · "+c.before_area_m2+" → "+c.after_area_m2+" m²"));
     renderToolPreview(p,option);$("assistant-apply").textContent="تأیید و اجرای ابزار";$("assistant-proposal").hidden=false;
