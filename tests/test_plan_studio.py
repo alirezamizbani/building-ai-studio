@@ -711,10 +711,15 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         assert job["state"] == "COMPLETED"
         saved = first.save_plan({"job_id": job["id"], "option": 2})
         assert saved["kind"] == "plan_revision"
+        assert saved["parent_id"] is None
+        child = first.save_plan({"job_id": job["id"], "option": 3, "parent_id": saved["id"]})
+        assert child["parent_id"] == saved["id"]
         before = {name: first.file(job["id"], name)[0] for name in job["options"][1]["files"]}
         job_brief = json.loads(first.file(job["id"], "brief.json")[0])
         with pytest.raises(PlanError):
             first.save_plan({"job_id": job["id"], "option": 999})
+        with pytest.raises(PlanError):
+            first.save_plan({"job_id": job["id"], "option": 1, "parent_id": "0" * 32})
     finally:
         first.close()
     second = PlanService(project_store=path)
@@ -722,6 +727,11 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         restored = second.restore_plan({"id": saved["id"]})
         assert restored["job"]["id"] == job["id"]
         assert restored["selected"] == 2
+        assert restored["children"] == [child["id"]]
+        following = second.restore_plan({"id": child["id"]})
+        assert following["selected"] == 3
+        assert following["parent_id"] == saved["id"]
+        assert second.restore_plan({"id": following["parent_id"]})["selected"] == 2
         assert restored["job"]["publication"]["status"] == "PASS"
         assert restored["source_file_restored"] is False
         assert restored["brief"] == job_brief
