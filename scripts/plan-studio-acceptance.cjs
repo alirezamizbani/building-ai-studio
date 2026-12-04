@@ -493,6 +493,16 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.deepEqual(errors,[]);
   // Real translated nonzero-origin rectangular DXF; bound overlay is not a synthetic site.
   const siteDxf=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","6","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1","10","100","20","200","10","110","20","200","10","110","20","208","10","100","20","208","0","ENDSEC","0","EOF",""].join("\n");
+  const rotatedDxf=siteDxf.replace("10\n100\n20\n200\n10\n110\n20\n200\n10\n110\n20\n208\n10\n100\n20\n208",
+   "10\n100\n20\n200\n10\n108\n20\n206\n10\n102\n20\n214\n10\n94\n20\n208");
+  assert.notEqual(rotatedDxf,siteDxf);
+  await page.locator("#file").setInputFiles({name:"rotated-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(rotatedDxf)});
+  await page.locator("#submit").click();
+  await page.locator("#results").waitFor({state:"visible"});
+  assert.match(await page.locator("#input-next").textContent(),/طراحی مستقل از مرز این فایل استفاده نمی‌کند/);
+  assert.equal(await page.locator("#apply-input").isVisible(),false);
+  assert.equal(await page.locator("#generate").isDisabled(),true);
+  assert.equal(await page.locator("#program-run").isDisabled(),true);
   await page.locator("#file").setInputFiles({name:"bound-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(siteDxf)});
   const siteResponse=page.waitForResponse(r=>r.url()===base+"/plan/inputs"&&r.request().method()==="POST");
   await page.locator("#submit").click();

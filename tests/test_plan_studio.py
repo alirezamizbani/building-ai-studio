@@ -378,15 +378,23 @@ def test_universal_input_validated_brief_and_pending_formats(server):
     h["X-CSRF-Token"] = "wrong"
     assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 403
 
-def test_bound_site_rejects_mismatched_dimensions(server):
+@pytest.mark.parametrize(("width", "factor", "units"), [(10, 1, 6), (11, 1000, 4)])
+def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, width, factor, units):
     import io
 
     import ezdxf
+    from shapely.geometry import Polygon
+
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_dxf import verify_dxf
 
     doc = ezdxf.new()
-    doc.units = 6
-    doc.modelspace().add_lwpolyline([(100, 200), (110, 200), (110, 208), (100, 208)], close=True)
-    doc.modelspace().add_line((101, 201), (102, 201))
+    doc.units = units
+    x, y = 100 * factor, 200 * factor
+    right, top = x + width * factor, y + 8 * factor
+    site_points = [(x, y), (right, y), (right, top), (x, top)]
+    doc.modelspace().add_lwpolyline(site_points, close=True)
+    doc.modelspace().add_line((x + factor, y + factor), (x + 2 * factor, y + factor))
     stream = io.StringIO()
     doc.write(stream)
     h = headers(server)
@@ -397,9 +405,9 @@ def test_bound_site_rejects_mismatched_dimensions(server):
     candidate = report["site_candidate"]
     data = payload(server)
     data["site_ref"] = candidate["site_ref"]
-    data["project"]["site"]["width_m"] = "11"
+    data["project"]["site"]["width_m"] = str(width + 1)
     assert submit(server, data)[0] == 400
-    data["project"]["site"]["width_m"] = "10"
+    data["project"]["site"]["width_m"] = str(width)
     data["site_ref"] = "invented"
     assert submit(server, data)[0] == 400
     data["site_ref"] = candidate["site_ref"]
@@ -409,6 +417,27 @@ def test_bound_site_rejects_mismatched_dimensions(server):
     assert job["state"] == "COMPLETED"
     assert job["site_binding"]["source_sha256"] == report["source"]["sha256"]
     assert job["site_binding"]["orientation"] == "NORTH_POSITIVE_Y"
+    assert job["publication"]["status"] == "PASS"
+    assert [Decimal(v) for v in job["site_binding"]["origin_raw"]] == [x, y]
+    assert Decimal(job["site_binding"]["scale_to_m"]) == Decimal(1) / factor
+    option_url = f"/plan/jobs/{job['id']}/files/option-{job['options'][0]['option']}"
+    model_status, _, model_raw = request(server, "GET", option_url + "/model.json")
+    cad_status, _, cad_raw = request(server, "GET", option_url + "/plan.dxf")
+    assert model_status == cad_status == 200
+    model = BuildingPlan.model_validate_json(model_raw)
+    cad_path = tmp_path / "plan.dxf"
+    cad_path.write_bytes(cad_raw)
+    assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
+
+    def in_source_frame(boundary):
+        return Polygon([
+            (float(vertex.x) * factor + x, float(vertex.y) * factor + y)
+            for vertex in boundary.polygon.vertices
+        ])
+
+    source = Polygon(site_points)
+    assert in_source_frame(model.site_boundary).equals(source)
+    assert all(source.covers(in_source_frame(space.boundary)) for space in model.floor.spaces)
 
 def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch):
     from gateway import architect_assistant

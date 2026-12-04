@@ -469,7 +469,7 @@ function renderInputChecks(report){
  if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: کد "+units.insunits_code:"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
  rows.push(["ورود به طراحی",report.brief||report.site_candidate?"نیازمند تأیید شما":"قابل انتقال خودکار نیست"],["کنترل مقررات","انجام نشده"]);
  for(const [label,value] of rows)$("input-checks").append(text("dt",label),text("dd",value));
- $("input-next").textContent=pending?"موتور این فرمت فعال نیست. در صورت امکان از نرم‌افزار اصلی DXF یا Brief معتبر بگیرید.":report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"نقشه را مشاهده کنید؛ برای طراحی مستقل، ابعاد و قیود را دستی وارد کنید.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
+ $("input-next").textContent=pending?"موتور این فرمت فعال نیست. در صورت امکان از نرم‌افزار اصلی DXF یا Brief معتبر بگیرید.":report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"این نقشه فقط برای مشاهده باز شده است. طراحی روی فایل فعلاً به یک مرز مستطیلیِ هم‌راستا با محورهای ترسیم، با واحد مشخص و شاهد معتبر نیاز دارد. طراحی مستقل از مرز این فایل استفاده نمی‌کند.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
 }
 function renderDocument(report){
  const e=report.evidence||{}, content=$("document-content");
