@@ -429,6 +429,15 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     cad_path.write_bytes(cad_raw)
     assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
 
+    # Check the downloaded bytes directly, not the canonical model transformed below.
+    exported = ezdxf.readfile(cad_path)
+    assert exported.units == 6  # metres, even if the uploaded drawing declared millimetres
+    (site_entity,) = exported.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert site_entity.closed
+    exported_site = Polygon(site_entity.get_points("xy"))
+    assert exported_site.equals(Polygon([(0, 0), (width, 0), (width, 8), (0, 8)]))
+    assert not exported_site.equals(Polygon(site_points))
+
     def in_source_frame(boundary):
         return Polygon([
             (float(vertex.x) * factor + x, float(vertex.y) * factor + y)
