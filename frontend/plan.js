@@ -74,7 +74,7 @@ function show(job){
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
-  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF (مختصات محلی، متر)"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
+  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG (شمال جغرافیایی تأیید نشده)"],["plan.dxf","DXF (مختصات محلی، متر)"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   card.append(downloads);$("plan-cards").append(card);
  }
  focusOption(job,job.options[0]);
