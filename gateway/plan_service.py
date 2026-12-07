@@ -30,6 +30,7 @@ from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
+from building_ai.exporters.plan_files import render_share_svg
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
@@ -976,6 +977,23 @@ class PlanService:
             job = self.get(ident)
             if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
                 raise PlanError(409, "خروجی Job هنوز آماده نیست.")
+            if share := re.fullmatch(r"(option-[1-6])/plan-share\.svg", name):
+                folder = share[1]
+                option = next((o for o in job["options"]
+                               if f"option-{o['option']}" == folder
+                               and {f"{folder}/model.json", f"{folder}/plan.svg"} <= set(o["files"])), None)
+                if job.get("publication", {}).get("status") != "PASS" or option is None:
+                    raise PlanError(404, "پلان پذیرفته‌شده پیدا نشد.")
+                # Reuse canonical file admission without modifying replay artifacts.
+                self.file(ident, f"{folder}/plan.svg")
+                raw, _ = self.file(ident, f"{folder}/model.json")
+                try:
+                    model = BuildingPlan.model_validate_json(raw)
+                except ValueError as error:
+                    raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.") from error
+                if model.digest() != option["spatial_snapshot"]["source_digest"]:
+                    raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.")
+                return render_share_svg(model), "image/svg+xml"
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
             allowed.update(f for o in job["options"] for f in o["files"])
             if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01", "EDIT-SEQUENCE-01"}:

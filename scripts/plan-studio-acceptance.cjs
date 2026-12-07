@@ -523,11 +523,34 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const planPath=`/plan/jobs/${boundJob.id}/files/option-${boundJob.options[0].option}/plan.svg`;
   assert.equal(await page.locator("#focused-image").getAttribute("src"),planPath);
   assert.equal(await page.locator("#focused-image").getAttribute("aria-describedby"),"plan-orientation-note");
-  const boundSvg=page.locator(`#plan-cards a[href="${planPath}"]`);
-  assert.equal(await boundSvg.textContent(),"SVG (شمال جغرافیایی تأیید نشده)");
-  const servedSvg=await page.request.get(base+planPath);
-  assert.equal(servedSvg.status(),200);
-  assert.match(await servedSvg.text(),/<svg\b/);
+  const sharePath=planPath.replace(/plan\.svg$/,"plan-share.svg");
+  const boundSvg=page.locator('#plan-cards a[href="'+sharePath+'"]');
+  assert.equal(await boundSvg.textContent(),"SVG برای اشتراک‌گذاری");
+  const pendingShare=page.waitForEvent("download");
+  await boundSvg.click();
+  const shareDownload=await pendingShare;
+  assert.equal(await shareDownload.failure(),null);
+  const shareFile=path.join(out,"bound-plan-share.svg");
+  await shareDownload.saveAs(shareFile);
+  const [shared, canonical]=await Promise.all([
+   fs.readFile(shareFile,"utf8"),
+   page.request.get(base+planPath).then(r=>{assert.equal(r.status(),200);return r.text();})
+  ]);
+  const drawing=await page.evaluate(([share,original])=>{
+   const parse=s=>new DOMParser().parseFromString(s,"image/svg+xml");
+   const shared=parse(share),canonical=parse(original);
+   const getPaths=d=>Array.from(d.querySelectorAll("path"),p=>p.getAttribute("d"));
+   const paths=getPaths(shared);
+   return {svg:shared.documentElement.localName,
+           text:Array.from(shared.querySelectorAll("text"),node=>node.textContent),
+           sameGeometry:paths.length>0&&JSON.stringify(paths)===JSON.stringify(getPaths(canonical))};
+  },[shared,canonical]);
+  assert.equal(drawing.svg,"svg");
+  assert.ok(drawing.text.includes("↑ Local +Y · Geographic north unverified"));
+  assert.ok(drawing.text.includes("Local −Y ↓"));
+  assert.ok(drawing.text.every(t=>!["↑ N · +Y","S · −Y"].includes(t)));
+  assert.equal(drawing.sameGeometry,true);
+  assert.equal((await page.request.get(base+sharePath.replace(/option-\d+/,"option-999"))).status(),404);
   const boundDxf=page.locator(`#plan-cards a[href="/plan/jobs/${boundJob.id}/files/option-${boundJob.options[0].option}/plan.dxf"]`);
   await boundDxf.waitFor({state:"visible"});
   assert.equal(await boundDxf.textContent(),"DXF (مختصات محلی، متر)");

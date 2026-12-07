@@ -32,7 +32,7 @@ def _svg_path(polygon):
     )
 
 
-def write_svg(plan, destination: Path):
+def _render_svg(plan, *, share: bool = False) -> str:
     w, h = float(plan.project.site.width_m), float(plan.project.site.length_m)
     colours = {
         "living": "#e9b85c",
@@ -75,10 +75,23 @@ def write_svg(plan, destination: Path):
     parts.append(
         f'<text x="{float(next(a for a in plan.floor.accesses if a.exterior).opening.polygon.vertices[0].x)}" y="{h + 0.45}" font-family="sans-serif" font-size="0.22">↑ ENTRY · {next(a for a in plan.floor.accesses if a.exterior).clear_width_m:g} m clear</text>'
     )
-    parts.append(f'<text x="{w / 2}" y="-0.62" text-anchor="middle" font-family="sans-serif" font-size="0.24">↑ N · +Y</text>')
-    parts.append(f'<text x="{w / 2}" y="{h + 0.82}" text-anchor="middle" font-family="sans-serif" font-size="0.24">S · −Y</text>')
+    if share:
+        parts.append(f'<text x="{w / 2}" y="-0.62" text-anchor="middle" font-family="sans-serif" font-size="0.20">↑ Local +Y · Geographic north unverified</text>')
+        parts.append(f'<text x="{w / 2}" y="{h + 0.82}" text-anchor="middle" font-family="sans-serif" font-size="0.24">Local −Y ↓</text>')
+    else:
+        parts.append(f'<text x="{w / 2}" y="-0.62" text-anchor="middle" font-family="sans-serif" font-size="0.24">↑ N · +Y</text>')
+        parts.append(f'<text x="{w / 2}" y="{h + 0.82}" text-anchor="middle" font-family="sans-serif" font-size="0.24">S · −Y</text>')
     parts.append("</svg>")
-    destination.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    return "\n".join(parts) + "\n"
+
+
+def write_svg(plan, destination: Path):
+    destination.write_text(_render_svg(plan), encoding="utf-8")
+
+
+def render_share_svg(plan) -> bytes:
+    """Standalone local-axis SVG; the canonical archive format is unchanged."""
+    return _render_svg(plan, share=True).encode("utf-8")
 
 
 def write_dxf(plan, destination: Path):

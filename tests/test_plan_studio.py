@@ -753,6 +753,11 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         child = first.save_plan({"job_id": job["id"], "option": 3, "parent_id": saved["id"]})
         assert child["parent_id"] == saved["id"]
         before = {name: first.file(job["id"], name)[0] for name in job["options"][1]["files"]}
+        share_name = "option-2/plan-share.svg"
+        shared_before, share_media = first.file(job["id"], share_name)
+        assert share_media == "image/svg+xml"
+        assert b"Geographic north unverified" in shared_before
+        assert b"Geographic north unverified" not in before["option-2/plan.svg"]
         job_brief = json.loads(first.file(job["id"], "brief.json")[0])
         with pytest.raises(PlanError):
             first.save_plan({"job_id": job["id"], "option": 999})
@@ -774,6 +779,22 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         assert restored["source_file_restored"] is False
         assert restored["brief"] == job_brief
         assert {name: second.file(job["id"], name)[0] for name in before} == before
+        assert second.file(job["id"], share_name) == (shared_before, share_media)
+        assert share_name not in restored["job"]["options"][1]["files"]
+        with pytest.raises(PlanError) as unknown:
+            second.file(job["id"], "option-6/plan-share.svg")
+        assert unknown.value.status == 404
+        model_path = second.root / job["id"] / "product" / "option-2" / "model.json"
+        original_model = model_path.read_bytes()
+        modified_model = json.loads(original_model)
+        modified_model["floor"]["spaces"][0]["label"] += " changed"
+        try:
+            model_path.write_text(json.dumps(modified_model), encoding="utf-8")
+            with pytest.raises(PlanError) as tampered:
+                second.file(job["id"], share_name)
+            assert tampered.value.status == 409
+        finally:
+            model_path.write_bytes(original_model)
         # A repeat open must not duplicate or mutate a live result.
         assert second.restore_plan({"id": saved["id"]})["selected"] == 2
         assert len(second.jobs) == 1
