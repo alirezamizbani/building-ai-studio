@@ -456,7 +456,7 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     assert source_status == 200
     assert request(server, "GET", option_url + "/plan.dxf")[2] == cad_raw
     assert request(server, "GET", derived_path.replace(f"/option-{job['options'][0]['option']}/", "/option-999/"))[0] == 404
-    derived = ezdxf.read(io.StringIO(source_raw.decode("utf-8")))
+    derived = ezdxf.read(io.StringIO(source_raw.decode("utf-8"), newline=None))
     audit = derived.audit()
     assert not audit.errors and not audit.fixes
 
@@ -506,7 +506,8 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     assert_native_geometry(derived)
 
     # Moving SITE alone or changing INSUNITS alone could satisfy a weak test.
-    shifted_site_only = ezdxf.read(io.StringIO(cad_raw.decode("utf-8")))
+    # Normalize line endings like ezdxf.readfile: canonical Windows DXF uses CRLF.
+    shifted_site_only = ezdxf.read(io.StringIO(cad_raw.decode("utf-8"), newline=None))
     shifted_site_only.units = units
     (fake_site,) = shifted_site_only.modelspace().query('LWPOLYLINE[layer=="SITE"]')
     fake_site.set_points(site_points, format="xy")
