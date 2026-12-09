@@ -38,6 +38,15 @@ def run(command, name, wall=180):
     try:
         code = process.wait(timeout=wall)
         usage = process.usage()
+        if code != 0 and name == "api-tests":
+            report = EVIDENCE / "api-tests.xml"
+            if report.is_file():
+                for case in ElementTree.parse(report).findall(".//testcase"):
+                    failure = case.find("failure")
+                    if failure is None:
+                        failure = case.find("error")
+                    if failure is not None:
+                        print(f"{case.attrib['name']}: {failure.get('message', '')[:800]}", flush=True)
         assert code == 0, f"{name} failed ({code}); inspect {name}.stdout/stderr"
         return usage
     finally:
