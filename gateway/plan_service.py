@@ -18,7 +18,7 @@ from decimal import Decimal, DecimalException
 from pathlib import Path
 from uuid import uuid4
 
-from building_ai.building_model.brief import PlanBrief
+from building_ai.building_model.brief import PlanBrief, SiteBinding
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.building_model.spatial_snapshot import (
     bind_child_placement,
@@ -30,7 +30,7 @@ from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
-from building_ai.exporters.plan_files import render_share_svg
+from building_ai.exporters.plan_files import render_share_svg, render_source_frame_dxf
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
@@ -977,15 +977,16 @@ class PlanService:
             job = self.get(ident)
             if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
                 raise PlanError(409, "خروجی Job هنوز آماده نیست.")
-            if share := re.fullmatch(r"(option-[1-6])/plan-share\.svg", name):
-                folder = share[1]
+            if derived := re.fullmatch(r"(option-[1-6])/(plan-share\.svg|plan-source-xy\.dxf)", name):
+                folder, artifact = derived.groups()
+                canonical = "plan.svg" if artifact.endswith(".svg") else "plan.dxf"
                 option = next((o for o in job["options"]
                                if f"option-{o['option']}" == folder
-                               and {f"{folder}/model.json", f"{folder}/plan.svg"} <= set(o["files"])), None)
+                               and {f"{folder}/model.json", f"{folder}/{canonical}"} <= set(o["files"])), None)
                 if job.get("publication", {}).get("status") != "PASS" or option is None:
                     raise PlanError(404, "پلان پذیرفته‌شده پیدا نشد.")
-                # Reuse canonical file admission without modifying replay artifacts.
-                self.file(ident, f"{folder}/plan.svg")
+                # Derived downloads do not change the canonical replay artifacts.
+                self.file(ident, f"{folder}/{canonical}")
                 raw, _ = self.file(ident, f"{folder}/model.json")
                 try:
                     model = BuildingPlan.model_validate_json(raw)
@@ -993,7 +994,29 @@ class PlanService:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.") from error
                 if model.digest() != option["spatial_snapshot"]["source_digest"]:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.")
-                return render_share_svg(model), "image/svg+xml"
+                if canonical == "plan.svg":
+                    return render_share_svg(model), "image/svg+xml"
+                witness = job.get("site_scale_witness")
+                if not job.get("site_binding") or not isinstance(witness, dict) or witness.get("status") != "PASS":
+                    raise PlanError(404, "شاهد معتبر مختصات فایل ورودی موجود نیست.")
+                try:
+                    binding = SiteBinding.model_validate(job["site_binding"])
+                    units = witness["insunits"]
+                    if (
+                        type(units) is not int
+                        or witness["source_sha256"] != binding.source_sha256
+                        or tuple(map(Decimal, witness["origin_raw"])) != binding.origin_raw
+                        or Decimal(witness["scale_to_m"]) != binding.scale_to_m
+                        or Decimal(witness["width_m"]) != binding.width_m
+                        or Decimal(witness["length_m"]) != binding.length_m
+                        or witness["layer"] != binding.layer
+                        or model.project.site.width_m != binding.width_m
+                        or model.project.site.length_m != binding.length_m
+                    ):
+                        raise ValueError("Source DXF witness and accepted binding disagree")
+                    return render_source_frame_dxf(model, binding, units), "application/octet-stream"
+                except (ValueError, KeyError, TypeError, ArithmeticError) as error:
+                    raise PlanError(409, "مختصات فایل ورودی برای خروجی معتبر نیست.") from error
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
             allowed.update(f for o in job["options"] for f in o["files"])
             if job.get("result", {}).get("mission") in {"DIVIDER-EDIT-01", "ROOM-SWAP-01", "EDIT-SEQUENCE-01"}:

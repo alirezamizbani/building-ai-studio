@@ -1,6 +1,8 @@
 """SVG and true-size DXF from the canonical model; no SVG-to-model conversion."""
 
 from html import escape
+from io import StringIO
+from math import isfinite, ulp
 from pathlib import Path
 
 
@@ -94,7 +96,7 @@ def render_share_svg(plan) -> bytes:
     return _render_svg(plan, share=True).encode("utf-8")
 
 
-def write_dxf(plan, destination: Path):
+def _dxf_document(plan):
     import ezdxf
 
     doc = ezdxf.new("R2018")
@@ -161,4 +163,35 @@ def write_dxf(plan, destination: Path):
             "OPENINGS",
             access.opening.element.element_id,
         )
-    doc.saveas(destination)
+    return doc
+
+
+def write_dxf(plan, destination: Path):
+    _dxf_document(plan).saveas(destination)
+
+
+def render_source_frame_dxf(plan, binding, units: int) -> bytes:
+    """Copy the generated geometry to the verified drawing XY and declared units."""
+    from ezdxf.math import Matrix44
+    from ezdxf.transform import inplace
+
+    scale = float(binding.scale_to_m)
+    if {4: 0.001, 5: 0.01, 6: 1.0}.get(units) != scale:
+        raise ValueError("Source DXF units and site binding disagree")
+    x, y = map(float, binding.origin_raw)
+    extent = max(abs(x) + float(binding.width_m) / scale,
+                 abs(y) + float(binding.length_m) / scale)
+    if not isfinite(extent) or ulp(extent) * scale > 1e-8:
+        raise ValueError("Source DXF origin exceeds supported coordinate precision")
+
+    doc = _dxf_document(plan)
+    matrix = Matrix44.chain(
+        Matrix44.scale(1 / scale),
+        Matrix44.translate(x, y, 0),
+    )
+    if inplace(doc.modelspace(), matrix):
+        raise ValueError("Unable to transform every generated CAD entity")
+    doc.units = units
+    output = StringIO()
+    doc.write(output)
+    return output.getvalue().encode(doc.output_encoding)

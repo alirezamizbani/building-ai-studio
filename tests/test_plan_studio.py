@@ -157,6 +157,8 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
             r["area_m2"] for r in option["rooms"]
         ]
     assert job["history"]["status"] == "DEFERRED"
+    no_source_path = f"/plan/jobs/{job['id']}/files/option-1/plan-source-xy.dxf"
+    assert request(server, "GET", no_source_path)[0] == 404
     assert job["result"]["undo_acceptance"] == "DEFERRED"
     assert job["result"]["acceptance_demo"] is False
     assert request(server, "GET", f"/plan/jobs/{job['id']}/files/version-2/model.json")[0] == 404
@@ -378,8 +380,8 @@ def test_universal_input_validated_brief_and_pending_formats(server):
     h["X-CSRF-Token"] = "wrong"
     assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 403
 
-@pytest.mark.parametrize(("width", "factor", "units"), [(10, 1, 6), (11, 1000, 4)])
-def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, width, factor, units):
+@pytest.mark.parametrize(("width", "factor", "units"), [(10, 1, 6), (10, 100, 5), (11, 1000, 4)])
+def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, monkeypatch, width, factor, units):
     import io
 
     import ezdxf
@@ -404,6 +406,7 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     report = json.loads(raw)
     candidate = report["site_candidate"]
     data = payload(server)
+    data["floor_elevation_m"] = "1.25"
     data["site_ref"] = candidate["site_ref"]
     data["project"]["site"]["width_m"] = str(width + 1)
     assert submit(server, data)[0] == 400
@@ -447,6 +450,104 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     source = Polygon(site_points)
     assert in_source_frame(model.site_boundary).equals(source)
     assert all(source.covers(in_source_frame(space.boundary)) for space in model.floor.spaces)
+
+    derived_path = option_url + "/plan-source-xy.dxf"
+    source_status, _, source_raw = request(server, "GET", derived_path)
+    assert source_status == 200
+    assert request(server, "GET", option_url + "/plan.dxf")[2] == cad_raw
+    assert request(server, "GET", derived_path.replace(f"/option-{job['options'][0]['option']}/", "/option-999/"))[0] == 404
+    derived = ezdxf.read(io.StringIO(source_raw.decode("utf-8")))
+    audit = derived.audit()
+    assert not audit.errors and not audit.fixes
+
+    def assert_native_geometry(drawing):
+        # Expected coordinates come directly from the independent local readback
+        # and the fixture input, never from the route's transform or witness.
+        assert drawing.header["$INSUNITS"] == units
+        msp = drawing.modelspace()
+        (native_site,) = msp.query('LWPOLYLINE[layer=="SITE"]')
+        assert Polygon(native_site.get_points("xy")).equals(source)
+        before, after = list(exported.modelspace()), list(msp)
+        assert len(after) == len(before)
+        assert {e.dxftype() for e in after} == {"LWPOLYLINE", "TEXT", "HATCH"}
+
+        def expected(point):
+            return (point[0] * factor + x, point[1] * factor + y)
+
+        for original, native in zip(before, after, strict=True):
+            entity = original.dxftype()
+            assert (native.dxftype(), native.dxf.layer) == (entity, original.dxf.layer)
+            if entity != "TEXT":
+                appid = "BUILDING_AI_PLAN"
+                assert native.get_xdata(appid) == original.get_xdata(appid)
+            if entity == "LWPOLYLINE":
+                assert native.closed
+                assert len(native) == len(original)
+                for point, raw_point in zip(original.get_points("xy"), native.get_points("xy"), strict=True):
+                    assert tuple(raw_point) == pytest.approx(expected(point), abs=1e-6, rel=0)
+                elevation = 0 if native.dxf.layer == "SITE" else 1.25 * factor
+                assert native.dxf.elevation == pytest.approx(elevation)
+            elif entity == "HATCH":
+                assert native.dxf.elevation.z == pytest.approx(1.25 * factor)
+                assert len(native.paths) == len(original.paths)
+                for ring, raw_ring in zip(original.paths, native.paths, strict=True):
+                    assert raw_ring.path_type_flags == ring.path_type_flags
+                    assert raw_ring.is_closed
+                    for point, raw_point in zip(ring.vertices, raw_ring.vertices, strict=True):
+                        assert tuple(raw_point[:2]) == pytest.approx(expected(point), abs=1e-6, rel=0)
+                        assert raw_point[2] == 0
+            else:
+                assert native.dxf.text == original.dxf.text
+                assert tuple(native.dxf.insert) == pytest.approx(
+                    (*expected(original.dxf.insert), 1.25 * factor), abs=1e-6, rel=0
+                )
+                assert native.dxf.height == pytest.approx(0.18 * factor)
+
+    assert_native_geometry(derived)
+
+    # Moving SITE alone or changing INSUNITS alone could satisfy a weak test.
+    shifted_site_only = ezdxf.read(io.StringIO(cad_raw.decode("utf-8")))
+    shifted_site_only.units = units
+    (fake_site,) = shifted_site_only.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    fake_site.set_points(site_points, format="xy")
+    with pytest.raises(AssertionError):
+        assert_native_geometry(shifted_site_only)
+    derived.units = 4 if units != 4 else 6
+    with pytest.raises(AssertionError):
+        assert_native_geometry(derived)
+
+    if units == 4:
+        # The real solver fixture has an exterior hatch ring but no holes.
+        # Exercise the same export with a synthetic interior ring as well.
+        from building_ai.building_model.brief import SiteBinding
+        from building_ai.exporters import plan_files
+
+        wall = Polygon(
+            [(1, 1), (4, 1), (4, 4), (1, 4)],
+            [[(2, 2), (3, 2), (3, 3), (2, 3)]],
+        )
+        monkeypatch.setattr(plan_files, "wall_material", lambda _: wall)
+        binding = SiteBinding.model_validate(job["site_binding"])
+        with_hole = ezdxf.read(io.StringIO(plan_files.render_source_frame_dxf(
+            model, binding, units
+        ).decode("utf-8")))
+        (hatch,) = with_hole.modelspace().query('HATCH[layer=="WALLS"]')
+        outer, hole = hatch.paths
+        assert outer.path_type_flags & 1 and not hole.path_type_flags & 1
+        assert outer.is_closed and hole.is_closed
+        assert hatch.dxf.elevation.z == 1250
+        assert Polygon([(a, b) for a, b, _ in outer.vertices]).bounds == (
+            101000, 201000, 104000, 204000,
+        )
+        assert Polygon([(a, b) for a, b, _ in hole.vertices]).bounds == (
+            102000, 202000, 103000, 203000,
+        )
+        # A corrupt archived/live witness must not silently produce a derivative.
+        witness = server.plan_service.jobs[job["id"]]["site_scale_witness"]
+        monkeypatch.setitem(witness, "insunits", 6)
+        assert request(server, "GET", derived_path)[0] == 409
+        assert request(server, "GET", option_url + "/plan.dxf")[2] == cad_raw
+
 
 
 def test_bound_lot_shape_changes_the_downloaded_room_layout(server, tmp_path):

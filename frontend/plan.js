@@ -75,6 +75,7 @@ function show(job){
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
   link(downloads,job.id,`option-${option.option}/plan-share.svg`,"SVG برای اشتراک‌گذاری");
+  if(job.site_binding&&job.site_scale_witness?.status==="PASS")link(downloads,job.id,`option-${option.option}/plan-source-xy.dxf`,"DXF (XY و واحد فایل ورودی)");
   for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG آرشیوی (جهت محلی)"],["plan.dxf","DXF (مختصات محلی، متر)"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   card.append(downloads);$("plan-cards").append(card);
  }
