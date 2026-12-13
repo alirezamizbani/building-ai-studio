@@ -985,7 +985,7 @@ $("zoning-form").addEventListener("submit",async event=>{
   const names={CENTER:"مرکزی",WEST:"غربی",NORTH:"شمالی"};
   $("zoning-alternative").replaceChildren(...zoningAlternatives.map((r,i)=>{const opt=text("option","گزینه "+(i+1)+" · "+(names[r.core_anchor]||"بدون هسته"));opt.value=i;return opt;}));$("zoning-alternative-label").hidden=zoningAlternatives.length<2;
   $("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
-  $("zoning-status").textContent=(result.backtracking_status==="REALLOCATION_PASS"?"تخصیص اولیه به هندسه نرسید؛ تخصیص معتبر جایگزین با حفظ قیود پذیرفته شد. ":"")+zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
+  $("zoning-status").textContent=(result.backtracking_status==="REALLOCATION_PASS"?"تخصیص اولیه به هندسه نرسید؛ تخصیص معتبر جایگزین با حفظ قیود پذیرفته شد. ":"")+zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+(result.site_scope==="LOCAL_RECTANGLE_SIZE_ONLY"?"این جانمایی فقط ابعاد مستطیلی زمین را در نظر می‌گیرد و در مختصات فایل ورودی نیست. ":"")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
   $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
