@@ -157,6 +157,8 @@ def test_actual_api_solver_models_all_downloads_and_version_views(server, tmp_pa
             r["area_m2"] for r in option["rooms"]
         ]
     assert job["history"]["status"] == "DEFERRED"
+    no_source_path = f"/plan/jobs/{job['id']}/files/option-1/plan-source-xy.dxf"
+    assert request(server, "GET", no_source_path)[0] == 404
     assert job["result"]["undo_acceptance"] == "DEFERRED"
     assert job["result"]["acceptance_demo"] is False
     assert request(server, "GET", f"/plan/jobs/{job['id']}/files/version-2/model.json")[0] == 404
@@ -378,15 +380,23 @@ def test_universal_input_validated_brief_and_pending_formats(server):
     h["X-CSRF-Token"] = "wrong"
     assert request(server, "POST", "/plan/inputs", b"text", h)[0] == 403
 
-def test_bound_site_rejects_mismatched_dimensions(server):
+@pytest.mark.parametrize(("width", "factor", "units"), [(10, 1, 6), (10, 100, 5), (11, 1000, 4)])
+def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, monkeypatch, width, factor, units):
     import io
 
     import ezdxf
+    from shapely.geometry import Polygon
+
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_dxf import verify_dxf
 
     doc = ezdxf.new()
-    doc.units = 6
-    doc.modelspace().add_lwpolyline([(100, 200), (110, 200), (110, 208), (100, 208)], close=True)
-    doc.modelspace().add_line((101, 201), (102, 201))
+    doc.units = units
+    x, y = 100 * factor, 200 * factor
+    right, top = x + width * factor, y + 8 * factor
+    site_points = [(x, y), (right, y), (right, top), (x, top)]
+    doc.modelspace().add_lwpolyline(site_points, close=True)
+    doc.modelspace().add_line((x + factor, y + factor), (x + 2 * factor, y + factor))
     stream = io.StringIO()
     doc.write(stream)
     h = headers(server)
@@ -396,10 +406,11 @@ def test_bound_site_rejects_mismatched_dimensions(server):
     report = json.loads(raw)
     candidate = report["site_candidate"]
     data = payload(server)
+    data["floor_elevation_m"] = "1.25"
     data["site_ref"] = candidate["site_ref"]
-    data["project"]["site"]["width_m"] = "11"
+    data["project"]["site"]["width_m"] = str(width + 1)
     assert submit(server, data)[0] == 400
-    data["project"]["site"]["width_m"] = "10"
+    data["project"]["site"]["width_m"] = str(width)
     data["site_ref"] = "invented"
     assert submit(server, data)[0] == 400
     data["site_ref"] = candidate["site_ref"]
@@ -409,6 +420,256 @@ def test_bound_site_rejects_mismatched_dimensions(server):
     assert job["state"] == "COMPLETED"
     assert job["site_binding"]["source_sha256"] == report["source"]["sha256"]
     assert job["site_binding"]["orientation"] == "NORTH_POSITIVE_Y"
+    assert job["publication"]["status"] == "PASS"
+    assert [Decimal(v) for v in job["site_binding"]["origin_raw"]] == [x, y]
+    assert Decimal(job["site_binding"]["scale_to_m"]) == Decimal(1) / factor
+    option_url = f"/plan/jobs/{job['id']}/files/option-{job['options'][0]['option']}"
+    model_status, _, model_raw = request(server, "GET", option_url + "/model.json")
+    cad_status, _, cad_raw = request(server, "GET", option_url + "/plan.dxf")
+    assert model_status == cad_status == 200
+    model = BuildingPlan.model_validate_json(model_raw)
+    cad_path = tmp_path / "plan.dxf"
+    cad_path.write_bytes(cad_raw)
+    assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
+
+    # Check the downloaded bytes directly, not the canonical model transformed below.
+    exported = ezdxf.readfile(cad_path)
+    assert exported.units == 6  # metres, even if the uploaded drawing declared millimetres
+    (site_entity,) = exported.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert site_entity.closed
+    exported_site = Polygon(site_entity.get_points("xy"))
+    assert exported_site.equals(Polygon([(0, 0), (width, 0), (width, 8), (0, 8)]))
+    assert not exported_site.equals(Polygon(site_points))
+
+    def in_source_frame(boundary):
+        return Polygon([
+            (float(vertex.x) * factor + x, float(vertex.y) * factor + y)
+            for vertex in boundary.polygon.vertices
+        ])
+
+    source = Polygon(site_points)
+    assert in_source_frame(model.site_boundary).equals(source)
+    assert all(source.covers(in_source_frame(space.boundary)) for space in model.floor.spaces)
+
+    derived_path = option_url + "/plan-source-xy.dxf"
+    source_status, _, source_raw = request(server, "GET", derived_path)
+    assert source_status == 200
+    assert request(server, "GET", option_url + "/plan.dxf")[2] == cad_raw
+    assert request(server, "GET", derived_path.replace(f"/option-{job['options'][0]['option']}/", "/option-999/"))[0] == 404
+    derived = ezdxf.read(io.StringIO(source_raw.decode("utf-8"), newline=None))
+    audit = derived.audit()
+    assert not audit.errors and not audit.fixes
+
+    def assert_native_geometry(drawing):
+        # Expected coordinates come directly from the independent local readback
+        # and the fixture input, never from the route's transform or witness.
+        assert drawing.header["$INSUNITS"] == units
+        msp = drawing.modelspace()
+        (native_site,) = msp.query('LWPOLYLINE[layer=="SITE"]')
+        assert Polygon(native_site.get_points("xy")).equals(source)
+        before, after = list(exported.modelspace()), list(msp)
+        assert len(after) == len(before)
+        assert {e.dxftype() for e in after} == {"LWPOLYLINE", "TEXT", "HATCH"}
+
+        def expected(point):
+            return (point[0] * factor + x, point[1] * factor + y)
+
+        for original, native in zip(before, after, strict=True):
+            entity = original.dxftype()
+            assert (native.dxftype(), native.dxf.layer) == (entity, original.dxf.layer)
+            if entity != "TEXT":
+                appid = "BUILDING_AI_PLAN"
+                assert native.get_xdata(appid) == original.get_xdata(appid)
+            if entity == "LWPOLYLINE":
+                assert native.closed
+                assert len(native) == len(original)
+                for point, raw_point in zip(original.get_points("xy"), native.get_points("xy"), strict=True):
+                    assert tuple(raw_point) == pytest.approx(expected(point), abs=1e-6, rel=0)
+                elevation = 0 if native.dxf.layer == "SITE" else 1.25 * factor
+                assert native.dxf.elevation == pytest.approx(elevation)
+            elif entity == "HATCH":
+                assert native.dxf.elevation.z == pytest.approx(1.25 * factor)
+                assert len(native.paths) == len(original.paths)
+                for ring, raw_ring in zip(original.paths, native.paths, strict=True):
+                    assert raw_ring.path_type_flags == ring.path_type_flags
+                    assert raw_ring.is_closed
+                    for point, raw_point in zip(ring.vertices, raw_ring.vertices, strict=True):
+                        assert tuple(raw_point[:2]) == pytest.approx(expected(point), abs=1e-6, rel=0)
+                        assert raw_point[2] == 0
+            else:
+                assert native.dxf.text == original.dxf.text
+                assert tuple(native.dxf.insert) == pytest.approx(
+                    (*expected(original.dxf.insert), 1.25 * factor), abs=1e-6, rel=0
+                )
+                assert native.dxf.height == pytest.approx(0.18 * factor)
+
+    assert_native_geometry(derived)
+
+    # Moving SITE alone or changing INSUNITS alone could satisfy a weak test.
+    # Normalize line endings like ezdxf.readfile: canonical Windows DXF uses CRLF.
+    shifted_site_only = ezdxf.read(io.StringIO(cad_raw.decode("utf-8"), newline=None))
+    shifted_site_only.units = units
+    (fake_site,) = shifted_site_only.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    fake_site.set_points(site_points, format="xy")
+    with pytest.raises(AssertionError):
+        assert_native_geometry(shifted_site_only)
+    derived.units = 4 if units != 4 else 6
+    with pytest.raises(AssertionError):
+        assert_native_geometry(derived)
+
+    if units == 4:
+        # The real solver fixture has an exterior hatch ring but no holes.
+        # Exercise the same export with a synthetic interior ring as well.
+        from building_ai.building_model.brief import SiteBinding
+        from building_ai.exporters import plan_files
+
+        wall = Polygon(
+            [(1, 1), (4, 1), (4, 4), (1, 4)],
+            [[(2, 2), (3, 2), (3, 3), (2, 3)]],
+        )
+        monkeypatch.setattr(plan_files, "wall_material", lambda _: wall)
+        binding = SiteBinding.model_validate(job["site_binding"])
+        with_hole = ezdxf.read(io.StringIO(plan_files.render_source_frame_dxf(
+            model, binding, units
+        ).decode("utf-8")))
+        (hatch,) = with_hole.modelspace().query('HATCH[layer=="WALLS"]')
+        outer, hole = hatch.paths
+        assert outer.path_type_flags & 1 and not hole.path_type_flags & 1
+        assert outer.is_closed and hole.is_closed
+        assert hatch.dxf.elevation.z == 1250
+        assert Polygon([(a, b) for a, b, _ in outer.vertices]).bounds == (
+            101000, 201000, 104000, 204000,
+        )
+        assert Polygon([(a, b) for a, b, _ in hole.vertices]).bounds == (
+            102000, 202000, 103000, 203000,
+        )
+        # A corrupt archived/live witness must not silently produce a derivative.
+        witness = server.plan_service.jobs[job["id"]]["site_scale_witness"]
+        monkeypatch.setitem(witness, "insunits", 6)
+        assert request(server, "GET", derived_path)[0] == 409
+        assert request(server, "GET", option_url + "/plan.dxf")[2] == cad_raw
+
+
+
+def test_bound_lot_shape_changes_the_downloaded_room_layout(server, tmp_path):
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon, box
+
+    from building_ai.building_model.brief import PlanBrief
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.verification.plan_check import verify_plan
+    from building_ai.verification.plan_dxf import verify_dxf
+
+    def published_layouts(label, width, depth, origin):
+        x, y = origin
+        brief = payload(server)
+        brief["project"]["site"].update(width_m=str(width), length_m=str(depth))
+        validated = PlanBrief.model_validate(brief)
+        half_entry = validated.entry_clear_width_m / 2
+        assert half_entry < validated.entry_center.x < width - half_entry
+        wall = 2 * validated.exterior_wall_m
+        assert (width - wall) * (depth - wall) > sum(
+            room.min_area_m2 for room in validated.spaces
+        )
+
+        doc = ezdxf.new()
+        doc.units = 6
+        doc.modelspace().add_lwpolyline(
+            [(x, y), (x + width, y), (x + width, y + depth), (x, y + depth)],
+            close=True,
+        )
+        stream = io.StringIO()
+        doc.write(stream)
+        h = headers(server)
+        h.update(
+            {
+                "Content-Type": "application/octet-stream",
+                "X-Input-Filename": f"{label}.dxf".encode().hex(),
+            }
+        )
+        code, _, raw = request(
+            server, "POST", "/plan/inputs", stream.getvalue().encode(), h
+        )
+        assert code == 200, raw
+        upload = json.loads(raw)
+        brief["site_ref"] = upload["site_candidate"]["site_ref"]
+        code, start = submit(server, brief)
+        assert code == 202, start
+        job = terminal(server, start["id"])
+        # Successful publication and independent verification establish feasibility.
+        assert job["state"] == "COMPLETED" and job["options"], (label, job)
+        assert job["site_binding"]["source_sha256"] == upload["source"]["sha256"]
+        assert [Decimal(v) for v in job["site_binding"]["origin_raw"]] == [x, y]
+
+        binding = {
+            key: value
+            for key, value in upload["site_candidate"].items()
+            if key not in {"status", "site_ref"}
+        }
+        binding.update(
+            source_sha256=upload["source"]["sha256"],
+            filename=upload["source"]["filename"],
+        )
+        assert job["site_binding"] == binding
+        submitted = {key: value for key, value in brief.items() if key != "site_ref"}
+        bound_brief = PlanBrief.model_validate({**submitted, "site_binding": binding})
+        lot = box(0, 0, width, depth)
+        layouts = []
+        roles = {space.role for space in validated.spaces}
+        for option in job["options"]:
+            base = f"/plan/jobs/{job['id']}/files/option-{option['option']}"
+            model_code, _, model_raw = request(server, "GET", base + "/model.json")
+            cad_code, _, cad_raw = request(server, "GET", base + "/plan.dxf")
+            assert model_code == cad_code == 200
+            model = BuildingPlan.model_validate_json(model_raw)
+            assert verify_plan(model, bound_brief)["status"] == "GEOMETRY_PASS"
+            cad_path = tmp_path / f"{label}-{option['option']}.dxf"
+            cad_path.write_bytes(cad_raw)
+            assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
+
+            downloaded = ezdxf.readfile(cad_path)
+            assert downloaded.units == 6
+            msp = downloaded.modelspace()
+            (site,) = msp.query('LWPOLYLINE[layer=="SITE"]')
+            assert site.closed and lot.equals(Polygon(site.get_points("xy")))
+            id_to_role = {
+                space.element.element_id: space.role for space in model.floor.spaces
+            }
+            rooms = msp.query('LWPOLYLINE[layer=="ROOMS"]')
+            assert len(rooms) == len(roles)
+            layout = {}
+            for room in rooms:
+                assert room.closed
+                (identity,) = room.get_xdata("BUILDING_AI_PLAN")
+                polygon = Polygon(room.get_points("xy"))
+                assert polygon.is_valid and polygon.area > 0 and lot.covers(polygon)
+                layout[id_to_role[identity.value]] = polygon
+            assert set(layout) == roles
+            layouts.append(layout)
+        return lot, layouts
+
+    def require_adaptation(a, b):
+        assert a.keys() == b.keys()
+        assert any(not a[role].equals(b[role]) for role in a), (
+            "room geometry was reused"
+        )
+
+    # Different origins are deliberately ignored for layout comparisons. Both
+    # lots have 1 m of entry width around the same local x coordinate.
+    wide_lot, wide = published_layouts("wide", 11, 8, (110, 220))
+    deep_lot, deep = published_layouts("deep", 9, 10, (340, 570))
+    for a in wide:
+        for b in deep:
+            require_adaptation(a, b)
+    # Swapping layouts at the same local origin must fail in both directions.
+    # Otherwise a plan fitting both lots could mask a stale-layout regression.
+    assert all(any(not deep_lot.covers(room) for room in a.values()) for a in wide)
+    assert all(any(not wide_lot.covers(room) for room in b.values()) for b in deep)
+    with pytest.raises(AssertionError, match="room geometry was reused"):
+        require_adaptation(wide[0], wide[0].copy())
+
 
 def test_assistant_proposal_validated_and_local_unavailable(server, monkeypatch):
     from gateway import architect_assistant
@@ -715,6 +976,11 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         child = first.save_plan({"job_id": job["id"], "option": 3, "parent_id": saved["id"]})
         assert child["parent_id"] == saved["id"]
         before = {name: first.file(job["id"], name)[0] for name in job["options"][1]["files"]}
+        share_name = "option-2/plan-share.svg"
+        shared_before, share_media = first.file(job["id"], share_name)
+        assert share_media == "image/svg+xml"
+        assert b"Geographic north unverified" in shared_before
+        assert b"Geographic north unverified" not in before["option-2/plan.svg"]
         job_brief = json.loads(first.file(job["id"], "brief.json")[0])
         with pytest.raises(PlanError):
             first.save_plan({"job_id": job["id"], "option": 999})
@@ -736,6 +1002,22 @@ def test_saved_plan_restores_exact_accepted_files_after_restart(tmp_path, monkey
         assert restored["source_file_restored"] is False
         assert restored["brief"] == job_brief
         assert {name: second.file(job["id"], name)[0] for name in before} == before
+        assert second.file(job["id"], share_name) == (shared_before, share_media)
+        assert share_name not in restored["job"]["options"][1]["files"]
+        with pytest.raises(PlanError) as unknown:
+            second.file(job["id"], "option-6/plan-share.svg")
+        assert unknown.value.status == 404
+        model_path = second.root / job["id"] / "product" / "option-2" / "model.json"
+        original_model = model_path.read_bytes()
+        modified_model = json.loads(original_model)
+        modified_model["floor"]["spaces"][0]["label"] += " changed"
+        try:
+            model_path.write_text(json.dumps(modified_model), encoding="utf-8")
+            with pytest.raises(PlanError) as tampered:
+                second.file(job["id"], share_name)
+            assert tampered.value.status == 409
+        finally:
+            model_path.write_bytes(original_model)
         # A repeat open must not duplicate or mutate a live result.
         assert second.restore_plan({"id": saved["id"]})["selected"] == 2
         assert len(second.jobs) == 1
@@ -901,6 +1183,140 @@ def test_room_position_swap_real_api_and_replay(server, tmp_path):
     assert restored["id"] == job["id"] and restored_brief == brief and selection == 1
     assert publication["status"] == "PASS"
     assert BuildingPlan.model_validate_json((tmp_path / "restored-swap/option-1/model.json").read_bytes()) == child
+
+
+def test_bound_room_swap_dxf_retains_source_xy_after_restart(tmp_path, monkeypatch):
+    import io
+    from contextlib import contextmanager
+
+    import ezdxf
+    from shapely.affinity import affine_transform
+    from shapely.geometry import Polygon
+
+    from building_ai.building_model.plan import BuildingPlan
+    from gateway.dxf_web_app import create_server
+
+    monkeypatch.syspath_prepend(str(ROOT))
+    database = tmp_path / "revisions.sqlite3"
+
+    @contextmanager
+    def open_studio():
+        with create_server(0, plan_studio=True, project_store=database) as instance:
+            worker = threading.Thread(target=instance.serve_forever, daemon=True)
+            worker.start()
+            try:
+                yield instance
+            finally:
+                instance.shutdown()
+                worker.join()
+
+    def post(instance, path, body, expected_status):
+        status, _, raw = request(instance, "POST", path, json.dumps(body), headers(instance))
+        assert status == expected_status, raw
+        return json.loads(raw)
+
+    def download(instance, option, name):
+        status, _, raw = request(instance, "GET", f"{option}/{name}")
+        assert status == 200, raw
+        return raw
+
+    corners = [(100000, 200000), (111000, 200000), (111000, 208000), (100000, 208000)]
+    source_site = Polygon(corners)
+    local_site = Polygon([(0, 0), (11, 0), (11, 8), (0, 8)])
+    fixture = ezdxf.new()
+    fixture.units = 4
+    fixture.modelspace().add_lwpolyline(corners, close=True)
+    stream = io.StringIO()
+    fixture.write(stream)
+
+    def room_polygon(raw, *, native, element_id):
+        drawing = ezdxf.read(io.StringIO(raw.decode("utf-8"), newline=None))
+        assert drawing.header["$INSUNITS"] == (4 if native else 6)
+        (site,) = drawing.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+        assert site.closed
+        assert Polygon(site.get_points("xy")).equals(source_site if native else local_site)
+        (room,) = (
+            entity for entity in drawing.modelspace().query('LWPOLYLINE[layer=="ROOMS"]')
+            if entity.get_xdata("BUILDING_AI_PLAN")[0].value == element_id
+        )
+        assert room.closed
+        return Polygon(room.get_points("xy"))
+
+    def assert_room_matches(local, native):
+        # This transform comes from the test fixture, not the gateway witness.
+        expected = affine_transform(local, [1000, 0, 0, 1000, 100000, 200000])
+        assert native.is_valid and source_site.covers(native)
+        assert native.normalize().equals_exact(expected.normalize(), 1e-6)
+
+    with open_studio() as studio:
+        upload_headers = {
+            **headers(studio), "Content-Type": "application/octet-stream",
+            "X-Input-Filename": b"offset-mm.dxf".hex(),
+        }
+        code, _, raw = request(studio, "POST", "/plan/inputs", stream.getvalue().encode(), upload_headers)
+        assert code == 200, raw
+        upload = json.loads(raw)
+        brief = payload(studio)
+        brief["project"]["site"]["width_m"] = "11"
+        brief["site_ref"] = upload["site_candidate"]["site_ref"]
+        code, start = submit(studio, brief)
+        assert code == 202, start
+        parent = terminal(studio, start["id"])
+        assert parent["state"] == "COMPLETED", parent
+        option = parent["options"][0]["option"]
+        parent_url = f"/plan/jobs/{parent['id']}/files/option-{option}"
+        parent_model = download(studio, parent_url, "model.json")
+        model = BuildingPlan.model_validate_json(parent_model)
+        rooms = {space.role: space.element.element_id for space in model.floor.spaces}
+        a, b = rooms["bedroom_a"], rooms["bedroom_b"]
+        parent_local = download(studio, parent_url, "plan.dxf")
+        before_a = room_polygon(parent_local, native=False, element_id=a)
+        before_b = room_polygon(parent_local, native=False, element_id=b)
+        assert not before_a.equals(before_b)
+        parent_native_a = room_polygon(
+            download(studio, parent_url, "plan-source-xy.dxf"), native=True, element_id=a,
+        )
+        assert_room_matches(before_a, parent_native_a)
+        saved_parent = post(studio, "/plan/revisions/save", {"job_id": parent["id"], "option": option}, 201)
+        edit = post(studio, "/plan/edit/room-swap", {
+            "job_id": parent["id"], "option": option, "command": {
+                "parent_digest": model.digest(), "first_space_id": a, "second_space_id": b,
+            },
+        }, 200)
+        assert edit["status"] == "EDIT_ACCEPTED", edit
+        child = edit["job"]
+        assert child["parent_job_id"] == parent["id"]
+        assert child["site_binding"] == parent["site_binding"]
+        assert child["site_scale_witness"] == parent["site_scale_witness"]
+        child_url = f"/plan/jobs/{child['id']}/files/option-1"
+        child_local = download(studio, child_url, "plan.dxf")
+        child_model = download(studio, child_url, "model.json")
+        after_a = room_polygon(child_local, native=False, element_id=a)
+        assert after_a.equals(before_b)
+        assert room_polygon(child_local, native=False, element_id=b).equals(before_a)
+        # An export that accidentally uses the parent's geometry must fail.
+        with pytest.raises(AssertionError):
+            assert_room_matches(after_a, parent_native_a)
+        native = download(studio, child_url, "plan-source-xy.dxf")
+        assert_room_matches(after_a, room_polygon(native, native=True, element_id=a))
+        assert_room_matches(before_a, room_polygon(native, native=True, element_id=b))
+        assert download(studio, parent_url, "plan.dxf") == parent_local
+        assert download(studio, parent_url, "model.json") == parent_model
+        saved_child = post(studio, "/plan/revisions/save", {
+            "job_id": child["id"], "option": 1, "parent_id": saved_parent["id"],
+        }, 201)
+
+    with open_studio() as restarted:
+        assert request(restarted, "GET", f"/plan/jobs/{child['id']}")[0] == 404
+        restored = post(restarted, "/plan/revisions/restore", {"id": saved_child["id"]}, 200)
+        assert restored["parent_id"] == saved_parent["id"]
+        assert restored["job"]["site_scale_witness"] == parent["site_scale_witness"]
+        assert restored["source_file_restored"] is False
+        assert download(restarted, child_url, "plan.dxf") == child_local
+        assert download(restarted, child_url, "model.json") == child_model
+        restored_native = download(restarted, child_url, "plan-source-xy.dxf")
+        assert_room_matches(after_a, room_polygon(restored_native, native=True, element_id=a))
+        assert_room_matches(before_a, room_polygon(restored_native, native=True, element_id=b))
 
 
 def test_design_tool_proposal_is_bound_to_verified_model_and_idempotent(server):

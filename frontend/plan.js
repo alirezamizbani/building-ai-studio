@@ -74,7 +74,9 @@ function show(job){
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
-  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG"],["plan.dxf","DXF"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
+  link(downloads,job.id,`option-${option.option}/plan-share.svg`,"SVG برای اشتراک‌گذاری");
+  if(job.site_binding&&job.site_scale_witness?.status==="PASS")link(downloads,job.id,`option-${option.option}/plan-source-xy.dxf`,"DXF (XY و واحد فایل ورودی)");
+  for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG آرشیوی (جهت محلی)"],["plan.dxf","DXF (مختصات محلی، متر)"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   card.append(downloads);$("plan-cards").append(card);
  }
  focusOption(job,job.options[0]);
@@ -469,7 +471,7 @@ function renderInputChecks(report){
  if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: کد "+units.insunits_code:"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
  rows.push(["ورود به طراحی",report.brief||report.site_candidate?"نیازمند تأیید شما":"قابل انتقال خودکار نیست"],["کنترل مقررات","انجام نشده"]);
  for(const [label,value] of rows)$("input-checks").append(text("dt",label),text("dd",value));
- $("input-next").textContent=pending?"موتور این فرمت فعال نیست. در صورت امکان از نرم‌افزار اصلی DXF یا Brief معتبر بگیرید.":report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"نقشه را مشاهده کنید؛ برای طراحی مستقل، ابعاد و قیود را دستی وارد کنید.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
+ $("input-next").textContent=pending?"موتور این فرمت فعال نیست. در صورت امکان از نرم‌افزار اصلی DXF یا Brief معتبر بگیرید.":report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"این نقشه فقط برای مشاهده باز شده است. طراحی روی فایل فعلاً به یک مرز مستطیلیِ هم‌راستا با محورهای ترسیم، با واحد مشخص و شاهد معتبر نیاز دارد. طراحی مستقل از مرز این فایل استفاده نمی‌کند.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
 }
 function renderDocument(report){
  const e=report.evidence||{}, content=$("document-content");
@@ -983,7 +985,7 @@ $("zoning-form").addEventListener("submit",async event=>{
   const names={CENTER:"مرکزی",WEST:"غربی",NORTH:"شمالی"};
   $("zoning-alternative").replaceChildren(...zoningAlternatives.map((r,i)=>{const opt=text("option","گزینه "+(i+1)+" · "+(names[r.core_anchor]||"بدون هسته"));opt.value=i;return opt;}));$("zoning-alternative-label").hidden=zoningAlternatives.length<2;
   $("zoning-floor").replaceChildren(...result.floors.map(f=>{const opt=text("option","طبقه "+f.level);opt.value=f.level;return opt;}));$("zoning-view").hidden=false;
-  $("zoning-status").textContent=(result.backtracking_status==="REALLOCATION_PASS"?"تخصیص اولیه به هندسه نرسید؛ تخصیص معتبر جایگزین با حفظ قیود پذیرفته شد. ":"")+zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
+  $("zoning-status").textContent=(result.backtracking_status==="REALLOCATION_PASS"?"تخصیص اولیه به هندسه نرسید؛ تخصیص معتبر جایگزین با حفظ قیود پذیرفته شد. ":"")+zoningAlternatives.length+" گزینه معتبر در دامنه هندسی · "+(result.verification.vertical_alignment_checked?"هم‌راستایی رزرو هسته کنترل شد. ":"هسته عمودی تعریف نشده. ")+(result.site_scope==="LOCAL_RECTANGLE_SIZE_ONLY"?"این جانمایی فقط ابعاد مستطیلی زمین را در نظر می‌گیرد و در مختصات فایل ورودی نیست. ":"")+"هنوز پلان اجرایی یا تأیید معماری نیست.";renderZoningFloor();
   $("program-edit").open=false;$("allocation-review").open=false;$("program-zoning").scrollIntoView({block:"start"});$("zoning-floor").focus({preventScroll:true});
  }catch(error){if(revision===programRevision)$("zoning-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}

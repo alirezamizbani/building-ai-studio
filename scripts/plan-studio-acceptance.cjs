@@ -4,6 +4,85 @@ const path = require('node:path');
 const { chromium } = require(process.env.PLAYWRIGHT_PATH);
 const base = process.env.PLAN_STUDIO_URL || 'http://127.0.0.1:8766';
 const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
+async function residentialSiteScope(browser) {
+ const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const errors=[];page.on("pageerror",error=>errors.push(error.message));
+ const {createHash}=require("node:crypto");
+ try{
+  await page.goto(base+"/plan/");
+  await page.locator("#generate:not([disabled])").waitFor();
+  const post=path=>page.waitForResponse(r=>r.url()===base+path&&r.request().method()==="POST");
+  async function bind(name,x,y,w,h){
+   const points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+   const raw=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","6","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1",...points.flatMap(([a,b])=>["10",a,"20",b]),"0","ENDSEC","0","EOF",""].join("\n");
+   const sha=createHash("sha256").update(raw).digest("hex");
+   await page.locator("#file").setInputFiles({name,mimeType:"application/octet-stream",buffer:Buffer.from(raw)});
+   if(name==="lot-b.dxf"){
+    await page.locator("#zoning-view").waitFor({state:"hidden"});
+    assert.equal(await page.locator("#program-run").isDisabled(),true);
+   }
+   const response=post("/plan/inputs");
+   await page.locator("#submit").click();
+   const http=await response;assert.equal(http.status(),200);
+   const report=await http.json();
+   assert.equal(report.source.sha256,sha);
+   assert.deepEqual(report.site_candidate.origin_raw.map(Number),[x,y]);
+   assert.deepEqual([report.site_candidate.width_m,report.site_candidate.length_m].map(Number),[w,h]);
+   assert.equal(report.evidence.site_scale_witness.status,"PASS");
+   await page.locator("#apply-input").click();
+   await page.locator("#program-run:not([disabled])").waitFor({state:"attached"});
+   if(!(await page.locator("#program-edit").evaluate(el=>el.open)))await page.locator("#program-edit > summary").click();
+   assert.equal(await page.locator("#program-site").inputValue(),"600");
+   return sha;
+  }
+  async function allocate(sha){
+   await page.locator("#program-example").click();
+   const response=post("/plan/program");
+   await page.locator("#program-run").click();
+   const http=await response;assert.equal(http.status(),200);
+   const result=await http.json();
+   assert.equal(result.status,"AREA_STUDY_ONLY");
+   assert.equal(result.geometry_status,"NOT_RUN");
+   assert.equal(result.program.source_sha256,sha);
+   assert.equal(Number(result.program.site_area_m2),600);
+   assert.equal(Number(result.program.gross_total_limit_m2),3000);
+   assert.equal(result.program.floors.length,5);
+   const [unit]=result.program.groups;assert.equal(unit.count,26);
+   assert.ok(result.results.length>0&&result.results.every(r=>r.status==="ALLOCATION_PASS"&&r.verification.totals[unit.group_id]===26));
+   await page.locator("#zoning-run:not([disabled])").waitFor();
+   return result.study_ref;
+  }
+  async function zone(study){
+   await page.locator("#zoning-strategy").selectOption("BALANCED");
+   await page.locator("#zoning-width").fill("30");
+   await page.locator("#zoning-length").fill("20");
+   const response=post("/plan/program/zoning");
+   await page.locator("#zoning-run").click();
+   const http=await response;assert.equal(http.request().postDataJSON().study_ref,study);
+   return [http.status(),await http.json()];
+  }
+  const a=await bind("lot-a.dxf",100,200,30,20),studyA=await allocate(a);
+  const [statusA,resultA]=await zone(studyA);
+  assert.equal(statusA,200);
+  assert.equal(resultA.status,"ZONING_PASS");
+  assert.equal(resultA.site_scope,"LOCAL_RECTANGLE_SIZE_ONLY");
+  await page.locator("#zoning-view").waitFor({state:"visible"});
+  const visibleScope=await page.locator("#zoning-status").innerText();
+  const b=await bind("lot-b.dxf",400,500,40,15);assert.notEqual(b,a);
+  assert.equal(await page.locator("#zoning-view").isVisible(),false);
+  assert.match(await page.locator("#program-status").innerText(),/نتایج قبلی/);
+  const studyB=await allocate(b);assert.notEqual(studyA,studyB);
+  const [statusB,resultB]=await zone(studyB);
+  assert.equal(statusB,400);assert.equal(resultB.zoning_ref,undefined);
+  await page.locator("#zoning-status").filter({hasText:"محدوده از ابعاد زمین تأییدشده بزرگ‌تر است."}).waitFor();
+  assert.equal(await page.locator("#zoning-view").isVisible(),false);
+  assert.deepEqual(errors,[]);
+  assert.match(visibleScope,/فقط ابعاد مستطیلی زمین/);
+  assert.match(visibleScope,/مختصات فایل ورودی/);
+  return "PASS";
+ }finally{await page.close();}
+}
+
 (async()=>{
  await fs.mkdir(path.join(out,'downloads'),{recursive:true});
  const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH,headless:true,args:['--disable-gpu','--no-sandbox']}:{channel:'chrome',headless:true,args:['--disable-gpu']});
@@ -493,6 +572,16 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   assert.deepEqual(errors,[]);
   // Real translated nonzero-origin rectangular DXF; bound overlay is not a synthetic site.
   const siteDxf=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","6","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1","10","100","20","200","10","110","20","200","10","110","20","208","10","100","20","208","0","ENDSEC","0","EOF",""].join("\n");
+  const rotatedDxf=siteDxf.replace("10\n100\n20\n200\n10\n110\n20\n200\n10\n110\n20\n208\n10\n100\n20\n208",
+   "10\n100\n20\n200\n10\n108\n20\n206\n10\n102\n20\n214\n10\n94\n20\n208");
+  assert.notEqual(rotatedDxf,siteDxf);
+  await page.locator("#file").setInputFiles({name:"rotated-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(rotatedDxf)});
+  await page.locator("#submit").click();
+  await page.locator("#results").waitFor({state:"visible"});
+  assert.match(await page.locator("#input-next").textContent(),/طراحی مستقل از مرز این فایل استفاده نمی‌کند/);
+  assert.equal(await page.locator("#apply-input").isVisible(),false);
+  assert.equal(await page.locator("#generate").isDisabled(),true);
+  assert.equal(await page.locator("#program-run").isDisabled(),true);
   await page.locator("#file").setInputFiles({name:"bound-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(siteDxf)});
   const siteResponse=page.waitForResponse(r=>r.url()===base+"/plan/inputs"&&r.request().method()==="POST");
   await page.locator("#submit").click();
@@ -506,6 +595,52 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   const boundJob=await (await page.request.get(base+"/plan/jobs/"+boundStart.id)).json();
   assert.equal(boundJob.site_binding.filename,"bound-site.dxf");
   assert.deepEqual(boundJob.site_binding.origin_raw.map(Number),[100,200]);
+  const northNote=page.locator("#plan-orientation-note");
+  await northNote.waitFor({state:"visible"});
+  assert.match(await northNote.textContent(),/شمال جغرافیایی تأیید نشده است.*فقط محور محلی \+Y و −Y/);
+  assert.equal(await page.locator("#site-overlay-note").isVisible(),false);
+  const planPath=`/plan/jobs/${boundJob.id}/files/option-${boundJob.options[0].option}/plan.svg`;
+  assert.equal(await page.locator("#focused-image").getAttribute("src"),planPath);
+  assert.equal(await page.locator("#focused-image").getAttribute("aria-describedby"),"plan-orientation-note");
+  const sharePath=planPath.replace(/plan\.svg$/,"plan-share.svg");
+  const boundSvg=page.locator('#plan-cards a[href="'+sharePath+'"]');
+  assert.equal(await boundSvg.textContent(),"SVG برای اشتراک‌گذاری");
+  const pendingShare=page.waitForEvent("download");
+  await boundSvg.click();
+  const shareDownload=await pendingShare;
+  assert.equal(await shareDownload.failure(),null);
+  const shareFile=path.join(out,"bound-plan-share.svg");
+  await shareDownload.saveAs(shareFile);
+  const [shared, canonical]=await Promise.all([
+   fs.readFile(shareFile,"utf8"),
+   page.request.get(base+planPath).then(r=>{assert.equal(r.status(),200);return r.text();})
+  ]);
+  const drawing=await page.evaluate(([share,original])=>{
+   const parse=s=>new DOMParser().parseFromString(s,"image/svg+xml");
+   const shared=parse(share),canonical=parse(original);
+   const getPaths=d=>Array.from(d.querySelectorAll("path"),p=>p.getAttribute("d"));
+   const paths=getPaths(shared);
+   return {svg:shared.documentElement.localName,
+           text:Array.from(shared.querySelectorAll("text"),node=>node.textContent),
+           sameGeometry:paths.length>0&&JSON.stringify(paths)===JSON.stringify(getPaths(canonical))};
+  },[shared,canonical]);
+  assert.equal(drawing.svg,"svg");
+  assert.ok(drawing.text.includes("↑ Local +Y · Geographic north unverified"));
+  assert.ok(drawing.text.includes("Local −Y ↓"));
+  assert.ok(drawing.text.every(t=>!["↑ N · +Y","S · −Y"].includes(t)));
+  assert.equal(drawing.sameGeometry,true);
+  assert.equal((await page.request.get(base+sharePath.replace(/option-\d+/,"option-999"))).status(),404);
+  const boundDxf=page.locator(`#plan-cards a[href="/plan/jobs/${boundJob.id}/files/option-${boundJob.options[0].option}/plan.dxf"]`);
+  await boundDxf.waitFor({state:"visible"});
+  assert.equal(await boundDxf.textContent(),"DXF (مختصات محلی، متر)");
+  const nativeDxf=page.locator('#plan-cards a[href="'+planPath.replace(/plan\.svg$/,"plan-source-xy.dxf")+'"]');
+  assert.equal(await nativeDxf.textContent(),"DXF (XY و واحد فایل ورودی)");
+  const nativePending=page.waitForEvent("download");
+  await nativeDxf.click();
+  const nativeDownload=await nativePending;
+  assert.equal(await nativeDownload.failure(),null);
+  assert.equal(nativeDownload.suggestedFilename(),`option-${boundJob.options[0].option}-plan-source-xy.dxf`);
+  await nativeDownload.saveAs(path.join(out,"bound-plan-source-xy.dxf"));
   await page.locator("#site-overlay-toggle").click();
   await page.locator("#site-overlay").waitFor({state:"visible"});
   assert.equal(await page.locator("#site-overlay-toggle").getAttribute("aria-pressed"),"true");
@@ -519,6 +654,7 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.locator("#site-overlay").waitFor({state:"visible"});
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
+  assert.equal(await northNote.isVisible(),true);
   await page.screenshot({path:path.join(out,"10-mobile.png"),fullPage:true});
   await page.setViewportSize({width:1440,height:1000});
   assert.equal(await page.locator("#input-review-details").evaluate(el=>el.open),false);
@@ -597,8 +733,9 @@ const out = process.env.STUDIO_EVIDENCE || 'studio-evidence';
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2));
   assert.deepEqual(errors,[]);
+  const residentialSiteScopeCheck=await residentialSiteScope(browser);
   const evidence={status:'STUDIO_BROWSER_PASS',browser:browser.version(),job_id:job.id,actual_downloads:18,
-   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",assistant_atomic_sequence:compoundCheck,assistant_joint_goals:jointCheck,polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
+   source_recovery:"PASS",bound_site_overlay:"PASS",mobile_width:"PASS",program_zoning:"PASS",matched_area_residential_scope:residentialSiteScopeCheck,decision_real_backend:"PASS",decision_synthetic_presentation:"PASS",child_parent_placement:"PASS",gateway_publication:"PASS",element_selection:"PASS",job_resume:"PASS",saved_revision_navigation:savedRevisionCheck,saved_revision_release:releasedRevisionCheck,physical_divider_edit:"PASS",room_swap:"PASS",assistant_tool_explicit_command:"PASS",assistant_tool_preview:"PASS",assistant_tool_recovery:"PASS",assistant_atomic_sequence:compoundCheck,assistant_joint_goals:jointCheck,polygon_projection:"PASS",real_brief_gateway_solver_views:'PASS',invalid_brief:'PASS',unknown_no_fake_views:'PASS',infeasible_no_fake_views:'PASS',
    backend_version_diff_view:'DEFERRED',no_implicit_sample_edit:'PASS',interactive_edit:'DEFERRED',interactive_undo:'DEFERRED',architecture_quality:'NEEDS_DESIGN_REVIEW',daylight_furniture:'UNVERIFIED',javascript_errors:errors};
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
