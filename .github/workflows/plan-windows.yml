@@ -12,6 +12,9 @@ on:
       - 'tools/windows_studio_acceptance.py'
       - 'tools/check_studio_evidence.py'
       - 'scripts/plan-studio-acceptance.cjs'
+      - 'scripts/simple-studio-acceptance.cjs'
+      - 'scripts/install-dwg-reader.ps1'
+      - 'tests/test_dwg_import.py'
       - '.github/workflows/plan-windows.yml'
       - 'uv.lock'
       - 'pyproject.toml'
@@ -24,7 +27,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       PYTHONUTF8: '1'
       OMP_NUM_THREADS: '1'
@@ -57,6 +60,30 @@ jobs:
           $env:PLAYWRIGHT_PATH = "$env:RUNNER_TEMP/plan-browser/node_modules/playwright-core"
           uv run --no-sync --extra plan python tools/windows_studio_acceptance.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Native DWG reader and default simple Studio
+        shell: pwsh
+        run: |
+          & scripts/install-dwg-reader.ps1
+          $env:BUILDING_AI_TEST_REAL_DWG = '1'
+          $env:STUDIO_TEST_DWG = Join-Path $env:RUNNER_TEMP 'studio-test.dwg'
+          $env:STUDIO_EVIDENCE = Join-Path (Get-Location) 'studio-evidence/simple'
+          $env:PLAYWRIGHT_PATH = "$env:RUNNER_TEMP/plan-browser/node_modules/playwright-core"
+          $env:PLAN_STUDIO_URL = 'http://127.0.0.1:8767'
+          uv run --locked --extra plan pytest tests/test_dwg_import.py -q --junitxml=studio-evidence/dwg-tests.xml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $server = Start-Process -FilePath ".venv/Scripts/python.exe" -ArgumentList "-m gateway.dxf_web_app --plan-studio --port 8767" -PassThru -RedirectStandardOutput studio-evidence/dwg-server.stdout -RedirectStandardError studio-evidence/dwg-server.stderr
+          try {
+            $ready = $false
+            for ($n=0; $n -lt 30; $n++) {
+              try { if ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8767/plan/ -TimeoutSec 2).StatusCode -eq 200) { $ready=$true; break } } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw 'DWG Studio server did not start.' }
+            node scripts/simple-studio-acceptance.cjs
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally {
+            if (-not $server.HasExited) { Stop-Process -Id $server.Id }
+          }
       - name: Download real Windows screens, CAD, tests and resource evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
