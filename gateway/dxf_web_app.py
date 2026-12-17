@@ -11,6 +11,7 @@ from re import fullmatch
 
 from building_ai.drawing.universal_input import catalog, inspect_input
 
+from .dwg_adapter import converter, read_dwg
 from .dxf_crosscheck_job import build_crosscheck_outputs
 from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
 
@@ -95,7 +96,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
 
                         self._json(200, status())
                     elif self.path == "/plan/inputs/catalog":
-                        self._json(200, catalog())
+                        self._json(200, catalog(dwg_available=converter() is not None))
                     elif self.path == "/plan/studies":
                         self._json(200, plans.archive_list())
                     elif match := fullmatch(r"/plan/studies/([0-9a-f]{32})", self.path):
@@ -249,11 +250,21 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
             if is_input:
                 from .plan_service import validate
 
+                units = self.headers.get_all("X-Site-Units", [])
+                if units and (len(units) != 1 or units[0] not in {"1", "2", "4", "5", "6"}
+                              or not filename.lower().endswith((".dwg", ".dxf"))):
+                    self._error(400, "واحد انتخاب‌شده معتبر نیست.")
+                    return
                 try:
-                    result = inspect_input(data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate)
+                    executable = converter() if filename.lower().endswith(".dwg") else None
+                    result = inspect_input(
+                        data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate,
+                        dwg_reader=(lambda raw: read_dwg(raw, executable)) if executable else None,
+                        unit_override=int(units[0]) if units else None,
+                    )
                     self._json(200, plans.register_site(result))
                 except (ValueError, TypeError, OverflowError, RecursionError):
-                    self._error(400, "نام فایل یا محتوای آن معتبر نیست.")
+                    self._error(400, "خواندن فایل DWG ناموفق بود؛ فایل سالم و خواننده محلی را بررسی کنید." if filename.lower().endswith(".dwg") else "نام فایل یا محتوای آن معتبر نیست.")
                 return
             try:
                 if self.path == "/crosscheck":

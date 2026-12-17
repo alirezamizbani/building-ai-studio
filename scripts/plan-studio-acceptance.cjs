@@ -10,6 +10,7 @@ async function residentialSiteScope(browser) {
  const {createHash}=require("node:crypto");
  try{
   await page.goto(base+"/plan/");
+  await page.locator("#workspace-view").click();
   await page.locator("#generate:not([disabled])").waitFor();
   const post=path=>page.waitForResponse(r=>r.url()===base+path&&r.request().method()==="POST");
   async function bind(name,x,y,w,h){
@@ -89,7 +90,7 @@ async function residentialSiteScope(browser) {
  try{
   const page=await browser.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(base+'/plan/?utm_source=chatgpt.com');await page.locator('#generate').waitFor({state:'visible'});
+  await page.goto(base+'/plan/?utm_source=chatgpt.com');await page.locator('#workspace-view').click();await page.locator('#generate').waitFor({state:'visible'});
   await page.locator('#generate:not([disabled])').waitFor();
   // Synthetic view-only fixture: concave L polygon, nonzero origin, north-up.
   // Does not assert solver/Verifier support for irregular building geometry.

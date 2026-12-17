@@ -171,12 +171,12 @@ def write_dxf(plan, destination: Path):
 
 
 def render_source_frame_dxf(plan, binding, units: int) -> bytes:
-    """Copy the generated geometry to the verified drawing XY and declared units."""
+    """Copy the generated geometry to the verified drawing XY and effective units."""
     from ezdxf.math import Matrix44
     from ezdxf.transform import inplace
 
     scale = float(binding.scale_to_m)
-    if {4: 0.001, 5: 0.01, 6: 1.0}.get(units) != scale:
+    if {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0}.get(units) != scale:
         raise ValueError("Source DXF units and site binding disagree")
     x, y = map(float, binding.origin_raw)
     extent = max(abs(x) + float(binding.width_m) / scale,
