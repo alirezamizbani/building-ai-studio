@@ -82,7 +82,7 @@ function preview(analysis) {
   }
 }
 
-get("form").addEventListener("submit", async (event) => {
+async function analyzeFile(event, unitOverride = null) {
   event.preventDefault();
   const file = get("file").files[0];
   if (!file) return;
@@ -101,7 +101,8 @@ get("form").addEventListener("submit", async (event) => {
     const response = await fetch(universal ? "/plan/inputs" : "/analyze", {
       method: "POST",
       headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": csrf,
-        [universal ? "X-Input-Filename" : "X-DXF-Filename"]: filename},
+        [universal ? "X-Input-Filename" : "X-DXF-Filename"]: filename,
+        ...(universal && unitOverride !== null ? {"X-Site-Units": unitOverride} : {})},
       body: file,
     });
     const result = await response.json();
@@ -168,8 +169,9 @@ get("form").addEventListener("submit", async (event) => {
       if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:false}}));
     }
   }
-});
-
+}
+get("form").addEventListener("submit", analyzeFile);
+get("apply-unit")?.addEventListener("click", event => analyzeFile(event, get("site-unit").value));
 
 const labels = {
   CANDIDATE_CONSISTENT: "نامزد سازگار",

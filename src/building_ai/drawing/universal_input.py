@@ -11,7 +11,7 @@ from unicodedata import category
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 
-from .site_scale_witness import inspect_scale_witness
+from .site_scale_witness import UNIT_SCALES, inspect_scale_witness
 
 MAX_BYTES = 2_000_000
 SUPPORTED = {
@@ -120,43 +120,79 @@ def _csv(data):
     return {"row_count": count, "rows_preview": rows}
 
 
-def _site_candidate(analysis):
-    # An explicit proposal only, never a confirmed site or an inferred entrance.
+def _rectangle(analysis):
+    """Recognize only a closed rectangular polyline or four exact connected lines."""
     shapes = analysis.get("polylines", [])
-    if len(shapes) != 1:
+    if len(shapes) == 1:
+        shape = shapes[0]
+        if not shape.get("closed") or not shape.get("previewable") or shape.get("area") is None:
+            return None
+        points = [(Decimal(str(x)), Decimal(str(y))) for x, y in shape.get("vertices", [])]
+        if len(points) != 4:
+            return None
+        layer = shape["layer"]
+    elif not shapes and analysis.get("modelspace_entity_count") == analysis.get("line_count") == 4:
+        lines = analysis["lines"]
+        layers = {line["layer"] for line in lines}
+        if len(layers) != 1 or any(p[2] != 0 for line in lines for p in (line["start"], line["end"])):
+            return None
+        edges = [tuple(tuple(Decimal(str(v)) for v in p[:2]) for p in (line["start"], line["end"])) for line in lines]
+        corners = {point for edge in edges for point in edge}
+        if len(corners) != 4:
+            return None
+        x0, x1 = min(p[0] for p in corners), max(p[0] for p in corners)
+        y0, y1 = min(p[1] for p in corners), max(p[1] for p in corners)
+        points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+        if {frozenset(edge) for edge in edges} != {
+            frozenset((a, b)) for a, b in zip(points, points[1:] + points[:1], strict=True)
+        }:
+            return None
+        layer = layers.pop()
+    else:
         return None
-    shape = shapes[0]
-    scale = {4: Decimal("0.001"), 5: Decimal("0.01"), 6: Decimal(1)}.get(
-        analysis.get("drawing_units", {}).get("insunits_code")
-    )
-    if scale is None or not shape.get("closed") or not shape.get("previewable"):
-        return None
-    vertices = shape.get("vertices", [])
-    if len(vertices) != 4 or shape.get("area") is None:
-        return None
-    points = [(Decimal(str(x)), Decimal(str(y))) for x, y in vertices]
     xs, ys = {x for x, _ in points}, {y for _, y in points}
     if len(xs) != 2 or len(ys) != 2 or len(set(points)) != 4:
         return None
     for a, b in zip(points, points[1:] + points[:1], strict=True):
         if (a[0] == b[0]) == (a[1] == b[1]):
             return None
-    width, length = (max(xs) - min(xs)) * scale, (max(ys) - min(ys)) * scale
-    if not all(4 <= value <= 200 and value % Decimal("0.1") == 0 for value in (width, length)):
+    return (min(xs), min(ys)), (max(xs) - min(xs), max(ys) - min(ys)), layer
+
+
+def _proposal(rectangle, unit):
+    if rectangle is None or unit not in UNIT_SCALES:
         return None
+    origin, extent, layer = rectangle
+    scale = UNIT_SCALES[unit]
+    width, length = (value * scale for value in extent)
     return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
-            "origin_raw": [str(min(xs)), str(min(ys))], "scale_to_m": str(scale),
-            "layer": shape["layer"], "orientation": "NORTH_POSITIVE_Y"}
+            "origin_raw": list(map(str, origin)), "scale_to_m": str(scale),
+            "layer": layer, "orientation": "NORTH_POSITIVE_Y"}
+
+
+def _solver_eligible(candidate):
+    return candidate is not None and all(
+        4 <= Decimal(candidate[k]) <= 200 and Decimal(candidate[k]) % Decimal("0.1") == 0
+        for k in ("width_m", "length_m")
+    )
+
+
+def _site_candidate(analysis, unit_override=None):
+    unit = unit_override if unit_override is not None else analysis.get("drawing_units", {}).get("insunits_code")
+    proposal = _proposal(_rectangle(analysis), unit)
+    return proposal if _solver_eligible(proposal) else None
 
 
 def _reject_constant(value):
     raise ValueError(f"Nonfinite JSON constant: {value}")
 
 
-def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=None):
+def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=None, unit_override=None):
     report = {"source": metadata(data, filename), "status": "EXTRACTED", "evidence": {},
               "brief": None, "site_candidate": None, "dxf_outputs": None}
     ext = report["source"]["extension"]
+    if unit_override is not None and (type(unit_override) is not int or unit_override not in UNIT_SCALES or ext not in {".dxf", ".dwg"}):
+        raise ValueError("Invalid user drawing unit")
     supported = {**SUPPORTED, **({".dwg": "Local LibreDWG reader"} if dwg_reader else {})}
     if ext not in supported:
         report["status"] = "ADAPTER_REQUIRED" if ext in PENDING else "UNSUPPORTED"
@@ -172,8 +208,22 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
             analysis = json.loads(outputs["dxf-analysis.json"])["analysis"]
             report["evidence"] = {"modelspace_entity_count": analysis["modelspace_entity_count"],
                                   "drawing_units": analysis["drawing_units"]}
-            candidate = _site_candidate(analysis)
-            witness = inspect_scale_witness(decoded, candidate)
+            rectangle = _rectangle(analysis)
+            # Let the user resolve incorrect/missing CAD metadata without touching
+            # coordinates. Each displayed option is independently read from raw tags.
+            options = []
+            if rectangle is not None:
+                for unit in UNIT_SCALES:
+                    proposal = _proposal(rectangle, unit)
+                    check = inspect_scale_witness(decoded, proposal, unit_override=unit)
+                    if check["status"] == "PASS":
+                        options.append({"unit": unit, "width_m": proposal["width_m"],
+                                        "length_m": proposal["length_m"],
+                                        "eligible": _solver_eligible(proposal)})
+                if options:
+                    report["evidence"]["site_unit_options"] = options
+            candidate = _site_candidate(analysis, unit_override)
+            witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override)
             if ext == ".dwg":
                 # The raw-tag witness measures the decoded DXF, NOT original
                 # binary DWG. Preserve both identities; never relabel the hash.

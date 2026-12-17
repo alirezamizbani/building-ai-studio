@@ -250,11 +250,17 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
             if is_input:
                 from .plan_service import validate
 
+                units = self.headers.get_all("X-Site-Units", [])
+                if units and (len(units) != 1 or units[0] not in {"1", "2", "4", "5", "6"}
+                              or not filename.lower().endswith((".dwg", ".dxf"))):
+                    self._error(400, "واحد انتخاب‌شده معتبر نیست.")
+                    return
                 try:
                     executable = converter() if filename.lower().endswith(".dwg") else None
                     result = inspect_input(
                         data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate,
                         dwg_reader=(lambda raw: read_dwg(raw, executable)) if executable else None,
+                        unit_override=int(units[0]) if units else None,
                     )
                     self._json(200, plans.register_site(result))
                 except (ValueError, TypeError, OverflowError, RecursionError):

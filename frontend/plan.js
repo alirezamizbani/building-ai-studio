@@ -25,10 +25,11 @@ function updateGenerate(){
  for(const id of ["mode-detail","mode-program"])$(id).disabled=polling||programBusy||resumePending;
  $("resume-job").hidden=!resumePending;$("resume-job").disabled=polling||programBusy;
  syncRevisionNav();
- $("source-recovery").hidden=siteMode!=="pending"||Boolean(currentInput?.site_candidate?.site_ref||currentInput?.brief);
+ $("source-recovery").hidden=siteMode!=="pending"||Boolean(currentInput?.site_candidate?.site_ref||currentInput?.brief||currentInput?.evidence?.site_unit_options?.length);
  $("manual-design").hidden=siteMode!=="pending";
  $("manual-design").disabled=polling||resumePending||uploadBusy;
  $("reselect-file").disabled=polling||uploadBusy;
+ $("apply-unit").disabled=polling||resumePending||uploadBusy||!$("site-unit").value;
  $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":"زمین هنوز تأیید نشده است. نقشه یا واحد ترسیم را بررسی کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").textContent=siteMode==="bound"?"طراحی روی زمین تأییدشده":"تولید پلان مستقل";
@@ -89,7 +90,7 @@ function show(job){
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
   const downloads=document.createElement("div");downloads.className="downloads";
   link(downloads,job.id,`option-${option.option}/plan-share.svg`,"SVG برای اشتراک‌گذاری");
-  if(job.site_binding&&job.site_scale_witness?.status==="PASS")link(downloads,job.id,`option-${option.option}/plan-source-xy.dxf`,"DXF (XY و واحد فایل ورودی)");
+  if(job.site_binding&&job.site_scale_witness?.status==="PASS")link(downloads,job.id,`option-${option.option}/plan-source-xy.dxf`,job.site_scale_witness.unit_basis==="USER_CONFIRMED"?"DXF (XY فایل، واحد تأییدشده)":"DXF (XY و واحد فایل ورودی)");
   for(const [file,label] of [["model.json","JSON"],["plan.svg","SVG آرشیوی (جهت محلی)"],["plan.dxf","DXF (مختصات محلی، متر)"],["validation.json","کنترل هندسی"],["dxf-validation.json","بازخوانی DXF"],["areas-access.json","مساحت و دسترسی"]])link(downloads,job.id,`option-${option.option}/${file}`,label);
   card.append(downloads);$("plan-cards").append(card);
  }
@@ -191,6 +192,7 @@ function setSiteOverlay(binding){
  $("site-overlay").setAttribute("viewBox",`-0.7 -0.8 ${w+1.4} ${h+2.1}`);
  $("site-overlay-rect").setAttribute("width",String(w));$("site-overlay-rect").setAttribute("height",String(h));
  $("site-overlay-note").textContent=`مرز مستطیلی ثبت‌شده فایل ${binding.filename} در مختصات محلی متر؛ مبدأ خام ${binding.origin_raw.join("، ")} و ضریب تبدیل ${binding.scale_to_m}. سایر خطوط فایل و شمال جغرافیایی نمایش/تأیید نشده‌اند.`;
+ if(simpleView()){btn.setAttribute("aria-pressed","true");$("site-overlay").removeAttribute("hidden");}
 }
 $("site-overlay-toggle").addEventListener("click",()=>{
  if(!activeSiteBinding)return;
@@ -395,7 +397,7 @@ document.addEventListener("studio:restore-plan",async event=>{
 
 function clearInputEvidence(){
  inputRevision+=1;savedRevision=null;syncRevisionNav();
- currentInput=null;sourceReport=null;$("site-size").textContent="";
+ currentInput=null;sourceReport=null;$("site-size").textContent="";$("unit-calibration").hidden=true;$("site-unit").replaceChildren();$("unit-note").textContent="";
  // Re-analysis must also invalidate an earlier explicit manual decision.
  if(siteMode==="bound"||$("file").files[0]){siteRef=null;siteMode="pending";$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();}$("input-evidence").hidden=true;$("input-technical").hidden=true;$("apply-input").hidden=true;
  $("input-checks").replaceChildren();$("input-next").textContent="";$("document-content").replaceChildren();$("document-view").hidden=true;
@@ -415,10 +417,11 @@ document.addEventListener("studio-input",event=>{
  $("input-details").textContent=JSON.stringify({source,evidence:report.evidence,adapter:report.adapter,site_candidate:report.site_candidate,brief:report.brief},null,2);
  // An extracted text/document or a proposal without a server witness is not design input.
  $("apply-input").hidden=!(report.brief||report.site_candidate?.site_ref);
+ renderUnitOptions(report);
  siteMode="pending";siteRef=null;$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();
  if(report.site_candidate){const c=report.site_candidate;$("site-size").textContent=`زمین ${c.width_m} × ${c.length_m} متر · ${Number(c.width_m)*Number(c.length_m)} متر مربع`;}
  if(report.dxf_outputs&&!report.site_candidate?.site_ref){
-  $("input-confirmation").textContent="نقشه باز شد؛ برای طراحی، مرز مستطیلی و واحد واقعی ترسیم باید مشخص باشد.";
+  $("input-confirmation").textContent=report.evidence?.site_unit_options?.length?"واحد واقعی نقشه را انتخاب کنید تا ابعاد زمین همان فایل محاسبه شود.":"مرز بسته و مستطیلی قابل تأیید پیدا نشد.";
  }
  renderInputChecks(report);renderDocument(report);switchView("source");
 });
@@ -440,7 +443,7 @@ $("apply-input").addEventListener("click",()=>{
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
   $("input-confirmation").textContent="زمین تأیید شد. محل ورودی را مشخص کنید.";
  }
- $("input-review-details").open=false;$("apply-input").hidden=true;
+ $("input-review-details").open=false;$("unit-calibration").open=false;$("apply-input").hidden=true;
  $("input-summary").textContent=report.source.filename+" · زمین / اطلاعات تأیید شد";
  $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound"&&(Number($("width").value)>20||Number($("length").value)>20)){setProgramMode(true);$("program-panel").scrollIntoView({block:"nearest"});}else if(simpleView())$("entry-control").scrollIntoView({block:"nearest"});else $("design-controls").scrollIntoView({block:"nearest"});
 });
@@ -486,15 +489,31 @@ inputView.addEventListener("click",event=>{
  item.classList.add("selected");
  $("candidate-preview").textContent="خط انتخاب‌شده · لایه "+(item.dataset.layer||"نامشخص")+" · شماره "+(Number(item.dataset.lineIndex)+1);
 });
+const unitLabels={1:"اینچ",2:"فوت",4:"میلی‌متر",5:"سانتی‌متر",6:"متر"};
+function renderUnitOptions(report){
+ const options=report.evidence?.site_unit_options||[], node=$("site-unit"), witness=report.evidence?.site_scale_witness;
+ $("unit-calibration").hidden=!options.length;
+ $("unit-calibration").open=!!options.length&&!report.site_candidate?.site_ref;
+ node.replaceChildren();
+ const placeholder=text("option","انتخاب کنید");placeholder.value="";node.append(placeholder);
+ for(const item of options){
+  const option=text("option",`${unitLabels[item.unit]} • ${Number(item.width_m)} × ${Number(item.length_m)} متر${item.eligible?"":" (خارج از محدوده طراحی فعلی)"}`);
+  option.value=String(item.unit);option.disabled=!item.eligible;node.append(option);
+ }
+ if(report.site_candidate?.site_ref)node.value=String(witness.insunits);
+ const declared=report.evidence?.drawing_units?.insunits_code;
+ $("unit-note").textContent=options.length?(!options.some(item=>item.eligible)?"هیچ واحد پشتیبانی‌شده‌ای ابعاد دقیق ۴ تا ۲۰۰ متر روی شبکه ۱۰ سانتی‌متر ایجاد نمی‌کند؛ طراحی خودکار ممکن نیست.":`واحد اعلام‌شده فایل: ${unitLabels[declared]||"نامشخص"}. فقط واحد واقعی را انتخاب کنید؛ مرز و مختصات فایل تغییر نمی‌کنند.`):"";
+}
+$("site-unit").addEventListener("change",updateGenerate);
 function renderInputChecks(report){
  const rows=[];
  const pending=["ADAPTER_REQUIRED","UNSUPPORTED"].includes(report.status);
  const units=report.evidence?.drawing_units;
  rows.push(["دریافت فایل","انجام شد"],["خواندن محتوا",pending?"انجام نشده":report.dxf_outputs?"هندسه محدود":"استخراج محدود"]);
- if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: کد "+units.insunits_code:"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
+ if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: "+(unitLabels[units.insunits_code]||"نامشخص"):"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":report.evidence?.site_unit_options?.length?"مرز خوانده شد؛ واحد/ابعاد نیازمند بررسی":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
  rows.push(["ورود به طراحی",report.brief||report.site_candidate?"نیازمند تأیید شما":"قابل انتقال خودکار نیست"],["کنترل مقررات","انجام نشده"]);
  for(const [label,value] of rows)$("input-checks").append(text("dt",label),text("dd",value));
- $("input-next").textContent=pending?(report.source.extension===".dwg"?"خواننده محلی DWG را یک‌بار نصب و Studio را مجدداً باز کنید.":"خواننده این فرمت فعال نیست."):report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"این نقشه فقط برای مشاهده باز شده است. طراحی روی فایل فعلاً به یک مرز مستطیلیِ هم‌راستا با محورهای ترسیم، با واحد مشخص و شاهد معتبر نیاز دارد. طراحی مستقل از مرز این فایل استفاده نمی‌کند.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
+ $("input-next").textContent=pending?(report.source.extension===".dwg"?"خواننده محلی DWG را یک‌بار نصب و Studio را مجدداً باز کنید.":"خواننده این فرمت فعال نیست."):report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?(report.evidence?.site_unit_options?.length?"مرز مستطیلی خوانده شد؛ واحد واقعی و ابعاد را تأیید کنید.":"مرز مستطیلی بسته و قابل اعتبارسنجی پیدا نشد؛ طراحی روی این فایل هنوز ممکن نیست."):"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
 }
 function renderDocument(report){
  const e=report.evidence||{}, content=$("document-content");
