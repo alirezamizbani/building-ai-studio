@@ -1,8 +1,6 @@
-"""DWG adapter contract plus opt-in native Windows acceptance."""
+"""DWG admission and provenance; native binary acceptance is a separate CI script."""
 
 import io
-import os
-import subprocess
 from hashlib import sha256
 from pathlib import Path
 
@@ -83,30 +81,6 @@ def test_bad_dwgs_do_not_create_geometry(tmp_path):
         inspect(b"AC1018bad", lambda _: b"invalid DXF")
 
 
-@pytest.mark.skipif(os.environ.get("BUILDING_AI_TEST_REAL_DWG") != "1", reason="Native reader opt-in")
-def test_real_dwg_rectangle(tmp_path):
-    from gateway.dwg_adapter import converter, read_dwg
-
-    reader = converter()
-    assert reader is not None, "Install the local reader before native acceptance"
-    writers = list(reader.parent.glob("dxf2dwg*"))
-    writer = next(p for p in writers if p.name in {"dxf2dwg", "dxf2dwg.exe"})
-    source = tmp_path/"drawing.dxf"
-    source.write_bytes(fixture_dxf())
-    dwg = tmp_path/"drawing.dwg"
-    subprocess.run([str(writer), "--as=r2000", "-o", str(dwg), str(source)],
-                   check=True, timeout=30, cwd=tmp_path)
-    raw = dwg.read_bytes()
-    report = inspect(raw, lambda data: read_dwg(data, reader))
-    assert report["dxf_outputs"]
-    assert report["source"]["sha256"] == sha256(raw).hexdigest()
-    candidate = report["site_candidate"]
-    assert candidate is not None
-    assert float(candidate["width_m"]) == 10 and float(candidate["length_m"]) == 8
-    assert [float(x) for x in candidate["origin_raw"]] == [100000, 200000]
-    assert witness_matches_source(report["evidence"]["site_scale_witness"], sha256(raw).hexdigest())
-    if destination := os.environ.get("STUDIO_TEST_DWG"):
-        Path(destination).write_bytes(raw)
 
 
 def test_http_dwg_source_reaches_real_solver(monkeypatch, tmp_path):

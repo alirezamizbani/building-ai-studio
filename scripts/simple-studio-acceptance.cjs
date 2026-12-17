@@ -24,8 +24,18 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.equal(report.source.extension,file?".dwg":".dxf");
   assert.ok(report.site_candidate.site_ref);
   assert.deepEqual([Number(report.site_candidate.width_m),Number(report.site_candidate.length_m)],[10,8]);
-  await page.locator("#preview line").first().waitFor();
+  // Horizontal/vertical SVG lines can have zero bounding-box height/width,
+  // so Playwright does not classify each line as visible. Assert the visible
+  // SVG and geometry/stroke of all four actual rendered edges instead.
+  await page.locator("#preview").waitFor({state:"visible"});
   assert.equal(await page.locator("#preview line").count(),4);
+  const edges=await page.locator("#preview line").evaluateAll(lines=>lines.map(line=>{
+   const style=getComputedStyle(line);
+   return {length:line.getTotalLength(),stroke:style.stroke,width:parseFloat(style.strokeWidth),visibility:style.visibility};
+  }));
+  assert.ok(edges.every(e=>e.length>0&&e.stroke!=="none"&&e.width>0&&e.visibility==="visible"));
+  const extent=await page.locator("#preview").evaluate(svg=>{const box=svg.getBBox();return [box.width,box.height];});
+  assert.ok(extent.every(n=>n>0));
   assert.equal(await page.locator("#input-review-details").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#design-controls").isVisible(),false);
   await page.locator("#apply-input").click();

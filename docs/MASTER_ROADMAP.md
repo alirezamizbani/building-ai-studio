@@ -250,3 +250,5 @@ Local Ollama qwen3:8b via fixed loopback, bounded conversational requirements an
 - اصلاحات ثبت‌شده: [PR #64](https://github.com/alirezamizbani/building-ai-studio/pull/64)؛ [CI اولیه](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120198642) و پذیرش نهایی وابسته به سرشاخهٔ جاری PR است.
 
 - چون اجرای گردش کار جدید روی شاخه آزمایشی در فهرست CI ظاهر نشد، آزمون باینری DWG و نمای ساده در گردش کارهای موجود Windows و Studio قرار گرفتند؛ اجرای تکراری حذف شد.
+
+- CI روی e64cf0d: مسیر قبلی Studio و 47 آزمون API موفق ([شاهد](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120674379))؛ آزمون ساده در انتظار visibility خط افقی بدون ارتفاع متوقف شد. اکنون visibility خود SVG، طول/رنگ/ضخامت چهار ضلع و حجم قاب آزموده می‌شود. گیت MVP به دلیل یک Skip بومی متوقف شد ([شاهد](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120674340))؛ native acceptance به فرمان مستقل Windows منتقل شد تا شرط صفر Skip دست نخورَد. آزمون DWG محلی بعد از تغییر: 4 PASS / 0 SKIP. گزارش 674 PASS / 1 SKIP پیش از انتقال native معتبر است؛ پذیرش CI سرشاخه هنوز لازم است.
