@@ -19,6 +19,7 @@ let activeJobId=null, resumePending=false, activeElementOption=null, activeSelec
 let revisionBusy=false, savedRevision=null;
 let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[],pendingToolApply=null;
 function updateGenerate(){
+ document.body.classList.toggle("site-bound",siteMode==="bound");
  $("generate").disabled=!template||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20;
  syncProgramSite();
  for(const id of ["mode-detail","mode-program"])$(id).disabled=polling||programBusy||resumePending;

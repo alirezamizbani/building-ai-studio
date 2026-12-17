@@ -17,10 +17,18 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   const file=process.env.STUDIO_TEST_DWG;
   await page.locator("#file").setInputFiles(file||{name:"land.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(raw)});
   assert.equal(await page.locator("#generate").isDisabled(),true);
+  // Observe the report the real app consumes rather than asking Chrome's
+  // DevTools network cache to retain a potentially large DWG response body.
+  await page.evaluate(()=>document.addEventListener("studio-input",event=>{
+   window.__studioAcceptanceReport=event.detail;
+  },{once:true}));
   const response=page.waitForResponse(r=>r.url()===base+"/plan/inputs");
   await page.locator("#submit").click();
   const http=await response;assert.equal(http.status(),200);
-  const report=await http.json();
+  await page.waitForFunction(()=>Boolean(window.__studioAcceptanceReport));
+  const report=await page.evaluate(()=>window.__studioAcceptanceReport);
+  const bytes=file?await fs.readFile(file):Buffer.from(raw);
+  assert.equal(report.source.sha256,require("node:crypto").createHash("sha256").update(bytes).digest("hex"));
   assert.equal(report.source.extension,file?".dwg":".dxf");
   assert.ok(report.site_candidate.site_ref);
   assert.deepEqual([Number(report.site_candidate.width_m),Number(report.site_candidate.length_m)],[10,8]);
@@ -42,14 +50,21 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.equal(await page.locator("#entry").isVisible(),true);
   await page.locator("#entry").fill("5");
   await page.locator("#generate:not([disabled])").waitFor();
+  const placement=await page.locator("#drawing-surface").evaluate(el=>{
+   const box=el.getBoundingClientRect();
+   return {top:box.top+window.scrollY,height:box.height,vh:innerHeight};
+  });
+  assert.ok(placement.top<placement.vh*.60,"Map must start in first laptop viewport");
+  assert.ok(placement.height>=280,"Map must retain substantial drawing space");
   await fs.mkdir(out,{recursive:true});
   await page.screenshot({path:path.join(out,file?"simple-dwg.png":"simple-dxf.png"),fullPage:true});
   const run=page.waitForResponse(r=>r.url()===base+"/plan/jobs"&&r.request().method()==="POST");
+  const poll=page.waitForResponse(r=>r.url().startsWith(base+"/plan/jobs/")&&/\/plan\/jobs\/[a-f0-9]{32}$/.test(r.url())&&r.request().method()==="GET");
   await page.locator("#generate").click();
   const started=await run;assert.equal(started.status(),202);
-  const data=await started.json();
+  const jobURL=(await poll).url();
   await page.locator("#simple-job-state").filter({hasText:"طرح آماده است"}).waitFor({timeout:60000});
-  const job=await page.request.get(base+"/plan/jobs/"+data.id);
+  const job=await page.request.get(jobURL);
   const result=await job.json();
   assert.equal(result.site_binding.source_sha256,report.source.sha256);
   assert.equal(result.publication.status,"PASS");

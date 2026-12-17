@@ -98,3 +98,27 @@
 #entry-control input{max-width:110px;padding:.35rem;color:inherit;background:#111c26;border:1px solid var(--line);border-radius:5px}
 #dwg-setup-note{font-size:.8rem;color:#f0d4a4;overflow-wrap:anywhere}
 @media(max-width:700px){.simple-view .workspace{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"project" "canvas"!important}.simple-view .drawing-surface{min-height:300px}.simple-view #architect-chat{margin-bottom:0}.simple-view #study-history{margin-top:.7rem}}
+
+/* Keep the actual map in the first laptop viewport, not below a stack of text. */
+.viewport-controls{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
+.viewport-controls .view-tabs,.viewport-controls .canvas-toolbar{margin:.25rem 0}
+#drawing-canvas>.work-mode{align-items:center}
+#drawing-canvas>.work-mode #generate{margin-inline-start:auto}
+.simple-view #drawing-canvas>.panel-heading{display:none}
+.simple-view #drawing-canvas>.work-mode{margin:0 0 .45rem}
+.simple-view #input-evidence{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .8rem;padding:.45rem .65rem;margin:.25rem 0}
+.simple-view #input-evidence p{margin:0}
+.simple-view #input-evidence details{margin:0}
+.simple-view #input-evidence details[open]{flex-basis:100%}
+.simple-view.site-bound:not(.program-mode) #design-gate,
+.simple-view.site-bound:not(.program-mode) #input-confirmation{display:none}
+.simple-view #entry-control{margin:.15rem 0}
+.simple-view #entry-control label{display:flex;flex-flow:row wrap;gap:.5rem;align-items:center}
+.simple-view #entry-control input{display:inline-block;width:90px;max-width:90px;margin:0}
+.simple-view .drawing-surface{min-height:clamp(280px,52vh,650px);max-height:72vh}
+.simple-view #preview{max-height:54vh}
+.simple-view #cad-upload #file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;padding:0;border:0}
+.simple-view #cad-upload label[for="file"]{display:none}
+.simple-view #dxf-drop{min-height:52px;padding:.65rem .5rem;margin:.15rem 0}
+.simple-view #source-file{overflow-wrap:anywhere;font-size:.82rem;margin:.25rem 0}
+@media(max-width:700px){.simple-view #drawing-canvas>.work-mode #generate{margin:0;flex-basis:100%}.simple-view .viewport-controls{gap:.15rem}.simple-view #entry-control label{font-size:.82rem}}
