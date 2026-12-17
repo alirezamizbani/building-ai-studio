@@ -30,6 +30,7 @@ from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
+from building_ai.drawing.universal_input import witness_matches_source
 from building_ai.exporters.plan_files import render_share_svg, render_source_frame_dxf
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
@@ -128,7 +129,7 @@ class PlanService:
     def register_site(self, report):
         candidate = report.get("site_candidate")
         witness = report.get("evidence", {}).get("site_scale_witness", {})
-        if candidate is not None and witness.get("status") == "PASS" and witness.get("source_sha256") == report["source"]["sha256"]:
+        if candidate is not None and witness_matches_source(witness, report["source"]["sha256"]):
             with self.lock:
                 ref = uuid4().hex
                 binding = {k: copy.deepcopy(v) for k, v in candidate.items() if k != "status"}
@@ -520,8 +521,7 @@ class PlanService:
                     binding = brief.site_binding.model_dump(mode="json") if brief.site_binding else None
                     witness = job.get("site_scale_witness")
                     if job.get("site_binding") != binding or (
-                        binding and (not isinstance(witness, dict) or witness.get("status") != "PASS"
-                                     or witness.get("source_sha256") != binding["source_sha256"])
+                        binding and (not witness_matches_source(witness, binding["source_sha256"]))
                     ):
                         raise ValueError("Saved site binding mismatch")
                     summary = self._summary(root, job["result"])
@@ -1004,7 +1004,7 @@ class PlanService:
                     units = witness["insunits"]
                     if (
                         type(units) is not int
-                        or witness["source_sha256"] != binding.source_sha256
+                        or not witness_matches_source(witness, binding.source_sha256)
                         or tuple(map(Decimal, witness["origin_raw"])) != binding.origin_raw
                         or Decimal(witness["scale_to_m"]) != binding.scale_to_m
                         or Decimal(witness["width_m"]) != binding.width_m

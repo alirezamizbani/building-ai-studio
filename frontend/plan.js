@@ -1,8 +1,19 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const labels = {living:"پذیرایی",bedroom_a:"خواب A",bedroom_b:"خواب B",kitchen:"آشپزخانه",bathroom:"سرویس",circulation:"گردش"};
+const simpleView=()=>document.body.classList.contains("simple-view");
+$("workspace-view").addEventListener("click",()=>{
+ const simple=document.body.classList.toggle("simple-view");
+ $("workspace-view").setAttribute("aria-pressed",String(!simple));
+ $("workspace-view").textContent=simple?"تنظیمات پیشرفته":"نمای ساده";
+});
+$("nav-constraints").addEventListener("click",()=>{
+ if(simpleView()&&!programMode)$("workspace-view").click();
+});
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
 let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
+let currentInput=null;
+let dwgReaderAvailable=false;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 let activeJobId=null, resumePending=false, activeElementOption=null, activeSelectedJob=null;
 let revisionBusy=false, savedRevision=null;
@@ -13,14 +24,16 @@ function updateGenerate(){
  for(const id of ["mode-detail","mode-program"])$(id).disabled=polling||programBusy||resumePending;
  $("resume-job").hidden=!resumePending;$("resume-job").disabled=polling||programBusy;
  syncRevisionNav();
- $("source-recovery").hidden=siteMode!=="pending";
+ $("source-recovery").hidden=siteMode!=="pending"||Boolean(currentInput?.site_candidate?.site_ref||currentInput?.brief);
  $("manual-design").hidden=siteMode!=="pending";
  $("manual-design").disabled=polling||resumePending||uploadBusy;
  $("reselect-file").disabled=polling||uploadBusy;
- $("recovery-note").textContent=uploadBusy?"در حال بررسی فایل؛ هنوز به طراحی منتقل نشده است.":"فایل هنوز مبنای طراحی نیست. فایل دیگری انتخاب کنید، مرز معتبر را تأیید کنید یا صریحاً طراحی مستقل را برگزینید.";
+ $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":"زمین هنوز تأیید نشده است. نقشه یا واحد ترسیم را بررسی کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").textContent=siteMode==="bound"?"طراحی روی زمین تأییدشده":"تولید پلان مستقل";
- $("design-gate").textContent=siteMode==="pending"?"ابتدا مرز زمین را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":siteMode==="bound"?"ابعاد فایل قفل شده‌اند؛ ورودی جنوب را مشخص کنید.":"";
+ $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?"طراحی روی زمین شما انجام می‌شود.":"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
+ $("entry-control").hidden=programMode||siteMode==="pending";
+ $("entry").max=String(Math.min(20,Number($("width").value)||20));
  resultContext();assistantControls();
 }
 function text(tag, content) { const el=document.createElement(tag);el.textContent=content;return el; }
@@ -47,7 +60,7 @@ function resultContext(){
  if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
-for(const event of ["input","change"])$("plan-form").addEventListener(event,()=>{
+for(const target of [$("plan-form"),$("entry")])for(const event of ["input","change"])target.addEventListener(event,()=>{
  resultContext();assistantControls();
  if(assistantProposal?.isTool&&!activeModelAvailable())clearProposal();
 });
@@ -158,6 +171,7 @@ $("file").addEventListener("change",()=>{
  uploadBusy=false;
  inputRevision+=1;savedRevision=null;syncRevisionNav();
  const file=$("file").files[0];$("source-file").textContent=file?.name||"فایلی انتخاب نشده است.";
+ $("dwg-setup-note").hidden=!file?.name.toLowerCase().endsWith(".dwg")||dwgReaderAvailable;
  // Every newly selected source requires a fresh decision, independent of its extension.
  if(siteMode==="bound"||file){
   siteRef=null;siteMode="pending";$("design-source").textContent="منبع طراحی: فایل جدید هنوز تأیید نشده است.";
@@ -377,7 +391,7 @@ document.addEventListener("studio:restore-plan",async event=>{
  finally{revisionBusy=false;programBusy=false;updateGenerate();}
 });
 
-let currentInput=null;
+
 function clearInputEvidence(){
  inputRevision+=1;savedRevision=null;syncRevisionNav();
  currentInput=null;sourceReport=null;$("site-size").textContent="";
@@ -393,18 +407,22 @@ document.addEventListener("studio-input",event=>{
  const report=event.detail;currentInput=report;sourceReport=report;
  $("input-technical").hidden=false;
  const source=report.source;
- $("input-evidence").hidden=false;$("input-review-details").open=true;
- const statuses={EXTRACTED:"اطلاعات محدود استخراج شد؛ معنا و ضوابط هنوز بررسی نشده",BRIEF_READY:"Brief معتبر و آماده تأیید",ADAPTER_REQUIRED:"فرمت شناسایی‌شده بر اساس پسوند؛ موتور استخراج نصب/متصل نیست",UNSUPPORTED:"فرمت پشتیبانی نمی‌شود"};
+ $("input-evidence").hidden=false;$("input-review-details").open=!simpleView();
+ const statuses={EXTRACTED:report.dxf_outputs?"نقشه خوانده شد":"محتوا خوانده شد",BRIEF_READY:"مشخصات طراحی آماده تأیید",ADAPTER_REQUIRED:"فرمت شناسایی‌شده بر اساس پسوند؛ موتور استخراج نصب/متصل نیست",UNSUPPORTED:"فرمت پشتیبانی نمی‌شود"};
  $("input-summary").textContent=`${source.filename} · ${statuses[report.status]||report.status}`;
+ if(source.extension===".dwg"&&report.status==="ADAPTER_REQUIRED")$("input-summary").textContent="خواننده DWG نصب نیست؛ راه‌اندازی یک‌باره لازم است.";
  $("input-details").textContent=JSON.stringify({source,evidence:report.evidence,adapter:report.adapter,site_candidate:report.site_candidate,brief:report.brief},null,2);
  // An extracted text/document or a proposal without a server witness is not design input.
  $("apply-input").hidden=!(report.brief||report.site_candidate?.site_ref);
  siteMode="pending";siteRef=null;$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();
- if(report.site_candidate){const c=report.site_candidate;$("site-size").textContent=`مرز پیشنهادی ${c.width_m} × ${c.length_m} متر · لایه ${c.layer} · +Y فقط شمال قراردادی است؛ شمال جغرافیایی از فایل اثبات نشده است.`;}
+ if(report.site_candidate){const c=report.site_candidate;$("site-size").textContent=`زمین ${c.width_m} × ${c.length_m} متر · ${Number(c.width_m)*Number(c.length_m)} متر مربع`;}
+ if(report.dxf_outputs&&!report.site_candidate?.site_ref){
+  $("input-confirmation").textContent="نقشه باز شد؛ برای طراحی، مرز مستطیلی و واحد واقعی ترسیم باید مشخص باشد.";
+ }
  renderInputChecks(report);renderDocument(report);switchView("source");
 });
 $("apply-input").addEventListener("click",()=>{
- if(!currentInput||!template||polling||resumePending||uploadBusy){$("input-confirmation").textContent="ابتدا تا آماده شدن سرویس یا پایان اجرای جاری صبر کنید.";return;}
+ if(!currentInput||!template||polling||resumePending||uploadBusy){$("input-confirmation").textContent="کمی صبر کنید تا بررسی فایل تمام شود.";return;}
  const report=currentInput;
  if(!report.brief&&!report.site_candidate?.site_ref){$("input-confirmation").textContent="فایل هنوز شاهد معتبر قابل انتقال به طراحی ندارد.";return;}
  clearResults();
@@ -419,16 +437,20 @@ $("apply-input").addEventListener("click",()=>{
   siteRef=report.site_candidate.site_ref;siteMode="bound";
   $("width").value=report.site_candidate.width_m;$("length").value=report.site_candidate.length_m;$("entry").value="";
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
-  $("input-confirmation").textContent="مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
+  $("input-confirmation").textContent="زمین تأیید شد. محل ورودی را مشخص کنید.";
  }
  $("input-review-details").open=false;$("apply-input").hidden=true;
- $("input-summary").textContent=report.source.filename+" · اطلاعات تأیید و منتقل شد";
- $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound"&&(Number($("width").value)>20||Number($("length").value)>20)){setProgramMode(true);$("program-panel").scrollIntoView({block:"nearest"});}else $("design-controls").scrollIntoView({block:"nearest"});
+ $("input-summary").textContent=report.source.filename+" · زمین / اطلاعات تأیید شد";
+ $("manual-design").hidden=true;updateGenerate();if(siteMode==="bound"&&(Number($("width").value)>20||Number($("length").value)>20)){setProgramMode(true);$("program-panel").scrollIntoView({block:"nearest"});}else if(simpleView())$("entry-control").scrollIntoView({block:"nearest"});else $("design-controls").scrollIntoView({block:"nearest"});
 });
 (async()=>{
  try{
   const data=await api("/plan/inputs/catalog");
   for(const row of data.formats)$("input-catalog").append(text("li",`${row.extension} · ${row.adapter} · ${row.status==="AVAILABLE"?"فعال (استخراج محدود)":"در انتظار آداپتور"}`));
+  const dwg=data.formats.find(row=>row.extension===".dwg");
+  dwgReaderAvailable=dwg?.status==="AVAILABLE";
+  $("dwg-setup-note").hidden=dwgReaderAvailable||!$("file").files[0]?.name.toLowerCase().endsWith(".dwg");
+  $("dwg-setup-note").textContent="برای باز کردن DWG، خواننده محلی را یک بار با scripts/install-dwg-reader.ps1 نصب کنید.";
  }catch(error){$("input-catalog").append(text("li","فهرست موتورهای ورودی در دسترس نیست."));}
 })();
 
@@ -443,7 +465,7 @@ function renderView(){
  $("view-context").textContent=source?(sourceReport?.source.filename||"بدون فایل فعال"):"پلان پیشنهادی؛ تأیید معماری نشده";
  $("viewer-title").textContent=source?"فایل اصلی · پیش‌نمایش در حد پوشش":"پلان پیشنهادی · خروجی حل‌گر";
  if(source){
-  $("canvas-empty").textContent=sourceReport?"نمای گرافیکی برای این فایل در دسترس نیست. وضعیت فهم و اقدام بعدی در پنل سمت راست است.":"فایل پروژه را انتخاب و بررسی کنید یا از پنل طراحی پلان بسازید.";
+  $("canvas-empty").textContent=sourceReport?"این فایل هنوز نقشه قابل نمایش ندارد. پیام بررسی فایل را ببینید.":"نقشه زمین را باز کنید تا اینجا نمایش داده شود.";
  }
 }
 function switchView(mode){
@@ -471,7 +493,7 @@ function renderInputChecks(report){
  if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: کد "+units.insunits_code:"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
  rows.push(["ورود به طراحی",report.brief||report.site_candidate?"نیازمند تأیید شما":"قابل انتقال خودکار نیست"],["کنترل مقررات","انجام نشده"]);
  for(const [label,value] of rows)$("input-checks").append(text("dt",label),text("dd",value));
- $("input-next").textContent=pending?"موتور این فرمت فعال نیست. در صورت امکان از نرم‌افزار اصلی DXF یا Brief معتبر بگیرید.":report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"این نقشه فقط برای مشاهده باز شده است. طراحی روی فایل فعلاً به یک مرز مستطیلیِ هم‌راستا با محورهای ترسیم، با واحد مشخص و شاهد معتبر نیاز دارد. طراحی مستقل از مرز این فایل استفاده نمی‌کند.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
+ $("input-next").textContent=pending?(report.source.extension===".dwg"?"خواننده محلی DWG را یک‌بار نصب و Studio را مجدداً باز کنید.":"خواننده این فرمت فعال نیست."):report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?"این نقشه فقط برای مشاهده باز شده است. طراحی روی فایل فعلاً به یک مرز مستطیلیِ هم‌راستا با محورهای ترسیم، با واحد مشخص و شاهد معتبر نیاز دارد. طراحی مستقل از مرز این فایل استفاده نمی‌کند.":"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
 }
 function renderDocument(report){
  const e=report.evidence||{}, content=$("document-content");
@@ -634,7 +656,7 @@ async function checkAssistant(){
  try{
   const result=await api("/plan/assistant/status");
   assistantReady=result.status==="READY";
-  $("assistant-status").textContent=assistantReady?"Qwen3:8b · مدل محلی آماده پاسخ":result.status==="MODEL_MISSING"?"مدل qwen3:8b در Ollama پیدا نشد":"Ollama محلی در دسترس نیست";
+  $("assistant-status").textContent=assistantReady?"دستیار آماده است":result.status==="MODEL_MISSING"?"مدل دستیار نصب نیست":"دستیار آفلاین است؛ بررسی اتصال";
  }catch(error){assistantReady=false;$("assistant-status").textContent="بررسی اتصال مدل ناموفق بود.";}
  assistantControls();
 }
@@ -800,12 +822,12 @@ function setProgramMode(on){
  programMode=on;assistantControls();
  $("mode-program").setAttribute("aria-pressed",String(on));$("mode-detail").setAttribute("aria-pressed",String(!on));
  $("program-panel").hidden=!on;$("detail-workspace").hidden=on;$("generate").hidden=on;
- $("design-controls").hidden=on;$("nav-constraints").href=on?"#program-panel":"#design-controls";
+ $("entry-control").hidden=on||siteMode==="pending";$("design-controls").hidden=on;$("nav-constraints").href=on?"#program-panel":"#design-controls";
  $("viewer-title").textContent=on?"مطالعه ظرفیت و برنامه فضایی":"پیش‌نمایش محلی";
  $("result-context").hidden=on||!resultAvailable;
  $("drawing-canvas").classList.toggle("program-active",on);
  document.body.classList.toggle("program-mode",on);$("program-inspector-note").hidden=!on;
- if(siteMode==="bound")$("input-confirmation").textContent=on?"مرز زمین تأیید شده است؛ محدوده جانمایی را در مرحله بعد مشخص کنید.":"مرز تأیید شد؛ مختصات ورودی روی ضلع جنوب را وارد کنید. خروجی در مختصات محلی همین زمین تولید می‌شود.";
+ if(siteMode==="bound")$("input-confirmation").textContent=on?"مرز زمین تأیید شده است؛ محدوده جانمایی را در مرحله بعد مشخص کنید.":"زمین تأیید شد. محل ورودی را مشخص کنید.";
  syncProgramSite();
 }
 function markProgramStale(){programRevision++;programStudy=null;zoningResult=null;zoningStudyRef=null;zoningAlternatives=[];resetChildView();$("program-zoning").hidden=true;$("zoning-view").hidden=true;$("allocation-review").open=true;if($("program-results").childElementCount)$("program-status").textContent="ورودی تغییر کرده؛ نتایج قبلی هستند. دوباره بررسی کنید.";}
@@ -1057,3 +1079,13 @@ $("child-form").addEventListener("submit",async event=>{
  }catch(error){if(parent===zoningResult&&revision===childRevision)$("child-status").textContent=error.message;}
  finally{programBusy=false;updateGenerate();}
 });
+
+const simpleStates={QUEUED:"در صف طراحی",RUNNING:"در حال طراحی…",COMPLETED:"طرح آماده است؛ گزینه‌ها را بررسی کنید.",NO_SOLUTION:"طرح معتبر در محدوده فعلی پیدا نشد.",FAILED:"طراحی انجام نشد.",PUBLICATION_BLOCKED:"طرح هنوز قابل نمایش نیست.",REQUEST_ERROR:"ارتباط با موتور طراحی قطع شد."};
+function refreshSimpleJob(){
+ const raw=$("job-status").textContent;
+ const state=raw.split(" · ")[0];
+ $("simple-job-state").textContent=simpleStates[state]||((polling||resumePending)?"در حال بررسی…":"");
+ $("simple-job-error").textContent=$("job-error").textContent;
+}
+const simpleJobObserver=new MutationObserver(refreshSimpleJob);
+for(const id of ["job-status","job-error"])simpleJobObserver.observe($(id),{childList:true,subtree:true,characterData:true});

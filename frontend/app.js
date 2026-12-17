@@ -148,10 +148,17 @@ get("form").addEventListener("submit", async (event) => {
       link.textContent = label;
       get("downloads").append(link);
     }
-    analyzed = {file, digest: source.sha256_hex, csrf, filename};
-    get("review").hidden = false;
+    if (universal && result.evidence?.conversion) {
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([JSON.stringify({source:result.source, evidence:result.evidence},null,2)], {type:"application/json"}));
+      urls.push(url);link.href=url;link.download="dwg-source-evidence.json";link.textContent="منشأ DWG و هندسه تبدیل‌شده";
+      get("downloads").append(link);
+    }
+    const converted = universal && result.source.extension === ".dwg";
+    analyzed = converted ? null : {file, digest: source.sha256_hex, csrf, filename};
+    get("review").hidden = converted;
     get("results").hidden = false;
-    get("status").textContent = "تحلیل انجام شد.";
+    get("status").textContent = "نقشه باز شد.";
   } catch (error) {
     if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;

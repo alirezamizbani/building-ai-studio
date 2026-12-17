@@ -49,12 +49,14 @@ PENDING = {
 }
 
 
-def catalog():
+def catalog(*, dwg_available=False):
+    supported = {**SUPPORTED, **({".dwg": "Local LibreDWG reader"} if dwg_available else {})}
+    pending = {ext: name for ext, name in PENDING.items() if ext not in supported}
     return {
         "max_bytes": MAX_BYTES,
         "formats": [
             {"extension": ext, "adapter": name, "status": status}
-            for mapping, status in ((SUPPORTED, "AVAILABLE"), (PENDING, "ADAPTER_REQUIRED"))
+            for mapping, status in ((supported, "AVAILABLE"), (pending, "ADAPTER_REQUIRED"))
             for ext, name in mapping.items()
         ],
     }
@@ -151,24 +153,37 @@ def _reject_constant(value):
     raise ValueError(f"Nonfinite JSON constant: {value}")
 
 
-def inspect_input(data, filename, *, dxf_reader, brief_validator):
+def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=None):
     report = {"source": metadata(data, filename), "status": "EXTRACTED", "evidence": {},
               "brief": None, "site_candidate": None, "dxf_outputs": None}
     ext = report["source"]["extension"]
-    if ext not in SUPPORTED:
+    supported = {**SUPPORTED, **({".dwg": "Local LibreDWG reader"} if dwg_reader else {})}
+    if ext not in supported:
         report["status"] = "ADAPTER_REQUIRED" if ext in PENDING else "UNSUPPORTED"
         report["adapter"] = PENDING.get(ext)
         return report
-    report["adapter"] = SUPPORTED[ext]
+    report["adapter"] = supported[ext]
     try:
-        if ext == ".dxf":
-            outputs = dxf_reader(data, filename)
+        if ext in {".dxf", ".dwg"}:
+            decoded = dwg_reader(data) if ext == ".dwg" else data
+            decoded_name = "decoded.dxf" if ext == ".dwg" else filename
+            outputs = dxf_reader(decoded, decoded_name)
             report["dxf_outputs"] = {name: value.decode("utf-8") for name, value in outputs.items()}
             analysis = json.loads(outputs["dxf-analysis.json"])["analysis"]
             report["evidence"] = {"modelspace_entity_count": analysis["modelspace_entity_count"],
                                   "drawing_units": analysis["drawing_units"]}
             candidate = _site_candidate(analysis)
-            witness = inspect_scale_witness(data, candidate)
+            witness = inspect_scale_witness(decoded, candidate)
+            if ext == ".dwg":
+                # The raw-tag witness measures the decoded DXF, NOT original
+                # binary DWG. Preserve both identities; never relabel the hash.
+                witness["conversion"] = {
+                    "engine": "LibreDWG", "original_format": "DWG",
+                    "original_sha256": report["source"]["sha256"],
+                    "decoded_sha256": sha256(decoded).hexdigest(),
+                    "scope": "DECODED_GEOMETRY_NOT_INDEPENDENT_DWG_READBACK",
+                }
+                report["evidence"]["conversion"] = witness["conversion"]
             report["evidence"]["site_scale_witness"] = witness
             report["site_candidate"] = candidate if witness["status"] == "PASS" else None
         elif ext == ".json":
@@ -199,3 +214,21 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator):
     except (BadZipFile, ElementTree.ParseError, csv.Error, UnicodeError, RecursionError, OSError, RuntimeError, NotImplementedError) as error:
         raise ValueError("Invalid or unsupported file content") from error
     return report
+
+
+def witness_matches_source(witness, original_sha256):
+    """Match direct raw DXF or the explicitly recorded DWG→DXF chain."""
+    if not isinstance(witness, dict) or witness.get("status") != "PASS":
+        return False
+    conversion = witness.get("conversion")
+    if conversion is None:
+        return witness.get("source_sha256") == original_sha256
+    return (
+        isinstance(conversion, dict)
+        and conversion.get("engine") == "LibreDWG"
+        and conversion.get("original_format") == "DWG"
+        and conversion.get("scope") == "DECODED_GEOMETRY_NOT_INDEPENDENT_DWG_READBACK"
+        and conversion.get("original_sha256") == original_sha256
+        and conversion.get("decoded_sha256") == witness.get("source_sha256")
+        and bool(re.fullmatch(r"[a-f0-9]{64}", str(witness.get("source_sha256"))))
+    )

@@ -70,3 +70,31 @@
 
 /* Geometry preview is an overlay only; it never replaces accepted plan files. */
 #tool-preview-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#tool-preview-overlay .tool-preview-before{fill:none;stroke:#d44444;stroke-width:.065;stroke-dasharray:.15 .09}#tool-preview-overlay .tool-preview-after{fill:#35a77918;stroke:#16865a;stroke-width:.055}#tool-preview-note{font-size:.82rem}#assistant-recover{width:100%;margin-top:.45rem}
+
+/* Map-first default, with the original engineering workspace available on demand. */
+.simple-only{display:none}
+.simple-view .simple-only{display:block}
+.simple-view .technical-only,.simple-view .technical-nav,.simple-view .subhead,
+.simple-view #design-controls,.simple-view #engineering-inspector,
+.simple-view #decision-overview,.simple-view #strategy-evidence,.simple-view #design-progress,
+.simple-view #manual-design,.simple-view #viewer-title,.simple-view #results h3,
+.simple-view #layer-controls,.simple-view .project-panel>details:not(#study-history),
+.simple-view #architect-chat>p.muted:last-child,.simple-view .quality-metrics,
+.simple-view .plan-card table,.simple-view .plan-card .downloads a:not([download$=".dxf"]){display:none!important}
+.simple-view .workspace{grid-template-columns:minmax(210px,250px) minmax(0,1fr)!important;grid-template-areas:"project canvas"!important;gap:12px}
+.simple-view #cad-upload{margin-top:0;border:0;padding:0}
+.simple-view #dxf-drop{padding:1rem .5rem;min-height:60px}
+.simple-view #assistant-message{min-height:105px}
+.simple-view #source-recovery{padding:.35rem .7rem}
+.simple-view #input-evidence{margin:.5rem 0}
+.simple-view .drawing-surface{min-height:clamp(320px,57vh,700px);max-height:76vh}
+.simple-view #preview{max-height:64vh}
+.simple-view #simple-job{color:var(--muted);font-size:.87rem}
+.simple-view #simple-job p:empty{display:none}
+.simple-view #simple-job-error{color:#ffb1aa}
+.simple-view #input-review-details{font-size:.78rem}
+#entry-control{display:flex;align-items:center;margin:.45rem 0;gap:.5rem}
+#entry-control label{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.86rem}
+#entry-control input{max-width:110px;padding:.35rem;color:inherit;background:#111c26;border:1px solid var(--line);border-radius:5px}
+#dwg-setup-note{font-size:.8rem;color:#f0d4a4;overflow-wrap:anywhere}
+@media(max-width:700px){.simple-view .workspace{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"project" "canvas"!important}.simple-view .drawing-surface{min-height:300px}.simple-view #architect-chat{margin-bottom:0}.simple-view #study-history{margin-top:.7rem}}
