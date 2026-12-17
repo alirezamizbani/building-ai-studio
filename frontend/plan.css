@@ -122,3 +122,4 @@
 .simple-view #dxf-drop{min-height:52px;padding:.65rem .5rem;margin:.15rem 0}
 .simple-view #source-file{overflow-wrap:anywhere;font-size:.82rem;margin:.25rem 0}
 @media(max-width:700px){.simple-view #drawing-canvas>.work-mode #generate{margin:0;flex-basis:100%}.simple-view .viewport-controls{gap:.15rem}.simple-view #entry-control label{font-size:.82rem}}
+#unit-calibration{min-width:0;max-width:100%}#unit-calibration .source-summary{margin:.35rem 0}#site-unit{min-width:0;max-width:100%;font:inherit;background:#111c26;color:inherit;border:1px solid #526977;border-radius:4px;padding:.45rem}
