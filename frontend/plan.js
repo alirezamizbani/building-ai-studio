@@ -584,7 +584,7 @@ function renderInputChecks(report){
  if(report.dxf_outputs)rows.push(["واحد و مقیاس",units?.status==="DECLARED"?"واحد اعلام‌شده: "+(unitLabels[units.insunits_code]||"نامشخص"):"نامشخص؛ نیازمند تأیید"],["مرز زمین",report.site_candidate?"پیشنهاد آماده تأیید":report.evidence?.site_unit_options?.length?"مرز خوانده شد؛ واحد/ابعاد نیازمند بررسی":"مرز قابل انتقال پیدا نشد"],["دیوارها، ستون‌ها و فضاها","فهم معنایی هنوز انجام نشده"]);
  rows.push(["ورود به طراحی",report.brief||report.site_candidate?"نیازمند تأیید شما":"قابل انتقال خودکار نیست"],["کنترل مقررات","انجام نشده"]);
  for(const [label,value] of rows)$("input-checks").append(text("dt",label),text("dd",value));
- $("input-next").textContent=pending?(report.source.extension===".dwg"?"خواننده محلی DWG را یک‌بار نصب و Studio را مجدداً باز کنید.":"خواننده این فرمت فعال نیست."):report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?(report.evidence?.site_unit_options?.length?"مرز خوانده شد؛ واحد واقعی و محدوده طراحی را تأیید کنید.":"محدوده معتبر داخل مرز پیدا نشد؛ طراحی روی این فایل غیرفعال است."):"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
+ $("input-next").textContent=pending?(report.source.extension===".dwg"?"خواننده محلی DWG را یک‌بار نصب و Studio را مجدداً باز کنید.":"خواننده این فرمت فعال نیست."):report.brief||report.site_candidate?"اطلاعات پیشنهادی را مرور و در صورت صحت منتقل کنید.":report.dxf_outputs?(report.evidence?.site_unit_options?.length?"مرز خوانده شد؛ واحد واقعی و محدوده طراحی را تأیید کنید.":"محدوده معتبر داخل مرز پیدا نشد؛ طراحی روی این فایل غیرفعال است. طراحی مستقل از مرز این فایل استفاده نمی‌کند."):"محتوا قابل مرور است؛ تبدیل معنایی به قیود طراحی هنوز انجام نمی‌شود.";
 }
 function renderDocument(report){
  const e=report.evidence||{}, content=$("document-content");
@@ -930,8 +930,8 @@ function syncProgramSite(){
  const bound=siteMode==="bound";
  $("program-site").readOnly=bound;
  if(bound)$("program-site").value=String(Math.round(Number($("width").value)*Number($("length").value)*100)/100);
- $("program-source").textContent=bound?"مساحت از مرز تأییدشده فایل گرفته شده و قفل است.":siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
- $("program-run").disabled=!csrf||polling||resumePending||programBusy||uploadBusy||siteMode==="pending";
+ $("program-source").textContent=bound?(currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY"?"محدوده داخلی فقط برای پلان یک‌طبقه است؛ مطالعه ظرفیت کل قطعه غیرفعال است.":"مساحت از مرز تأییدشده فایل گرفته شده و قفل است."):siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
+ $("program-run").disabled=!csrf||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY";
  $("zoning-run").disabled=$("program-run").disabled||!programStudy;
  $("child-run").disabled=$("program-run").disabled||!zoningStudyRef||!zoningResult||!$("child-parent").value;
 }

@@ -579,8 +579,12 @@ async function residentialSiteScope(browser) {
   await page.locator("#file").setInputFiles({name:"rotated-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(rotatedDxf)});
   await page.locator("#submit").click();
   await page.locator("#results").waitFor({state:"visible"});
-  assert.match(await page.locator("#input-next").textContent(),/طراحی مستقل از مرز این فایل استفاده نمی‌کند/);
-  assert.equal(await page.locator("#apply-input").isVisible(),false);
+  // A rotated parcel now has a witnessed, strictly contained axis-aligned
+  // proposal, not a rotated-boundary solver. Until explicit confirmation,
+  // both detail and capacity generation remain blocked.
+  await page.locator("#apply-input").waitFor({state:"visible"});
+  assert.match(await page.locator("#site-size").textContent(),/محدوده پیشنهادی داخل مرز/);
+  assert.match(await page.locator("#apply-input").textContent(),/تأیید محدوده داخل زمین/);
   assert.equal(await page.locator("#generate").isDisabled(),true);
   assert.equal(await page.locator("#program-run").isDisabled(),true);
   await page.locator("#file").setInputFiles({name:"bound-site.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(siteDxf)});
@@ -741,3 +745,4 @@ async function residentialSiteScope(browser) {
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
