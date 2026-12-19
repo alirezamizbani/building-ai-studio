@@ -26,7 +26,7 @@ function preview(analysis) {
   const segments = [];
   for (const line of analysis.lines) {
     if (segments.length === 2000) break;
-    segments.push([line.start, line.end, segments.length]);
+    segments.push([line.start, line.end, segments.length, line.layer]);
   }
   let count = analysis.line_count;
   for (const polyline of analysis.polylines) {
@@ -35,12 +35,13 @@ function preview(analysis) {
     const size = vertices.length - (closed ? 0 : 1);
     count += size;
     for (let i = 0; i < size && segments.length < 2000; i += 1) {
-      segments.push([vertices[i], vertices[(i + 1) % vertices.length]]);
+      segments.push([vertices[i], vertices[(i + 1) % vertices.length], undefined, polyline.layer]);
     }
   }
   get("preview-note").textContent = count > segments.length
     ? `نمایش ۲۰۰۰ قطعه از ${count} قطعه.`
     : segments.length ? "" : "خطی برای نمایش وجود ندارد.";
+  svg.classList.toggle("empty-preview", !segments.length);
   if (!segments.length) return;
   const {min, max} = analysis.preview_bounding_box;
   // Normalize before subtraction to avoid overflow for extreme finite coordinates.
@@ -57,7 +58,7 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
-  for (const [start, end, index] of segments) {
+  for (const [start, end, index, layer] of segments) {
     const [x1, y1] = project(start);
     const [x2, y2] = project(end);
     const samePoint = x1 === x2 && y1 === y2;
@@ -65,16 +66,29 @@ function preview(analysis) {
     const attrs = samePoint ? {cx: x1, cy: y1, r: 3} : {x1, y1, x2, y2};
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
     if (index !== undefined) element.dataset.lineIndex = index;
+    if (get("layer-filter")) element.dataset.layer = layer ?? "";
     svg.append(element);
+  }
+  if (get("layer-filter")) {
+    const filter = get("layer-filter");
+    filter.replaceChildren(new Option("همه لایه‌ها", ""));
+    for (const layer of [...new Set(segments.map(segment => segment[3]))].sort()) {
+      if (layer) filter.append(new Option(layer, layer));
+    }
+    get("layer-controls").hidden = false;
+    const omitted = Object.entries(analysis.unsupported_entity_counts).map(([kind, n]) => `${kind}: ${n}`).join("، ");
+    const unsupportedPolys = analysis.polylines.filter(poly => !poly.previewable).length;
+    if (omitted || unsupportedPolys) get("preview-note").textContent += ` پیش‌نمایش ناقص است؛ عناصر خارج از پوشش: ${omitted || "—"}؛ پلی‌لاین غیرقابل نمایش: ${unsupportedPolys}.`;
   }
 }
 
-get("form").addEventListener("submit", async (event) => {
+async function analyzeFile(event, unitOverride = null) {
   event.preventDefault();
   const file = get("file").files[0];
   if (!file) return;
   const current = resetAnalysis();
   get("submit").disabled = true;
+  if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:true}}));
   get("status").textContent = "در حال تحلیل…";
   try {
     if (file.size > 2000000) throw new Error("حداکثر اندازهٔ فایل ۲٬۰۰۰٬۰۰۰ بایت است.");
@@ -83,15 +97,25 @@ get("form").addEventListener("submit", async (event) => {
     const {csrf} = await session.json();
     const filename = Array.from(new TextEncoder().encode(file.name),
       (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const response = await fetch("/analyze", {
+    const universal = Boolean(get("input-evidence"));
+    const response = await fetch(universal ? "/plan/inputs" : "/analyze", {
       method: "POST",
       headers: {"Content-Type": "application/octet-stream", "X-CSRF-Token": csrf,
-        "X-DXF-Filename": filename},
+        [universal ? "X-Input-Filename" : "X-DXF-Filename"]: filename,
+        ...(universal && unitOverride !== null ? {"X-Site-Units": unitOverride} : {})},
       body: file,
     });
-    const outputs = await response.json();
-    if (!response.ok) throw new Error(outputs.error);
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
     if (current !== generation) return;
+    if (universal) {
+      document.dispatchEvent(new CustomEvent("studio-input", {detail: result}));
+      if (!result.dxf_outputs) {
+        get("status").textContent = result.status === "ADAPTER_REQUIRED" || result.status === "UNSUPPORTED" ? "موتور خواندن این فرمت هنوز فعال نیست." : "بررسی فایل انجام شد.";
+        return;
+      }
+    }
+    const outputs = universal ? result.dxf_outputs : result;
     const {analysis, source_artifact: source} = JSON.parse(outputs["dxf-analysis.json"]);
     metric("تعداد LINE", analysis.line_count);
     metric("سایر موجودیت‌ها", analysis.modelspace_entity_count - analysis.line_count - analysis.polylines.length);
@@ -125,18 +149,29 @@ get("form").addEventListener("submit", async (event) => {
       link.textContent = label;
       get("downloads").append(link);
     }
-    analyzed = {file, digest: source.sha256_hex, csrf, filename};
-    get("review").hidden = false;
+    if (universal && result.evidence?.conversion) {
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([JSON.stringify({source:result.source, evidence:result.evidence},null,2)], {type:"application/json"}));
+      urls.push(url);link.href=url;link.download="dwg-source-evidence.json";link.textContent="منشأ DWG و هندسه تبدیل‌شده";
+      get("downloads").append(link);
+    }
+    const converted = universal && result.source.extension === ".dwg";
+    analyzed = converted ? null : {file, digest: source.sha256_hex, csrf, filename};
+    get("review").hidden = converted;
     get("results").hidden = false;
-    get("status").textContent = "تحلیل انجام شد.";
+    get("status").textContent = "نقشه باز شد.";
   } catch (error) {
     if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;
   } finally {
-    if (current === generation) get("submit").disabled = false;
+    if (current === generation) {
+      get("submit").disabled = false;
+      if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:false}}));
+    }
   }
-});
-
+}
+get("form").addEventListener("submit", analyzeFile);
+get("apply-unit")?.addEventListener("click", event => analyzeFile(event, get("site-unit").value));
 
 const labels = {
   CANDIDATE_CONSISTENT: "نامزد سازگار",
@@ -158,6 +193,7 @@ function clearReview() {
 function resetAnalysis() {
   generation += 1;
   analyzed = null;
+  if (get("input-evidence")) document.dispatchEvent(new Event("studio-input-reset"));
   clearReview();
   get("review").hidden = true;
   get("review-submit").disabled = false;
@@ -166,6 +202,7 @@ function resetAnalysis() {
   get("downloads").replaceChildren();
   get("metrics").replaceChildren();
   get("preview").replaceChildren();
+  if (get("layer-controls")) get("layer-controls").hidden = true;
   return generation;
 }
 
@@ -202,6 +239,11 @@ function showFindings(report) {
         button.type = "button";
         button.textContent = "نمایش خط در پیش‌نمایش";
         button.addEventListener("click", () => {
+          if (get("view-source")) {
+            get("view-source").click();
+            get("layer-filter").value = "";
+            get("layer-filter").dispatchEvent(new Event("change"));
+          }
           get("preview").querySelector(".selected")?.classList.remove("selected");
           segment.classList.add("selected");
           get("candidate-preview").textContent = `خط انتخاب‌شده: ${line.handle ?? index + 1}`;
@@ -263,3 +305,26 @@ get("review-form").addEventListener("submit", async (event) => {
     if (current === generation) get("review-submit").disabled = false;
   }
 });
+
+// Reuse the same real DXF upload path in the optional Studio page.
+const drop = get("dxf-drop");
+if (drop) {
+  for (const event of ["dragenter", "dragover"]) drop.addEventListener(event, (e) => {
+    e.preventDefault(); drop.classList.add("dragging");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("dragging"));
+  drop.addEventListener("drop", (e) => {
+    e.preventDefault(); drop.classList.remove("dragging");
+    const incoming = e.dataTransfer.files;
+    if (incoming.length !== 1) {
+      get("status").textContent = "فقط یک فایل انتخاب کنید.";
+      return;
+    }
+    get("file").files = incoming;
+    get("file").dispatchEvent(new Event("change"));
+  });
+  drop.addEventListener("click", () => get("file").click());
+  drop.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); get("file").click(); }
+  });
+}

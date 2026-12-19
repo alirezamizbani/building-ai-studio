@@ -108,7 +108,10 @@ def replace_space(model, role, coordinates):
 
 def test_reject_actual_overlap(brief, models):
     bad = replace_space(models[0], "bedroom_a", ("1", "1", "4.5", "4.5"))
-    assert any("Rooms overlap" in e for e in verify_plan(bad, brief)["errors"])
+    report = verify_plan(bad, brief)
+    assert any("Rooms overlap" in e for e in report["errors"])
+    assert len(report["issues"]) == len(report["errors"])
+    assert any(i["code"] == "SPACES_OVERLAP" and "bedroom_a" in i["roles"] for i in report["issues"])
 
 
 def test_reject_outside_floor(brief, models):
@@ -235,7 +238,7 @@ def test_infeasible_brief_never_emits_plan_geometry(brief, tmp_path):
 
 def test_complete_product_outputs_and_no_local_mvp_claim(brief, tmp_path, monkeypatch):
     monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
-    report = run_job(brief, tmp_path / "product")
+    report = run_job(brief, tmp_path / "product", acceptance_demo=True)
     assert report["status"] == "LOCAL_GEOMETRY_PASS"
     assert report["accepted_plan_count"] == 3
     assert report["three_options_acceptance"] == report["undo_acceptance"] == "PASS"
@@ -314,7 +317,7 @@ def test_narrow_aperture_fails_clear_width_and_physical_access(brief, models):
     assert not report["passage_probe_pass"]
 
 
-def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, models):
+def test_diversity_preserves_context_and_room_identity(brief, models):
     from building_ai.contracts.geometry import Point2D, Polygon2D
 
     m = models[0]
@@ -334,7 +337,8 @@ def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, mode
     mirror = m.model_copy(
         update={"floor": m.floor.model_copy(update={"spaces": tuple(mirrored)})}
     )
-    assert not compare_options([m, mirror], brief)["pairs"][0]["distinct"]
+    assert compare_options([m, mirror], brief)["pairs"][0]["sum_space_symmetric_difference_m2"] > 0
+    assert not compare_options([m, m], brief)["pairs"][0]["distinct"]
     bedrooms = {
         s.role: s.boundary.polygon
         for s in m.floor.spaces
@@ -359,7 +363,7 @@ def test_mirror_copy_and_bedroom_renaming_do_not_count_as_new_layout(brief, mode
     renamed = m.model_copy(
         update={"floor": m.floor.model_copy(update={"spaces": swapped})}
     )
-    assert not compare_options([m, renamed], brief)["pairs"][0]["distinct"]
+    assert compare_options([m, renamed], brief)["pairs"][0]["sum_space_symmetric_difference_m2"] > 0
 
 
 def test_cad_respects_model_floor_elevation(brief, tmp_path):
@@ -464,8 +468,8 @@ def test_one_accepted_plan_is_minimum_not_three_option_acceptance(
 
     monkeypatch.setattr(plan_job, "solve", one_family)
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
-    report = run_job(brief, tmp_path / "one")
-    assert report["status"] == "MVP_PASS" and report["accepted_plan_count"] == 1
+    report = run_job(brief, tmp_path / "one", acceptance_demo=True)
+    assert report["status"] == "LOCAL_GEOMETRY_PASS" and report["accepted_plan_count"] == 1
     assert report["three_options_acceptance"] != "PASS"
     assert report["undo_acceptance"] == "PASS"
 
@@ -482,3 +486,75 @@ def test_ci_cannot_claim_success_for_unreadable_svg(
     with pytest.raises(ValueError, match="Exported"):
         run_job(brief, root)
     assert not (root / "run.json").exists()
+
+
+def test_exact_fractional_objective_and_empty_grid_domain(brief):
+    from building_ai.design.plan_solver import _area_objective_terms
+
+    terms = _area_objective_terms(Decimal("0.1"), [Decimal("1.006")], [(100, 101)])
+    n, den, weight, _ = terms[0]
+    assert weight * abs(den * 101 - n) < weight * abs(den * 100 - n)
+    payload = brief.model_dump(mode="json")
+    payload["spaces"][0]["target_area_m2"] = "24.006"
+    fractional = PlanBrief.model_validate(payload)
+    result, model = solve(fractional, FAMILIES[0])
+    assert model is not None
+    assert Decimal(result["objective_area_deviation_m2"]) == sum(
+        abs(space.area_m2() - fractional.rule(space.role).target_area_m2)
+        for space in model.floor.spaces
+    )
+    payload["spaces"][0].update(min_area_m2="24.001", target_area_m2="24.002", max_area_m2="24.003")
+    invalid = PlanBrief.model_validate(payload)
+    result, model = solve(invalid, FAMILIES[0])
+    assert result["status"] == "INFEASIBLE" and model is None
+    assert "finite grid" in result["scope"]
+
+
+
+def test_original_corridor_and_wall_dimensions_are_independently_checked(brief, models):
+    import hashlib
+
+    model = models[0]
+    payload = brief.model_dump(mode="json")
+    payload["corridor_clear_width_m"] = str(brief.corridor_clear_width_m + Decimal("0.1"))
+    payload["partition_m"] = str(brief.partition_m + Decimal("0.1"))
+    changed = PlanBrief.model_validate(payload)
+    rebound = model.model_copy(update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()})
+    report = verify_plan(rebound, changed)
+    assert report["status"] == "INVALID"
+    codes = {issue["code"] for issue in report["issues"]}
+    assert "CORRIDOR_WIDTH_MISMATCH" in codes
+    assert "WALL_THICKNESS_MISMATCH" in codes
+
+
+def test_cad_unexpected_geometry_and_missing_hatch_id_fail(models, tmp_path):
+    import ezdxf
+
+    path = tmp_path / "unexpected.dxf"
+    write_dxf(models[0], path)
+    doc = ezdxf.readfile(path)
+    doc.modelspace().add_line((0, 0), (2, 2), dxfattribs={"layer": "ROOMS"})
+    hatch = next(iter(doc.modelspace().query("HATCH")))
+    hatch.discard_xdata("BUILDING_AI_PLAN")
+    doc.saveas(path)
+    result = verify_dxf(models[0], path)
+    assert result["status"] == "INVALID"
+    assert any("Unexpected CAD entity" in e for e in result["errors"])
+    assert "Missing wall hatch identity" in result["errors"]
+
+
+def test_exact_hard_bounds_do_not_use_float_tolerance(brief, models):
+    import hashlib
+
+    model = models[0]
+    room = next(s for s in model.floor.spaces if s.role == "living")
+    payload = brief.model_dump(mode="json")
+    for rule in payload["spaces"]:
+        if rule["role"] == "living":
+            bound = room.area_m2() + Decimal("0.000000001")
+            rule["min_area_m2"] = str(bound)
+            rule["target_area_m2"] = str(max(bound, Decimal(rule["target_area_m2"])))
+            rule["max_area_m2"] = str(max(bound, Decimal(rule["max_area_m2"])))
+    changed = PlanBrief.model_validate(payload)
+    candidate = model.model_copy(update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()})
+    assert any(i["code"] == "SPACE_AREA_INVALID" for i in verify_plan(candidate, changed)["issues"])

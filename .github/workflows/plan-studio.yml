@@ -7,6 +7,7 @@ on:
       - 'src/**'
       - 'tests/test_plan_studio.py'
       - 'scripts/plan-studio-acceptance.cjs'
+      - 'scripts/simple-studio-acceptance.cjs'
       - 'tools/check_studio_evidence.py'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -20,7 +21,7 @@ concurrency:
 jobs:
   studio:
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 9
     defaults:
       run:
         shell: bash
@@ -47,7 +48,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/plan-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
           export PLAYWRIGHT_PATH="$RUNNER_TEMP/plan-browser/node_modules/playwright-core"
-          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8766 > studio-evidence/server.stdout 2> studio-evidence/server.stderr &
+          export STUDIO_REQUIRE_REVISION_STORE=1
+          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8766 --project-store "$RUNNER_TEMP/studio-revisions.sqlite3" > studio-evidence/server.stdout 2> studio-evidence/server.stderr &
           studio_pid=$!
           trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8766/plan/ > /dev/null
@@ -57,6 +59,16 @@ jobs:
           trap - EXIT
           uv run --no-sync --extra plan python tools/check_studio_evidence.py --root studio-evidence
           uv run --no-sync --extra plan python -c 'import hashlib,json,pathlib; p=pathlib.Path("studio-evidence"); assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in json.load(open(p/"manifest.json")).items())'
+      - name: Default simple Studio with real DXF and solver
+        run: |
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/plan-browser/node_modules/playwright-core"
+          export PLAN_STUDIO_URL=http://127.0.0.1:8767
+          export STUDIO_EVIDENCE=studio-evidence/simple
+          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8767 > studio-evidence/simple-server.stdout 2> studio-evidence/simple-server.stderr &
+          studio_pid=$!
+          trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8767/plan/ > /dev/null
+          timeout 90s node scripts/simple-studio-acceptance.cjs
       - name: Download screenshots, actual CAD/model downloads and evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -159,6 +159,7 @@
 | P09-2 | 09 | مقررات ایران و کاربری‌ها | `PLANNED` | P09-1، 01.4 | — | — | — | مراجع نسخه‌دار، آزمون صنعتی و بیمارستانی، و دادهٔ خاک در صورت نیاز |
 | P09-3 | 09 | اتصال ETABS | `DEFERRED` | P09-1، دسترسی و مجوز ETABS | — | — | — | ورود و خروج مدل در محیط مجاز و تطبیق نتیجه با نمونهٔ معیار |
 | P10-1 | 10 | کنترل مستقل و شواهد قابل بازتولید | `PLANNED` | 01.8، 01.9، P05-1 | — | — | — | کنترل توپولوژی، داده و محاسبه با ورودی، نسخه و شاهد |
+| MFEB-AUDIT-01 | 10 / 07 / 02 | ممیزی مستقل نسخه‌های موجود، آزمون دودی و شواهد اجرایی | `IN_REVIEW` | P10-1، PR #61/#64 | [#65](https://github.com/alirezamizbani/building-ai-studio/pull/65) | [CI دقیق شاخه](https://github.com/alirezamizbani/building-ai-studio/pull/65/checks) | ارزیاب مستقل، اجرا و ردیابی نسخه‌های قفل‌شده، Artifact خام | H25 و دفتر اجرای رسمی در Git پیدا نشد؛ پذیرش Windows/DWG واقعی، ۱۵۰ خانواده و بنچمارک علمی باز است |
 | P10-2 | 10 | بازبینی مهندس مسئول | `PLANNED` | P10-1، P03-1 | — | — | — | پروندهٔ بازبینی، مستندات محاسباتی و ثبت تصمیم مهندس |
 | P-GOV-1 | سراسری | Mission Gate، کنترل ماشینی مأموریت و قالب PR | `PLANNED` | نقشهٔ جامع و تصمیم مجزا دربارهٔ سیاست ادغام | [پیشنهاد #12](https://github.com/alirezamizbani/building-ai-studio/pull/12) | — | — | بازبینی امنیت گیت، تعریف معیارهای کنترل و افزودن قالب PR در مأموریت مستقل |
 
@@ -210,3 +211,54 @@ PR #12 سیاست قفل قدیمی و اسناد هم‌پوشان پیشنها
 است؛ [رکورد زندهٔ #32](https://github.com/alirezamizbani/building-ai-studio/pull/32)
 مرجع SHA ادغام و اجرای نهایی است. پس از موفقیت گیت‌ها فقط ادغام مجاز و کنترل
 main انجام شود؛ کیفیت معماری تأیید نشده و Undo تعاملی DEFERRED باقی است.
+
+
+## STUDIO-INLINE-DXF-01 — 2026-11-29 — IN_REVIEW
+مالک 03، وابسته به API موجود 02/04. فرم واقعی DXF، پیش‌نمایش، گزارش و بررسی اندازه‌گذاری در `/plan/` با استفادهٔ مجدد از `/analyze` و `/crosscheck`؛ Drag & Drop یک DXF. گیت: Chrome upload معتبر، رد فایل خراب و عدم رگرسیون تولید پلان. CI و آزمون محلی هنوز تأیید نشده‌اند؛ DWG و انتقال خودکار به Brief خارج از دامنه. شاخه `fix/studio-inline-dxf-upload`؛ main دست‌نخورده.
+
+
+## STUDIO-WORKBENCH-01 — 2026-11-29 — IN_REVIEW
+مالک 03 و اصلاح محدود مسیر صفحه در 02، پایهٔ PR50. محیط مرکزی نمایش DXF و پلان منتخب، پنل فایل، قیود و شواهد، زوم/جابجایی نمای DXF، نمایش صریح قابلیت‌های غیرفعال و حفظ API موجود. گیت: Chrome upload/zoom/selection و تولید/دانلود سابق، API URL query regression؛ CI و پذیرش محلی در انتظار. بدون چت فعال، اتصال CAD، تغییر مغز یا ذخیره پروژه.
+
+
+## STUDIO-UNIVERSAL-INPUT-01 — 2026-11-29 — IN_REVIEW
+Owners 02/03/04; reuses 05 Brief and 08/10 planner. Single upload dispatch, source hash, explicit format catalog, bounded DXF/JSON/CSV/TXT/DOCX/SVG extraction; unsupported adapters explicitly reported; validated JSON Brief or limited rectangle candidate can be confirmed into the existing planner form. No full semantic reconstruction, new coordinator, persistent provenance graph, CAD/BIM binaries or OCR. CI pending; based on tested PR51; no merge.
+
+
+## STUDIO-UX-V2-01 — 2026-11-29 — IN_REVIEW
+Owner 03, based on green PR52. Separate actual file/plan views from collapsed evidence; explicit understanding/coverage and design source; bounded DXF layer selection, text/table/Brief presentation. [UX contract](architecture/UX-ARCHITECTURE-V2.md). Browser acceptance added; current CI and real user CAD pending. Persistent project, broader CAD rendering and semantic brain integration remain open. No merge.
+
+
+## BRAIN-STUDIO-INTEGRATION-01 — IN_REVIEW
+Bounded strategy→solver→verifier→UI slice, reuses PR49 quality review and portal repair. Explicit new topology ordering, independent geometry and DXF, measured pairwise differences, visible strategy and metrics. See [research and limits](architecture/BRAIN-STUDIO-INTEGRATION-01.md). CI and human acceptance pending; full MFEB/learning remains open.
+
+
+## STUDIO-SITE-BOUND-DESIGN-01 — IN_REVIEW
+Explicit server-bound source rectangle (single closed LWPOLYLINE among other entities), hash/origin/units, locked dimensions, no silent manual fallback, +Y north and −Y south. Bounded 4–20m grid; normalized local metres only; full CAD rendering, irregular sites and ML remain pending. CI and actual user drawing pending. Prior comparison readback recomputes quality metrics.
+
+
+## STUDIO-INTERACTIVE-ARCHITECT-01 — IN_REVIEW
+Local Ollama qwen3:8b via fixed loopback, bounded conversational requirements and allowlisted validated Brief proposals; explicit confirmation, stale proposal rejection and immutable bound site. No external API, arbitrary commands, full Coordinator, vision or trained layout model. Mocked contract tests only for model response; actual local Qwen acceptance pending.
+
+## STUDIO-DWG-SIMPLE-01 — IN_REVIEW
+- مالکان 02/04 (ورودی و آداپتور محلی)، 03 (Studio)، استفاده از 05/08/10 بدون تغییر معماری. پایهٔ صریح کاربر: [PR #63](https://github.com/alirezamizbani/building-ai-studio/pull/63)، `f3bc6eb3b809662d44befe929fa8534309c2f43d`.
+- مسیر DWG→LibreDWG 0.15→DXF ASCII→تحلیل واقعی→شاهد خام DXF→تأیید کاربر→SiteBinding موجود. هش DWG و هش DXF جدا ثبت می‌شوند؛ شاهد مستقل باینری DWG نیست. خروجیِ مختصاتِ فایل ورودی بر هندسهٔ خوانده‌شده تکیه دارد. محدودیت‌های ۲MB، مرز هم‌محور، واحد معلوم و شبکه و حل موجود حفظ شده‌اند.
+- راه‌اندازی یک‌باره با `scripts/install-dwg-reader.ps1` (فایل رسمی x64، SHA256 پین‌شده، نصب محلی بدون دسترسی مدیر یا تغییر AutoCAD). LibreDWG ابزار مستقل GPL-3.0-or-later است؛ هیچ کد یا باینری آن داخل مخزن کپی نشده و سرویس بیرونی/هزینه ندارد. اجرا محدود به فایل ارسالی و مسیر موقت، بدون shell، با زمان و محدودیت Job ویندوز؛ این حفاظت معادل sandbox امنیتی کامل نیست.
+- نمای پیش‌فرض ساده: فایل، گفت‌وگو، نقشه، تأیید زمین، ورودی و تولید پلان؛ همهٔ کنترل‌ها/شواهد در نمای پیشرفته باقی می‌مانند. وضعیت ناموفق فایل یا طرح همچنان آشکار و مسیر مستقل از فایل صریح است. شمال نمایش +Y قراردادی است، نه ادعای شمال جغرافیایی.
+- پذیرش: تست‌های واقعی DXF، تست قرارداد منشأ DWG، اجرای DWG باینری ساخته‌شده با ابزار در Windows، مرورگر ساده + مسیر‌های قبلی، کنترل هش، شواهد تصویری و خروجی واقعی طرح. [گردش کار آزمون بومی](https://github.com/alirezamizbani/building-ai-studio/actions/workflows/plan-windows.yml)؛ وضعیت بومی تا اجرای CI و پذیرش لپ‌تاپ NOT_TESTED.
+- شواهد محلی 2026-12-17: `uv sync --locked` و `uv sync --locked --extra plan` موفق؛ Ruff و دو کاتالوگ ۱۷ مدل موفق؛ Foundation بدون extra: 559 PASS / 115 SKIP (نبود extra و native DWG)، پذیرش همهٔ تست‌ها با extra پیش از افزودن تست HTTP جدید: 673 PASS / 1 SKIP (native DWG). پس از افزودن تست HTTP واقعی با رمزگشای تزریقی: فایل تست DWG، 4 PASS / 1 SKIP، شامل اتصال به حل‌گر واقعی و بازخوانی خروجی source-XY. `node --check` و `git diff --check` موفق. مرورگر محلی اجرا نشد (باینری Chromium در محیط موجود نبود) و تبدیل باینری واقعی Windows هنوز شاهد CI لازم دارد.
+
+- اصلاحات ثبت‌شده: [PR #64](https://github.com/alirezamizbani/building-ai-studio/pull/64)؛ [CI اولیه](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120198642) و پذیرش نهایی وابسته به سرشاخهٔ جاری PR است.
+
+- چون اجرای گردش کار جدید روی شاخه آزمایشی در فهرست CI ظاهر نشد، آزمون باینری DWG و نمای ساده در گردش کارهای موجود Windows و Studio قرار گرفتند؛ اجرای تکراری حذف شد.
+
+- CI روی e64cf0d: مسیر قبلی Studio و 47 آزمون API موفق ([شاهد](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120674379))؛ آزمون ساده در انتظار visibility خط افقی بدون ارتفاع متوقف شد. اکنون visibility خود SVG، طول/رنگ/ضخامت چهار ضلع و حجم قاب آزموده می‌شود. گیت MVP به دلیل یک Skip بومی متوقف شد ([شاهد](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50120674340))؛ native acceptance به فرمان مستقل Windows منتقل شد تا شرط صفر Skip دست نخورَد. آزمون DWG محلی بعد از تغییر: 4 PASS / 0 SKIP. گزارش 674 PASS / 1 SKIP پیش از انتقال native معتبر است؛ پذیرش CI سرشاخه هنوز لازم است.
+
+- روی a739342: 674 PASS / 0 SKIP محلی، [MVP](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50121533453) و [Studio Linux شامل نمای ساده](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50121533522) PASS. [Windows](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50121533361): WINDOWS_E2E_PASS (9 بومی، 44 API، 42 مدل، صفر Skip)، نصب LibreDWG 0.15 و NATIVE_DWG_RECTANGLE_PASS واقعی؛ مرورگر DWG به دلیل خطای cache در خواندن مجدد پاسخ DevTools ناموفق. آزمون اکنون گزارش دریافت‌شده توسط رابط واقعی را مشاهده می‌کند و SHA فایل ارسالی را مستقل می‌سنجد. بازبینی تصویر DXF نمای ساده نشان داد نقشه در ارتفاع لپ‌تاپ پایین شروع می‌شد؛ نوار کنترل فشرده و معیار موقعیت/ارتفاع نقشه اضافه شد. شواهد سرشاخه جدید باید جداگانه بررسی شوند.
+
+- پذیرش سرشاخه قبل از پیگیری کاربر، ce3011e: [Windows شامل DWG باینری و نمای ساده](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50122671279)، [Studio Linux](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50122671431)؛ در لپ‌تاپ کاربر DWG نمایش داده شد اما کد INSUNITS=1 و عدم انتقال زمین گزارش شد.
+- اصلاح تکمیلی همان مأموریت: تفکیک شناسایی هندسه از انتخاب واحد؛ واحدهای m/cm/mm/in/ft، اصلاح صریح واحد روی همان بایت‌ها و ثبت declared_insunits / insunits / unit_basis در شاهد، اعتبارسنجی مستقل LWPOLYLINE یا دقیقاً چهار LINE بسته و هم‌لایه، عدم حدس یا گردکردن ابعاد. خروجی source-XY در واحد مؤثر با XY اصلی صادر می‌شود؛ UI نسبت به اصلاح واحد شفاف است و در نمای ساده مرز تأییدشده روی پلان دیده می‌شود. هیچ مسیر جایگزین مستقل خودکار وجود ندارد. محدودیت فعلی: مستطیل هم‌راستا، ابعاد دقیق روی شبکه ۰٫۱ متر؛ پلان تک‌طبقه ۴–۲۰ متر، برنامه‌ریزی ۴–۲۰۰ متر؛ کیفیت معماری/مقررات و فایل واقعی کاربر هنوز تأیید نشده.
+- شواهد محلی اصلاح تکمیلی: همگام‌سازی وابستگی‌های قفل‌شده extra plan، Ruff، Schema (۲ کاتالوگ/۱۷ مدل)، node --check و git diff --check موفق؛ آزمون تخصصی ۱۸ PASS، رگرسیون کامل ۶۸۳ PASS / صفر Skip، شامل HTTP و حل‌گر واقعی و DXF بازخوانی‌شده با کد واحد نادرست و چهار خط. آزمون مرورگر محلی به علت نبود باینری Chromium پشت wrapper نصب‌شده شروع نشد؛ native DWG و Browser CI برای همین سرشاخه در انتظار هستند. فایل Drawing1.dwg واقعی کاربر دریافت نشده است.
+
+- CI روی aadac125: [Studio Linux](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50129730370) ۴۷ API PASS؛ مسیر مرورگر در assertion پیام عدم استفاده طراحی مستقل از فایل متوقف شد. هشدار صریح پیشین بازگردانده شد و select واحد برای عرض موبایل محدود شد. پذیرش سرشاخه جدید دوباره لازم است.
+

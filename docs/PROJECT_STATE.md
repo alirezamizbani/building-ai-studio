@@ -4,6 +4,10 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## MFEB audit overlay (2026-12-19; not merged)
+
+[MFEB-AUDIT-01 / PR #65](https://github.com/alirezamizbani/building-ai-studio/pull/65) is a draft evidence overlay on PR64 `855c735f`. It compares pinned main `d3dec605`, PR61 `88aa7138` and PR64 using existing dev controls, not H25. Official benchmark is BLOCKED pending original corpus/hash and daily-run ledger. Refer to [audit usage and limitations](../tools/mfeb_audit/README.md) and [exact head CI](https://github.com/alirezamizbani/building-ai-studio/pull/65/checks). No product design, master or main promotion is implied.
+
 ## STUDIO-MERGE-01 checkpoint
 
 Main **64d43b509dc12c27bf5438d8e7279cc3d274a796** now contains squash-merged #31.
@@ -64,3 +68,27 @@ Unresolved: #12 stale governance policy; #25 usability acceptance; #26 competing
 7. Run required tests/Ruff/schema and document actual CI/artifacts; update the same mission ledger and state index, open a review PR and stop. No automatic merge or Windows/paid-service action is implied.
 
 [Current PR #29 reconciliation evidence](plan-mvp/reconciliation.md) tracks its base, exact runs, actual test count, zero-skip acceptance, native UNKNOWN and downloaded output verification.
+
+
+STUDIO-INLINE-DXF-01: IN_REVIEW on `fix/studio-inline-dxf-upload`; see [official roadmap](MASTER_ROADMAP.md). Browser CI and local acceptance pending; not main.
+
+
+STUDIO-WORKBENCH-01: IN_REVIEW on `feature/studio-workbench-01`, based on PR50; see [roadmap](MASTER_ROADMAP.md). No main merge; acceptance pending.
+
+
+STUDIO-UNIVERSAL-INPUT-01 IN_REVIEW, branch `feature/studio-universal-input-01`; [roadmap](MASTER_ROADMAP.md). Integration of advanced brain branch remains blocked by failed CI; only existing planner connected.
+
+
+STUDIO-UX-V2-01 IN_REVIEW on `feature/studio-ux-v2-01`; [UX contract](architecture/UX-ARCHITECTURE-V2.md). Acceptance pending; advanced brain remains separate.
+
+
+BRAIN-STUDIO-INTEGRATION-01 IN_REVIEW on `feature/brain-studio-integration-01`. No main merge, no complete brain claim; see roadmap and research note.
+
+
+STUDIO-SITE-BOUND-DESIGN-01 IN_REVIEW on `feature/studio-site-bound-design-01`; no main merge. See roadmap.
+
+
+STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-architect-01`; no main merge. See roadmap; local model execution unverified.
+
+STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خواننده محلی DWG و نمای ساده با دسترسی به ابزارهای قبلی. [نقشه راه](MASTER_ROADMAP.md#studio-dwg-simple-01--in_review)؛ PR64: نمایش DWG در لپ‌تاپ تأیید شد؛ اصلاح واحد و اتصال مرز به حل‌گر در پیگیری جدید، ۶۸۳ آزمون محلی موفق، CI اصلاح جدید و آزمون Drawing1.dwg کاربر هنوز لازم‌اند. بدون ادغام main.
+

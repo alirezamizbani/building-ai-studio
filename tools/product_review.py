@@ -282,6 +282,48 @@ def render(report, output):
     (output / "REPORT.md").write_text("\n\n".join(md) + "\n", encoding="utf-8")
 
 
+def build_current(product, output):
+    """Fresh coordinate-based observations, never reuse historical callouts."""
+    if output.resolve().is_relative_to(product.resolve()):
+        raise ValueError("Review output must be separate from accepted source plans")
+    from plan_acceptance import check_product
+
+    check_product(product)
+    before = hashes(product)
+    brief = read(product / "brief.json")
+    pin = read(DATA / "reference.json")
+    options = []
+    output.mkdir(parents=True, exist_ok=False)
+    for index in range(1, 4):
+        source = product / f"option-{index}"
+        destination = output / "sources" / source.name
+        destination.mkdir(parents=True)
+        for name in ("model.json", "plan.svg", "plan.dxf"):
+            shutil.copyfile(source / name, destination / name)
+            assert hashlib.sha256((destination / name).read_bytes()).hexdigest() == before[f"{source.name}/{name}"]
+        options.append({"option": index, "metrics": measure(read(source / "model.json"), brief)})
+    after = hashes(product)
+    assert before == after, "Review must never modify accepted input files"
+    report = {
+        "status": "NEEDS_DESIGN_REVIEW",
+        "scope": "Fresh measured geometry only; no architectural or regulatory approval",
+        "historical_reference_matches": all(before.get(k) == v for k, v in pin["reference_hashes"].items()),
+        "historical_callouts_reused": False,
+        "options": options,
+        "source_files_unchanged": True,
+        "source_hashes": before,
+    }
+    (output / "review.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output / "index.html").write_text(
+        "<!doctype html><html><meta charset=utf-8><title>Current spatial measurements</title>"
+        "<h1>NEEDS_DESIGN_REVIEW</h1><p>Measured geometry only. Daylight, furniture, privacy and professional approval remain unverified.</p>"
+        "<p><a href=review.json>Measured observations and provenance</a></p>"
+        + "".join(f"<h2>Option {i}</h2><img width=500 alt=\"Plan {i}\" src=\"sources/option-{i}/plan.svg\">" for i in range(1, 4))
+        + "</html>", encoding="utf-8",
+    )
+    print(json.dumps({"status": report["status"], "options": len(options)}))
+
+
 def build(product, output):
     if output.resolve().is_relative_to(product.resolve()):
         raise ValueError("Review output must be separate from accepted source plans")
@@ -360,5 +402,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--product", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--current", action="store_true", help="Measure current accepted plans without historical callouts")
     args = parser.parse_args()
-    build(args.product, args.output)
+    if args.current:
+        build_current(args.product, args.output)
+    else:
+        build(args.product, args.output)

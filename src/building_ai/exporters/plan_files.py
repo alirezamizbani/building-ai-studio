@@ -1,6 +1,8 @@
 """SVG and true-size DXF from the canonical model; no SVG-to-model conversion."""
 
 from html import escape
+from io import StringIO
+from math import isfinite, ulp
 from pathlib import Path
 
 
@@ -32,7 +34,7 @@ def _svg_path(polygon):
     )
 
 
-def write_svg(plan, destination: Path):
+def _render_svg(plan, *, share: bool = False) -> str:
     w, h = float(plan.project.site.width_m), float(plan.project.site.length_m)
     colours = {
         "living": "#e9b85c",
@@ -75,11 +77,26 @@ def write_svg(plan, destination: Path):
     parts.append(
         f'<text x="{float(next(a for a in plan.floor.accesses if a.exterior).opening.polygon.vertices[0].x)}" y="{h + 0.45}" font-family="sans-serif" font-size="0.22">↑ ENTRY · {next(a for a in plan.floor.accesses if a.exterior).clear_width_m:g} m clear</text>'
     )
+    if share:
+        parts.append(f'<text x="{w / 2}" y="-0.62" text-anchor="middle" font-family="sans-serif" font-size="0.20">↑ Local +Y · Geographic north unverified</text>')
+        parts.append(f'<text x="{w / 2}" y="{h + 0.82}" text-anchor="middle" font-family="sans-serif" font-size="0.24">Local −Y ↓</text>')
+    else:
+        parts.append(f'<text x="{w / 2}" y="-0.62" text-anchor="middle" font-family="sans-serif" font-size="0.24">↑ N · +Y</text>')
+        parts.append(f'<text x="{w / 2}" y="{h + 0.82}" text-anchor="middle" font-family="sans-serif" font-size="0.24">S · −Y</text>')
     parts.append("</svg>")
-    destination.write_text("\n".join(parts) + "\n", encoding="utf-8")
+    return "\n".join(parts) + "\n"
 
 
-def write_dxf(plan, destination: Path):
+def write_svg(plan, destination: Path):
+    destination.write_text(_render_svg(plan), encoding="utf-8")
+
+
+def render_share_svg(plan) -> bytes:
+    """Standalone local-axis SVG; the canonical archive format is unchanged."""
+    return _render_svg(plan, share=True).encode("utf-8")
+
+
+def _dxf_document(plan):
     import ezdxf
 
     doc = ezdxf.new("R2018")
@@ -146,4 +163,35 @@ def write_dxf(plan, destination: Path):
             "OPENINGS",
             access.opening.element.element_id,
         )
-    doc.saveas(destination)
+    return doc
+
+
+def write_dxf(plan, destination: Path):
+    _dxf_document(plan).saveas(destination)
+
+
+def render_source_frame_dxf(plan, binding, units: int) -> bytes:
+    """Copy the generated geometry to the verified drawing XY and effective units."""
+    from ezdxf.math import Matrix44
+    from ezdxf.transform import inplace
+
+    scale = float(binding.scale_to_m)
+    if {1: 0.0254, 2: 0.3048, 4: 0.001, 5: 0.01, 6: 1.0}.get(units) != scale:
+        raise ValueError("Source DXF units and site binding disagree")
+    x, y = map(float, binding.origin_raw)
+    extent = max(abs(x) + float(binding.width_m) / scale,
+                 abs(y) + float(binding.length_m) / scale)
+    if not isfinite(extent) or ulp(extent) * scale > 1e-8:
+        raise ValueError("Source DXF origin exceeds supported coordinate precision")
+
+    doc = _dxf_document(plan)
+    matrix = Matrix44.chain(
+        Matrix44.scale(1 / scale),
+        Matrix44.translate(x, y, 0),
+    )
+    if inplace(doc.modelspace(), matrix):
+        raise ValueError("Unable to transform every generated CAD entity")
+    doc.units = units
+    output = StringIO()
+    doc.write(output)
+    return output.getvalue().encode(doc.output_encoding)

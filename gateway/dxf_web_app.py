@@ -9,6 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from re import fullmatch
 
+from building_ai.drawing.universal_input import catalog, inspect_input
+
+from .dwg_adapter import converter, read_dwg
 from .dxf_crosscheck_job import build_crosscheck_outputs
 from .dxf_file_job import MAX_INPUT_BYTES, build_dxf_outputs
 
@@ -20,7 +23,7 @@ _ASSETS = {
 }
 
 
-def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServer:
+def create_server(port: int, *, plan_studio: bool = False, project_store=None) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
     plans = None
@@ -28,12 +31,14 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
     if plan_studio:
         from .plan_service import PlanService
 
-        plans = PlanService()
+        plans = PlanService(project_store=project_store)
         assets.update(
             {
                 "/plan/": ("plan.html", "text/html"),
                 "/plan/app.js": ("plan.js", "text/javascript"),
                 "/plan/style.css": ("plan.css", "text/css"),
+                "/plan/study-history.js": ("study-history.js", "text/javascript"),
+                "/plan/spatial-view.js": ("spatial-view.js", "text/javascript"),
             }
         )
 
@@ -78,11 +83,25 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
         def do_GET(self) -> None:
             if not self._valid_host():
                 return
-            if plans and self.path.startswith("/plan/") and self.path not in assets:
+            # Ignore query metadata only on known static page paths.
+            asset_path = self.path.split("?", 1)[0]
+            if asset_path not in {"/", "/plan/"}:
+                asset_path = self.path
+            if plans and self.path.startswith("/plan/") and asset_path not in assets:
                 from .plan_service import JOB_ROUTE, PlanError, default_brief
 
                 try:
-                    if self.path == "/plan/brief":
+                    if self.path == "/plan/assistant/status":
+                        from .architect_assistant import status
+
+                        self._json(200, status())
+                    elif self.path == "/plan/inputs/catalog":
+                        self._json(200, catalog(dwg_available=converter() is not None))
+                    elif self.path == "/plan/studies":
+                        self._json(200, plans.archive_list())
+                    elif match := fullmatch(r"/plan/studies/([0-9a-f]{32})", self.path):
+                        self._json(200, plans.archive_read(match[1]))
+                    elif self.path == "/plan/brief":
                         self._json(
                             200,
                             {"brief": default_brief(), "interactive_undo": "DEFERRED"},
@@ -101,10 +120,10 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             if self.path == "/session":
                 self._json(200, {"csrf": token})
-            elif self.path in assets:
-                filename, media_type = assets[self.path]
+            elif asset_path in assets:
+                filename, media_type = assets[asset_path]
                 body = (_FRONTEND / filename).read_bytes()
-                if self.path == "/" and plans:
+                if asset_path == "/" and plans:
                     body = body.replace(
                         b"<main>",
                         '<main><nav><a href="/plan/">تولید پلان مفهومی</a></nav>'.encode(),
@@ -118,7 +137,20 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if not self._valid_host():
                 return
             is_plan = plans is not None and self.path == "/plan/jobs"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan:
+            is_input = plans is not None and self.path == "/plan/inputs"
+            is_assistant = plans is not None and self.path == "/plan/assistant"
+            is_program = plans is not None and self.path == "/plan/program"
+            is_zoning = plans is not None and self.path == "/plan/program/zoning"
+            is_child = plans is not None and self.path == "/plan/program/subdivide"
+            is_program_assistant = plans is not None and self.path == "/plan/program/assistant"
+            is_save = plans is not None and self.path == "/plan/revisions/save"
+            is_restore = plans is not None and self.path == "/plan/revisions/restore"
+            is_release = plans is not None and self.path == "/plan/revisions/release"
+            is_edit = plans is not None and self.path == "/plan/edit/divider"
+            is_swap = plans is not None and self.path == "/plan/edit/room-swap"
+            is_tool_proposal = plans is not None and self.path == "/plan/assistant/tools/propose"
+            is_tool_apply = plans is not None and self.path == "/plan/assistant/tools/apply"
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore and not is_release and not is_edit and not is_swap and not is_tool_proposal and not is_tool_apply:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -143,7 +175,7 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan:
+            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore or is_release or is_edit or is_swap or is_tool_proposal or is_tool_apply:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -157,10 +189,39 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    self._json(202, plans.submit(payload))
+                    if is_assistant:
+                        from .architect_assistant import propose
+
+                        self._json(200, propose(payload))
+                    elif is_program_assistant:
+                        from .architect_assistant import propose_program
+
+                        self._json(200, propose_program(payload))
+                    elif is_program:
+                        self._json(200, plans.allocate_program(payload))
+                    elif is_zoning:
+                        self._json(200, plans.zone_program(payload))
+                    elif is_child:
+                        self._json(200, plans.subdivide_zone(payload))
+                    elif is_save:
+                        self._json(201, plans.save_plan(payload))
+                    elif is_restore:
+                        self._json(200, plans.restore_plan(payload))
+                    elif is_release:
+                        self._json(200, plans.release_saved_plan(payload))
+                    elif is_edit:
+                        self._json(200, plans.edit_divider(payload))
+                    elif is_swap:
+                        self._json(200, plans.edit_room_swap(payload))
+                    elif is_tool_proposal:
+                        self._json(200, plans.propose_design_tool(payload))
+                    elif is_tool_apply:
+                        self._json(200, plans.apply_design_tool(payload))
+                    else:
+                        self._json(202, plans.submit(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
-                except (ValueError, UnicodeError, RecursionError, OSError):
+                except (ValueError, UnicodeError, RecursionError, OSError, ArithmeticError):
                     self._error(400, "مشخصات Brief معتبر نیست.")
                 return
             if length > MAX_INPUT_BYTES:
@@ -169,13 +230,13 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
             if self.headers.get_all("Content-Type") != ["application/octet-stream"]:
                 self._error(415, "بدنهٔ درخواست باید بایت‌های فایل باشد.")
                 return
-            names = self.headers.get_all("X-DXF-Filename", [])
+            names = self.headers.get_all("X-Input-Filename" if is_input else "X-DXF-Filename", [])
             try:
                 if len(names) != 1:
                     raise ValueError
                 filename = bytes.fromhex(names[0]).decode("utf-8")
             except ValueError:
-                self._error(400, "نام فایل DXF معتبر نیست.")
+                self._error(400, "نام فایل معتبر نیست.")
                 return
 
             try:
@@ -185,6 +246,25 @@ def create_server(port: int, *, plan_studio: bool = False) -> ThreadingHTTPServe
                 return
             if len(data) != length:
                 self._error(400, "دریافت فایل کامل نشد.")
+                return
+            if is_input:
+                from .plan_service import validate
+
+                units = self.headers.get_all("X-Site-Units", [])
+                if units and (len(units) != 1 or units[0] not in {"1", "2", "4", "5", "6"}
+                              or not filename.lower().endswith((".dwg", ".dxf"))):
+                    self._error(400, "واحد انتخاب‌شده معتبر نیست.")
+                    return
+                try:
+                    executable = converter() if filename.lower().endswith(".dwg") else None
+                    result = inspect_input(
+                        data, filename, dxf_reader=build_dxf_outputs, brief_validator=validate,
+                        dwg_reader=(lambda raw: read_dwg(raw, executable)) if executable else None,
+                        unit_override=int(units[0]) if units else None,
+                    )
+                    self._json(200, plans.register_site(result))
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    self._error(400, "خواندن فایل DWG ناموفق بود؛ فایل سالم و خواننده محلی را بررسی کنید." if filename.lower().endswith(".dwg") else "نام فایل یا محتوای آن معتبر نیست.")
                 return
             try:
                 if self.path == "/crosscheck":
@@ -244,13 +324,16 @@ def main() -> None:
         action="store_true",
         help="Enable the bounded local plan page at /plan/",
     )
+    parser.add_argument("--project-store", type=Path, help="Optional local SQLite study history file")
     args = parser.parse_args()
+    if args.project_store is not None and not args.plan_studio:
+        parser.error("--project-store requires --plan-studio")
 
     def stop(signum, frame):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
-    with create_server(args.port, plan_studio=args.plan_studio) as server:
+    with create_server(args.port, plan_studio=args.plan_studio, project_store=args.project_store) as server:
         suffix = "/plan/" if args.plan_studio else ""
         print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
         try:

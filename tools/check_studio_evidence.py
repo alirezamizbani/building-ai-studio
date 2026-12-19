@@ -3,12 +3,12 @@
 import argparse
 import hashlib
 import json
+from decimal import Decimal
 from html import escape
 from pathlib import Path
 from xml.etree import ElementTree
 
 from building_ai.building_model.brief import PlanBrief
-from building_ai.building_model.history import ChangeSet
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.contracts.jobs import JobRecord
 from building_ai.verification.plan_check import verify_plan
@@ -25,8 +25,80 @@ def check(root):
     assert browser["status"] == "STUDIO_BROWSER_PASS"
     assert browser["interactive_undo"] == browser["interactive_edit"] == "DEFERRED"
     assert browser["javascript_errors"] == []
+    assert browser["physical_divider_edit"] == browser["room_swap"] == browser["polygon_projection"] == "PASS"
+    divider = read(root / "divider-edit.json")
+    swap = read(root / "room-swap.json")
+    proposed = read(root / "assistant-tool-proposal.json")
+    assert browser["assistant_tool_explicit_command"] == "PASS"
+    assert browser["assistant_tool_preview"] == browser["assistant_tool_recovery"] == "PASS"
+    assert proposed["proposal"]["preview_snapshot"] == swap["job"]["options"][0]["spatial_snapshot"]
+    assert swap["operation"]["transitions"] == ["PROPOSED", "APPROVED", "EXECUTING", "VERIFIED", "COMMITTED"]
+    assert swap["job"]["assistant_tool_trace"]["id"] == proposed["proposal"]["id"]
+    assert proposed["status"] == "TOOL_PROPOSED" and proposed["origin"] == "EXPLICIT_COMMAND"
+    assert proposed["proposal"]["tool"] == "ROOM_SWAP"
+    assert proposed["proposal"]["job_id"] == divider["job"]["id"]
+    assert proposed["proposal"]["parent_digest"] == swap["evidence"]["parent_digest"]
+    assert proposed["proposal"]["preview_child_digest"] == swap["evidence"]["child_digest"]
+    assert proposed["proposal"]["command"] == swap["evidence"]["command"]
+    assert browser["assistant_atomic_sequence"] == "PASS"
+    compound = read(root / "assistant-sequence-proposal.json")["proposal"]
+    sequence = read(root / "assistant-sequence.json")
+    assert compound["tool"] == "EDIT_SEQUENCE" and sequence["status"] == "EDIT_ACCEPTED"
+    assert sequence["job"]["parent_job_id"] == swap["job"]["id"]
+    assert sequence["operation"]["state"] == "COMMITTED"
+    assert sequence["job"]["publication"]["status"] == "PASS"
+    assert sequence["job"]["options"][0]["spatial_snapshot"] == compound["preview_snapshot"]
+    assert sequence["evidence"]["command"] == compound["command"]
+    assert sequence["evidence"]["problem_hash"] == swap["evidence"]["problem_hash"]
+    steps = sequence["evidence"]["steps"]
+    assert len(steps) == 2 and [step["tool"] for step in steps] == ["ROOM_SWAP", "DIVIDER_MOVE"]
+    assert steps[0]["evidence"]["parent_digest"] == swap["evidence"]["child_digest"]
+    assert steps[0]["evidence"]["child_digest"] == steps[1]["evidence"]["parent_digest"]
+    assert steps[1]["evidence"]["child_digest"] == compound["preview_child_digest"]
+    assert all(step["evidence"]["status"] == "GEOMETRY_PASS" for step in steps)
+    assert browser["assistant_joint_goals"] == "PASS"
+    joint_proposal = read(root / "assistant-joint-proposal.json")["proposal"]
+    joint = read(root / "assistant-joint.json")
+    assert joint["status"] == "EDIT_ACCEPTED" and joint["experience_storage"] == "STORED"
+    assert joint["job"]["parent_job_id"] == sequence["job"]["id"]
+    assert joint["job"]["publication"]["status"] == "PASS"
+    assert joint["job"]["options"][0]["spatial_snapshot"] == joint_proposal["preview_snapshot"]
+    assert joint_proposal["intent"]["kind"] == "joint"
+    search = joint_proposal["search"]
+    assert search["attempted"] <= search["trial_limit"] == 48
+    assert len(search["joint_goals"]) == 2
+    # Independent area values come from the published option room schedules.
+    old_areas = {s["role"]: Decimal(s["area_m2"]) for s in sequence["job"]["options"][0]["rooms"]}
+    new_areas = {s["role"]: Decimal(s["area_m2"]) for s in joint["job"]["options"][0]["rooms"]}
+    for goal in search["joint_goals"]:
+        actual = new_areas[goal["role"]] - old_areas[goal["role"]]
+        assert actual == Decimal(goal["actual_delta_m2"])
+        assert abs(actual - Decimal(goal["requested_delta_m2"])) <= Decimal(search["joint_tolerance_m2"])
+
+
+    assert divider["status"] == swap["status"] == "EDIT_ACCEPTED"
+    assert divider["job"]["publication"]["status"] == swap["job"]["publication"]["status"] == "PASS"
+    assert swap["job"]["parent_job_id"] == divider["job"]["id"]
+    before = divider["job"]["options"][0]["spatial_snapshot"]
+    after = swap["job"]["options"][0]["spatial_snapshot"]
+    command = swap["evidence"]["command"]
+    assert before["source_digest"] == command["parent_digest"]
+    assert after["source_digest"] != before["source_digest"]
+    assert after["problem_hash"] == before["problem_hash"]
+    old_spaces = {n["node_id"]: n for n in before["levels"][0]["spaces"]}
+    new_spaces = {n["node_id"]: n for n in after["levels"][0]["spaces"]}
+    a, b = command["first_space_id"], command["second_space_id"]
+    assert old_spaces.keys() == new_spaces.keys()
+    assert new_spaces[a]["polygon"] == old_spaces[b]["polygon"]
+    assert new_spaces[b]["polygon"] == old_spaces[a]["polygon"]
+    assert all(old_spaces[k] == new_spaces[k] for k in old_spaces if k not in {a, b})
+    assert [n for n in before["levels"][0]["physical_elements"] if n["kind"] == "wall"] == [
+        n for n in after["levels"][0]["physical_elements"] if n["kind"] == "wall"
+    ]
     job = read(root / "job.json")
     windows = job["limits"].get("mechanism") == "Windows Job Object"
+    if windows:
+        assert browser["saved_revision_release"] == "PASS"
     cases = ElementTree.parse(root / "api-tests.xml").findall(".//testcase")
     assert len(cases) >= (19 if windows else 22)
     assert all(
@@ -74,17 +146,11 @@ def check(root):
             }
         )
     assert compare_options(models, brief)["three_options_acceptance"] == "PASS"
-    change = ChangeSet.model_validate(read(root / "downloads/changeset.json"))
-    edited = BuildingPlan.model_validate(read(root / "downloads/version-2-model.json"))
-    assert change == ChangeSet.between(models[0], edited)
-    assert list(change.differences) == read(root / "downloads/diff.json")
-    assert change.apply(models[0]) == edited
-    assert job["history"]["parent_version_id"] == models[0].design_version.version_id
-    assert job["history"]["version_id"] == edited.design_version.version_id
-    assert (
-        verify_dxf(edited, root / "downloads/version-2-plan.dxf")["status"]
-        == "DXF_PASS"
-    )
+    assert job["history"]["status"] == "DEFERRED"
+    assert job["result"]["acceptance_demo"] is False
+    assert job["result"]["undo_acceptance"] == "DEFERRED"
+    assert browser["no_implicit_sample_edit"] == "PASS"
+    assert not (root / "downloads/version-2-model.json").exists()
     for filename, status in (
         ("unknown-job.json", "UNKNOWN"),
         ("infeasible-job.json", "INFEASIBLE"),
@@ -132,9 +198,15 @@ def check(root):
         "checks": checks,
         "api_resource_tests_passed": len(cases),
         "api_resource_tests_skipped": 0,
-        "backend_sample_version_diff_view": "PASS",
+        "backend_sample_version_diff_view": "DEFERRED",
+        "no_implicit_sample_edit": "PASS",
         "interactive_edit": "DEFERRED",
         "interactive_undo": "DEFERRED",
+        "physical_divider_edit": "PASS",
+        "room_position_swap": "PASS",
+        "assistant_atomic_sequence": "PASS",
+        "assistant_joint_goals": "PASS",
+        "polygon_projection": "PASS",
         "unknown_infeasible_no_fake_views": "PASS",
         "actual_limits": job["limits"],
         "architecture_quality": "NEEDS_DESIGN_REVIEW",
@@ -148,7 +220,7 @@ def preview(root, report):
     images = [
         ("01-brief.png", "Brief واقعی کاربر"),
         ("02-three-plans.png", "سه پلان واقعی و دانلودها"),
-        ("03-version-diff.png", "نسخه و Diff متصل به Backend"),
+        ("03-version-diff.png", "وضعیت واقعی کنترل و تاریخچه"),
         ("04-invalid-brief.png", "رد Brief نامعتبر"),
         ("05-unknown.png", "UNKNOWN بدون پلان ساختگی"),
         ("06-infeasible.png", "INFEASIBLE بدون پلان ساختگی"),

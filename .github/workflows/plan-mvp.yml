@@ -43,9 +43,9 @@ jobs:
         run: |
           ulimit -t 120
           ulimit -v 4194304
-          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product 2> plan-artifacts/logs/product.stderr | tee plan-artifacts/logs/product.stdout
+          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --acceptance-demo --brief fixtures/plan_mvp/brief.json --output plan-artifacts/product 2> plan-artifacts/logs/product.stderr | tee plan-artifacts/logs/product.stdout
           uv run --extra plan python -c 'import json; r=json.load(open("plan-artifacts/product/run.json")); assert r["status"]=="MVP_PASS"; assert r["accepted_plan_count"]>=1; assert r["three_options_acceptance"]=="PASS"; assert r["undo_acceptance"]=="PASS"'
-          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --brief fixtures/plan_mvp/brief.json --output plan-artifacts/repeat 2> plan-artifacts/logs/repeat.stderr | tee plan-artifacts/logs/repeat.stdout
+          timeout 60s uv run --extra plan python -m building_ai.design.plan_job --acceptance-demo --brief fixtures/plan_mvp/brief.json --output plan-artifacts/repeat 2> plan-artifacts/logs/repeat.stderr | tee plan-artifacts/logs/repeat.stdout
       - name: Prove infeasible input produces no made-up plan
         run: |
           set +e
@@ -66,11 +66,11 @@ jobs:
           ulimit -t 120
           ulimit -v 4194304
           timeout 60s uv run --extra plan python tools/plan_acceptance.py --root plan-artifacts 2> plan-artifacts/logs/acceptance.stderr | tee plan-artifacts/logs/acceptance.stdout
-      - name: PRODUCT-REVIEW-01 spatial report without changing accepted plans
+      - name: Current spatial measurements without reusing historical review
         run: |
           ulimit -t 30
           ulimit -v 4194304
-          timeout 30s uv run --extra plan python tools/product_review.py --product plan-artifacts/product --output plan-artifacts/product-review 2> plan-artifacts/logs/product-review.stderr | tee plan-artifacts/logs/product-review.stdout
+          timeout 30s uv run --extra plan python tools/product_review.py --current --product plan-artifacts/product --output plan-artifacts/product-review 2> >(tee plan-artifacts/logs/product-review.stderr >&2) | tee plan-artifacts/logs/product-review.stdout
       - name: Downloadable visual architecture review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

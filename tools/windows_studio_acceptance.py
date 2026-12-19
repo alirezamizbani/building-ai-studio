@@ -38,6 +38,15 @@ def run(command, name, wall=180):
     try:
         code = process.wait(timeout=wall)
         usage = process.usage()
+        if code != 0 and name == "api-tests":
+            report = EVIDENCE / "api-tests.xml"
+            if report.is_file():
+                for case in ElementTree.parse(report).findall(".//testcase"):
+                    failure = case.find("failure")
+                    if failure is None:
+                        failure = case.find("error")
+                    if failure is not None:
+                        print(f"{case.attrib['name']}: {failure.get('message', '')[:800]}", flush=True)
         assert code == 0, f"{name} failed ({code}); inspect {name}.stdout/stderr"
         return usage
     finally:
@@ -103,8 +112,10 @@ def main():
         "model": junit("model-tests.xml", 38),
     }
     os.environ["PLAN_STUDIO_URL"] = "http://127.0.0.1:8765"
+    os.environ["STUDIO_REQUIRE_REVISION_STORE"] = "1"
     server = start(
-        [py, "-m", "gateway.dxf_web_app", "--plan-studio", "--port", "8765"], "server"
+        [py, "-m", "gateway.dxf_web_app", "--plan-studio", "--port", "8765",
+         "--project-store", str(EVIDENCE / "revision-store.sqlite3")], "server"
     )
     try:
         for _ in range(50):

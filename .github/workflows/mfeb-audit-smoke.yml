@@ -1,0 +1,75 @@
+name: MFEB independent audit smoke
+on:
+  pull_request:
+    paths:
+      - 'tools/mfeb_audit/**'
+      - '.github/workflows/mfeb-audit-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mfeb-unofficial-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dev-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: main
+            sha: d3dec60599a558304c089347352204d129c878fd
+          - label: PR61
+            sha: 88aa7138628604e1c7469ceba1b2be21c5bc2170
+          - label: PR64
+            sha: 855c735f0dbe182b358b4c23851c86e4dfdf620b
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          path: .audit-product
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Locked environment for exact product revision
+        working-directory: .audit-product
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+      - name: Self-test then development fixtures (never H25)
+        id: baseline
+        run: |
+          .audit-product/.venv/bin/python tools/mfeb_audit/run_baseline.py --source .audit-product --label '${{ matrix.label }}' --output audit-evidence
+      - name: Real PR64 HTTP upload, generate and downloaded file audit
+        if: steps.baseline.outcome == 'success' && matrix.label == 'PR64'
+        working-directory: .audit-product
+        run: |
+          .venv/bin/python ../tools/mfeb_audit/api_probe.py --source . --output ../audit-evidence/api
+      - name: Scoped injected R1 witness (not natural repair rate)
+        if: steps.baseline.outcome == 'success' && matrix.label == 'PR64'
+        working-directory: .audit-product
+        run: |
+          .venv/bin/python ../tools/mfeb_audit/repair_probe.py --source . --baseline ../audit-evidence --output ../audit-evidence/repair
+      - name: Capability matrix and artifact hashes
+        if: always() && steps.baseline.outcome != 'skipped'
+        run: |
+          if test -f audit-evidence/DEV-RESULTS.json; then
+            .audit-product/.venv/bin/python tools/mfeb_audit/capability_matrix.py --source .audit-product --output audit-evidence
+          fi
+      - name: Keep raw traces, models and reports even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: MFEB-UNOFFICIAL-${{ matrix.label }}-${{ github.run_id }}
+          path: audit-evidence/
+          retention-days: 7
+          if-no-files-found: warn
