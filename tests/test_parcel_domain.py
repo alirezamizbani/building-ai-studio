@@ -5,20 +5,20 @@ from pathlib import Path
 
 import pytest
 
-from building_ai.building_model.plan import BuildingPlan
-from building_ai.design.parcel_search import footprint_rows
-from building_ai.design.plan_job import run_job
-from building_ai.drawing.parcel_domain import polygon_binding
-from building_ai.exporters.plan_files import render_source_frame_dxf, shape
-from gateway.plan_publication import check_plan_publication
-from gateway.plan_service import validate
+def test_sloping_parcel_end_to_end(tmp_path, monkeypatch):
+    pytest.importorskip("ortools", reason="Planner acceptance requires --extra plan")
+    pytest.importorskip("shapely")
+    ezdxf = pytest.importorskip("ezdxf")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
 
-pytest.importorskip("ortools")
-pytest.importorskip("shapely")
-ezdxf = pytest.importorskip("ezdxf")
+    from building_ai.building_model.plan import BuildingPlan
+    from building_ai.design.parcel_search import footprint_rows
+    from building_ai.design.plan_job import run_job
+    from building_ai.drawing.parcel_domain import polygon_binding
+    from building_ai.exporters.plan_files import render_source_frame_dxf, shape
+    from gateway.plan_publication import check_plan_publication
+    from gateway.plan_service import validate
 
-
-def test_sloping_parcel_end_to_end(tmp_path):
     # Synthetic CAD parcel; no private project coordinates.
     ring = [[str(x), str(y)] for x, y in [(100, 200), (120, 200.04),
         (120, 210), (114, 214), (106, 214), (100, 210)]]
