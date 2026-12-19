@@ -74,7 +74,7 @@ def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False
                 raise ValueError("Invalid raw boundary vertices")
             points = [(xy[n][1], xy[n + 1][1]) for n in range(0, 2 * count, 2)]
             layer = one(poly, 8, "0")
-        elif not records and len(line_records) == 4:
+        elif not records and (3 <= len(line_records) <= 128 if interior else len(line_records) == 4):
             edges = []
             layers = set()
             for line in line_records:
@@ -92,18 +92,35 @@ def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False
                 raise ValueError("Boundary lines have different layers")
             layer = layers.pop()
             corners = {point for edge in edges for point in edge}
-            if len(corners) != 4:
-                raise ValueError("Boundary lines do not form four corners")
-            x0, x1 = min(p[0] for p in corners), max(p[0] for p in corners)
-            y0, y1 = min(p[1] for p in corners), max(p[1] for p in corners)
-            points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-            if {frozenset(edge) for edge in edges} != {frozenset(edge) for edge in pairwise(points + points[:1])}:
-                raise ValueError("Boundary lines do not form a closed rectangle")
+            if interior:
+                # Independent raw-tag walk: consume every edge exactly once.
+                # A branch, isolated cycle, duplicate or gap cannot pass.
+                first, current = edges[0]
+                pending = edges[1:]
+                points = [first]
+                while current != first:
+                    if current in points:
+                        raise ValueError("Boundary line cycle revisits a vertex")
+                    points.append(current)
+                    onward = [(i, b if a == current else a)
+                              for i, (a, b) in enumerate(pending) if current in (a, b)]
+                    if len(onward) != 1:
+                        raise ValueError("Boundary lines do not form one exact closed cycle")
+                    i, current = onward[0]
+                    pending.pop(i)
+                if pending or len(points) != len(edges) or len(corners) != len(points):
+                    raise ValueError("Boundary lines do not form one exact closed cycle")
+            else:
+                if len(corners) != 4:
+                    raise ValueError("Boundary lines do not form four corners")
+                x0, x1 = min(p[0] for p in corners), max(p[0] for p in corners)
+                y0, y1 = min(p[1] for p in corners), max(p[1] for p in corners)
+                points = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+                if {frozenset(edge) for edge in edges} != {frozenset(edge) for edge in pairwise(points + points[:1])}:
+                    raise ValueError("Boundary lines do not form a closed rectangle")
         else:
             raise ValueError("Source boundary is not unambiguous")
         if interior:
-            if len(records) != 1:
-                raise ValueError("Interior envelope requires a single closed planar polyline")
             from shapely.geometry import Polygon, box
 
             scale = UNIT_SCALES[effective]

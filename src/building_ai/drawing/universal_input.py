@@ -171,7 +171,7 @@ def _proposal(rectangle, unit):
 
 
 def _interior_proposal(analysis, unit):
-    """Bounded conservative rectangle inside one unambiguous straight parcel.
+    """Bounded conservative rectangle inside one unambiguous straight parcel (polyline or exact line cycle).
 
     Search on a metric lattice, not the parcel bounding box. The raw-tag
     witness separately verifies containment. No change to source vertices.
@@ -179,17 +179,45 @@ def _interior_proposal(analysis, unit):
     if unit not in UNIT_SCALES or _rectangle(analysis) is not None:
         return None
     shapes = analysis.get("polylines", [])
-    if len(shapes) != 1:
-        return None
-    shape = shapes[0]
-    vertices = shape.get("vertices", [])
-    if not shape.get("closed") or not shape.get("previewable") or not 3 <= len(vertices) <= 128:
+    if len(shapes) == 1:
+        shape = shapes[0]
+        vertices = shape.get("vertices", [])
+        if not shape.get("closed") or not shape.get("previewable") or not 3 <= len(vertices) <= 128:
+            return None
+        points = [(Decimal(str(x)), Decimal(str(y))) for x, y in vertices]
+        layer = shape["layer"]
+    elif not shapes and 3 <= analysis.get("modelspace_entity_count", 0) == analysis.get("line_count") <= 128:
+        lines = analysis["lines"]
+        layers = {line["layer"] for line in lines}
+        if len(layers) != 1 or any(p[2] != 0 for line in lines for p in (line["start"], line["end"])):
+            return None
+        # Exact endpoints only: never close gaps or join unrelated linework.
+        graph = {}
+        for line in lines:
+            a, b = [tuple(Decimal(str(v)) for v in p[:2]) for p in (line["start"], line["end"])]
+            if a == b or b in graph.get(a, set()):
+                return None
+            graph.setdefault(a, set()).add(b)
+            graph.setdefault(b, set()).add(a)
+        if len(graph) != len(lines) or any(len(neighbors) != 2 for neighbors in graph.values()):
+            return None
+        start = min(graph)
+        points = [start]
+        previous, current = start, min(graph[start])
+        while current != start:
+            if current in points:
+                return None
+            points.append(current)
+            previous, current = current, next(iter(graph[current] - {previous}))
+        if len(points) != len(graph):
+            return None
+        layer = layers.pop()
+    else:
         return None
     try:
         from shapely.geometry import Polygon, box
     except ImportError:
         return None  # optional plan dependency; preview remains available
-    points = [(Decimal(str(x)), Decimal(str(y))) for x, y in vertices]
     scale = UNIT_SCALES[unit]
     origin = tuple(min(p[i] for p in points) for i in (0, 1))
     local = [tuple((p[i] - origin[i]) * scale for i in (0, 1)) for p in points]
@@ -227,7 +255,7 @@ def _interior_proposal(analysis, unit):
     raw_origin = (origin[0] + x / scale, origin[1] + y / scale)
     return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
             "origin_raw": list(map(str, raw_origin)), "scale_to_m": str(scale),
-            "layer": shape["layer"], "orientation": "NORTH_POSITIVE_Y"}
+            "layer": layer, "orientation": "NORTH_POSITIVE_Y"}
 
 
 def _solver_eligible(candidate):
@@ -272,7 +300,8 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
             # Let the user resolve incorrect/missing CAD metadata without touching
             # coordinates. Each displayed option is independently read from raw tags.
             options = []
-            if rectangle is not None or len(analysis.get("polylines", [])) == 1:
+            if rectangle is not None or len(analysis.get("polylines", [])) == 1 or (
+                    3 <= analysis.get("modelspace_entity_count", 0) == analysis.get("line_count") <= 128):
                 for unit in UNIT_SCALES:
                     proposal = _proposal(rectangle, unit) if rectangle is not None else _interior_proposal(analysis, unit)
                     check = inspect_scale_witness(decoded, proposal, unit_override=unit, interior=rectangle is None)

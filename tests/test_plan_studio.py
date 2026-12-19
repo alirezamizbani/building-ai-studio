@@ -1676,7 +1676,8 @@ def test_compound_search_backtracks_when_first_branch_is_blocked(monkeypatch):
 
 
 
-def test_chamfered_site_interior_envelope_and_native_export(server):
+@pytest.mark.parametrize("line_cycle", [False, True])
+def test_chamfered_site_interior_envelope_and_native_export(server, line_cycle):
     import io
 
     import ezdxf
@@ -1686,7 +1687,11 @@ def test_chamfered_site_interior_envelope_and_native_export(server):
               (108000, 209000), (102000, 209000), (100000, 208000)]
     drawing = ezdxf.new()
     drawing.units = 4
-    drawing.modelspace().add_lwpolyline(points, close=True)
+    if line_cycle:
+        for a, b in zip(points, points[1:] + points[:1], strict=True):
+            drawing.modelspace().add_line(a, b)
+    else:
+        drawing.modelspace().add_lwpolyline(points, close=True)
     stream = io.StringIO()
     drawing.write(stream)
     h = headers(server)
@@ -1720,3 +1725,9 @@ def test_chamfered_site_interior_envelope_and_native_export(server):
     actual = Polygon(site.get_points("xy"))
     assert Polygon(points).covers(actual)
     assert actual.area == 80_000_000
+    if line_cycle:
+        drawing.modelspace().delete_entity(list(drawing.modelspace())[-1])
+        stream = io.StringIO()
+        drawing.write(stream)
+        status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+        assert status == 200 and json.loads(raw)["site_candidate"] is None
