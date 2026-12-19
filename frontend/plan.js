@@ -25,6 +25,7 @@ document.addEventListener("studio:archive-status",event=>{archiveStatus=event.de
 let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[],pendingToolApply=null;
 function updateGenerate(){
  document.body.classList.toggle("site-bound",siteMode==="bound");
+ document.body.classList.toggle("limited-site",siteMode==="pending"&&currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY");
  document.body.classList.toggle("auto-site",siteMode==="bound"&&Boolean(currentInput?.site_candidate?.suggested_entry_m));
  $("width").max=$("length").max=String(designCap());
  const entry=Number($("entry").value),width=Number($("width").value),half=Number(template?.entry_clear_width_m||1)/2;
@@ -43,7 +44,7 @@ function updateGenerate(){
  $("apply-unit").disabled=polling||resumePending||uploadBusy||!$("site-unit").value;
  $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
- $("generate").title=polygonMode()?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
+ $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
  $("generate").textContent=siteMode==="bound"?"تولید پلان":"تولید پلان آزمایشی";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?(entryOK?"طراحی روی محدوده تأییدشده انجام می‌شود.":`محل ورودی را روی ضلع پایین، حداقل ${margin.toFixed(2)} متر از گوشه‌ها مشخص کنید.`):"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
@@ -552,6 +553,9 @@ document.addEventListener("studio-input",event=>{
  const raw=event.detail;
  const report=raw.polygon_candidate?{...raw,site_candidate:raw.polygon_candidate,
  evidence:{...raw.evidence,site_scale_witness:raw.polygon_site_witness}}:raw;
+ if(simpleView()&&report.site_candidate?.site_ref&&report.evidence?.site_scale_witness?.scope!=="INTERIOR_RECTANGLE_ONLY"&&!report.site_candidate.suggested_entry_m&&Number(report.site_candidate.width_m)<=20&&Number(report.site_candidate.length_m)<=20){
+  report.site_candidate={...report.site_candidate,suggested_entry_m:String(Math.round(Number(report.site_candidate.width_m)*5)/10),suggested_entry_y_m:"0"};
+ }
  currentInput=report;sourceReport=report;
  $("input-technical").hidden=false;
  const source=report.source;
@@ -568,6 +572,7 @@ document.addEventListener("studio-input",event=>{
  if(report.dxf_outputs&&!report.site_candidate?.site_ref){
   $("input-confirmation").textContent=report.evidence?.site_unit_options?.length?"واحد واقعی نقشه را انتخاب کنید تا ابعاد زمین همان فایل محاسبه شود.":"مرز بسته یا محدوده مستطیلی قابل طراحی داخل زمین پیدا نشد. واحد واقعی یا مرز فایل را بررسی کنید.";
  }
+ if(report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")$("input-confirmation").textContent="این شکل هنوز در موتور کامل زمین پشتیبانی نمی‌شود. محدوده مستطیلی آزمایشی فقط در تنظیمات پیشرفته قابل انتخاب است.";
  renderInputChecks(report);renderDocument(report);switchView("source");admitSimpleSite();
 });
 $("apply-input").addEventListener("click",()=>{
@@ -813,7 +818,7 @@ function currentDraft(){
  draft.entry_center.x=$("entry").value;draft.solve_seconds_per_family=Number($("budget").value);
  draft.layout_strategy=polygonMode()&&siteRef?"POLYGON_SEARCH":$("layout-strategy").value;
  if(polygonMode()&&siteRef)draft.entry_center.y=currentInput.site_candidate.suggested_entry_y_m;
- if(polygonMode()&&siteRef)draft.assumptions=[...new Set([...draft.assumptions,"South entrance proposed at confirmed parcel edge; adjustable by user."])];
+ if(currentInput?.site_candidate?.suggested_entry_m&&siteRef)draft.assumptions=[...new Set([...draft.assumptions,"South entrance proposed at confirmed parcel edge; adjustable by user."])];
  for(const rule of draft.spaces)for(const field of fields)rule[field]=$(`${rule.role}-${field}`).value;
  return draft;
 }
@@ -1017,8 +1022,8 @@ function syncProgramSite(){
  if(key!==programSourceKey){programSourceKey=key;markProgramStale();}
  const bound=siteMode==="bound";
  $("program-site").readOnly=bound;
- if(bound)$("program-site").value=String(Math.round(Number($("width").value)*Number($("length").value)*100)/100);
- $("program-source").textContent=bound?(currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY"?"محدوده داخلی فقط برای پلان یک‌طبقه است؛ مطالعه ظرفیت کل قطعه غیرفعال است.":"مساحت از مرز تأییدشده فایل گرفته شده و قفل است."):siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
+ if(bound)$("program-site").value=String(polygonMode()?Number(currentInput.evidence.site_scale_witness.parcel_area_m2).toFixed(2):Math.round(Number($("width").value)*Number($("length").value)*100)/100);
+ $("program-source").textContent=bound?(["INTERIOR_RECTANGLE_ONLY","POLYGON_DOMAIN"].includes(currentInput?.evidence?.site_scale_witness?.scope)?"محدوده فقط برای پلان یک‌طبقه است؛ مطالعه ظرفیت کل قطعه غیرفعال است.":"مساحت از مرز تأییدشده فایل گرفته شده و قفل است."):siteMode==="pending"?"ابتدا مرز فایل را تأیید کنید یا طراحی مستقل را صریحاً انتخاب کنید.":"مساحت زمین را دستی وارد کنید.";
  $("program-run").disabled=!csrf||polling||resumePending||programBusy||uploadBusy||siteMode==="pending"||["INTERIOR_RECTANGLE_ONLY","POLYGON_DOMAIN"].includes(currentInput?.evidence?.site_scale_witness?.scope);
  $("zoning-run").disabled=$("program-run").disabled||!programStudy;
  $("child-run").disabled=$("program-run").disabled||!zoningStudyRef||!zoningResult||!$("child-parent").value;

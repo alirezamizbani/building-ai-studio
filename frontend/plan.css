@@ -162,3 +162,5 @@
 .simple-view #input-evidence:has(#unit-calibration[open]) .source-summary>strong,
 .simple-view #unit-calibration[open]>summary{display:none!important}
 .simple-view.auto-site #input-evidence,.simple-view.auto-site #entry-control{display:none!important}
+
+.simple-view.limited-site #apply-input{display:none!important}

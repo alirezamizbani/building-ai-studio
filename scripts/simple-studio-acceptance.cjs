@@ -61,10 +61,10 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.ok(extent.every(n=>n>0));
   assert.equal(await page.locator("#input-review-details").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#design-controls").isVisible(),false);
-  await page.locator("#apply-input").click();
-  assert.equal(await page.locator("#entry").isVisible(),true);
-  await page.locator("#entry").fill("5");
   await page.locator("#generate:not([disabled])").waitFor();
+  assert.equal(await page.locator("#entry").isVisible(),false);
+  assert.equal(await page.locator("#input-evidence").isVisible(),false);
+  assert.equal(await page.locator("#entry").inputValue(),"5");
   const placement=await page.locator("#drawing-surface").evaluate(el=>{
    const box=el.getBoundingClientRect();
    return {top:box.top+window.scrollY,height:box.height,vh:innerHeight};
@@ -98,3 +98,4 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   console.log("SIMPLE_SITE_PASS");
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});
+

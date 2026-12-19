@@ -1760,6 +1760,24 @@ def test_chamfered_site_interior_envelope_and_native_export(server, line_cycle):
     assert len(doc.modelspace().query('ARC[layer=="DOOR_SYMBOLS"]')) >= 1
     for room in doc.modelspace().query('LWPOLYLINE[layer=="ROOMS"]'):
         assert Polygon(points).covers(Polygon(room.get_points("xy")))
+    candidate = report["polygon_candidate"]
+    assert report["polygon_site_witness"]["scope"] == "POLYGON_DOMAIN"
+    draft["site_ref"] = candidate["site_ref"]
+    draft["layout_strategy"] = "POLYGON_SEARCH"
+    draft["project"]["site"].update(width_m=candidate["width_m"], length_m=candidate["length_m"])
+    draft["entry_center"] = {"x": candidate["suggested_entry_m"], "y": candidate["suggested_entry_y_m"]}
+    status, start = submit(server, draft)
+    assert status == 202
+    polygon_job = terminal(server, start["id"])
+    assert polygon_job["publication"]["status"] == "PASS"
+    assert polygon_job["options"]
+    assert polygon_job["site_scale_witness"]["scope"] == "POLYGON_DOMAIN"
+    option = polygon_job["options"][0]["option"]
+    status, _, cad = request(server, "GET", f"/plan/jobs/{polygon_job['id']}/files/option-{option}/plan-source-xy.dxf")
+    assert status == 200
+    doc = ezdxf.read(io.StringIO(cad.decode("utf-8")))
+    (site,) = doc.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert Polygon(site.get_points("xy")).equals(Polygon(points))
     if line_cycle:
         drawing.modelspace().delete_entity(list(drawing.modelspace())[-1])
         stream = io.StringIO()
