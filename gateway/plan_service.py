@@ -137,6 +137,7 @@ class PlanService:
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
         self.jobs = {}
+        self.learned_jobs = {}
         self.tool_proposals = {}
         self.site_refs = {}
         self.program_studies = {}
@@ -340,7 +341,7 @@ class PlanService:
                     return outcome
                 if record["state"] != "PROPOSED" or record["expires"] <= time.monotonic():
                     raise PlanError(409, "پیشنهاد منقضی یا در حال اجرا است.")
-                if len(self.jobs) >= MAX_JOBS:
+                if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                     raise PlanError(429, "ظرفیت نشست پر است؛ ابتدا یک اجرای ذخیره‌شده را آزاد کنید.")
                 proposal = record["proposal"]
                 record["state"] = "EXECUTING"
@@ -409,7 +410,7 @@ class PlanService:
             if data["option"] not in {o["option"] for o in parent_job["options"]}:
                 raise PlanError(400, "گزینه والد معتبر نیست.")
             with self.lock:
-                if len(self.jobs) >= MAX_JOBS:
+                if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                     raise PlanError(429, "سقف اجرای نشست پر شده است؛ یک نسخه ذخیره‌شده غیرفعال را از تاریخچه آزاد کنید.")
             base = self.root / parent_job["id"] / "product"
             try:
@@ -532,7 +533,7 @@ class PlanService:
                         del self.tool_proposals[key]
                 shutil.rmtree(tombstone, ignore_errors=True)
                 return {"status": "RELEASED", "job_id": ident, "archive_id": saved["id"],
-                        "live_jobs": len(self.jobs), "capacity": MAX_JOBS}
+                        "live_jobs": len(self.jobs) + len(self.learned_jobs), "capacity": MAX_JOBS}
 
     @study_errors
     def restore_plan(self, data):
@@ -562,7 +563,7 @@ class PlanService:
                     ident = job["id"]
                     existing = self.jobs.get(ident)
                     if existing is None:
-                        if len(self.jobs) >= MAX_JOBS:
+                        if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                             raise PlanError(429, "سقف اجرای نشست پر شده؛ یک نسخه ذخیره‌شده غیرفعال را آزاد کنید.")
                         destination = self.root / ident
                         if destination.exists():
@@ -791,7 +792,7 @@ class PlanService:
                 raise PlanError(
                     409, "یک Job در حال اجراست؛ پس از پایان دوباره تلاش کنید."
                 )
-            if len(self.jobs) >= MAX_JOBS:
+            if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                 raise PlanError(
                     429,
                     "سقف ۸ Job این نشست پر شده؛ خروجی‌ها را دانلود و برنامه را دوباره اجرا کنید.",
@@ -1024,7 +1025,7 @@ class PlanService:
             job = self.get(ident)
             if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
                 raise PlanError(409, "خروجی Job هنوز آماده نیست.")
-            if derived := re.fullmatch(r"(option-[1-6])/(plan-share\.svg|plan-source-xy\.dxf)", name):
+            if derived := re.fullmatch(r"(option-[1-6])/(plan-share\.svg|plan-cad\.svg|plan-source-xy\.dxf)", name):
                 folder, artifact = derived.groups()
                 canonical = "plan.svg" if artifact.endswith(".svg") else "plan.dxf"
                 option = next((o for o in job["options"]
@@ -1041,6 +1042,10 @@ class PlanService:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.") from error
                 if model.digest() != option["spatial_snapshot"]["source_digest"]:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.")
+                if artifact == "plan-cad.svg":
+                    from building_ai.exporters.cad_preview import render_cad_preview
+
+                    return render_cad_preview(model), "image/svg+xml"
                 if canonical == "plan.svg":
                     return render_share_svg(model), "image/svg+xml"
                 witness = job.get("site_scale_witness")

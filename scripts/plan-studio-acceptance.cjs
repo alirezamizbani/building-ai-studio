@@ -231,7 +231,7 @@ async function residentialSiteScope(browser) {
   assert.deepEqual(await page.locator("#decision-counts dd").allTextContents(),["3","0","0","0"]);
   assert.equal(await page.locator("#strategy-attempts [data-action=VERIFY_EXPORT][data-verdict=PASS]").count(),3);
   await page.locator('[data-focus-option="2"]').click();
-  assert.equal(await page.locator('#focused-image').getAttribute('src'),'/plan/jobs/'+start.id+'/files/option-2/plan.svg');
+  assert.equal(await page.locator('#focused-image').getAttribute('src'),'/plan/jobs/'+start.id+'/files/option-2/plan-cad.svg');
   assert.equal(await page.locator('#view-plan').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator("#site-overlay-toggle").isVisible(),false);
   await page.locator('#view-source').click();
@@ -518,7 +518,7 @@ async function residentialSiteScope(browser) {
    assert.equal(published.evidence.steps.length,2);
    assert.equal(published.evidence.steps[0].evidence.child_digest,published.evidence.steps[1].evidence.parent_digest);
    await page.locator("#focused-image").waitFor({state:"visible"});
-   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan.svg`,published.job.id);
+   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan-cad.svg`,published.job.id);
    assert.equal(await page.locator("#tool-preview-overlay").isVisible(),false);
    await fs.writeFile(path.join(out,"assistant-sequence-proposal.json"),JSON.stringify(compound,null,2));
    await fs.writeFile(path.join(out,"assistant-sequence.json"),JSON.stringify(published,null,2));
@@ -567,7 +567,7 @@ async function residentialSiteScope(browser) {
    assert.equal(joint.experience_storage,"STORED");
    assert.equal(joint.job.parent_job_id,published.job.id);
    assert.deepEqual(joint.job.options[0].spatial_snapshot,jointProposal.proposal.preview_snapshot);
-   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan.svg`,joint.job.id);
+   await page.waitForFunction(id=>document.getElementById("focused-image").getAttribute("src")===`/plan/jobs/${id}/files/option-1/plan-cad.svg`,joint.job.id);
    await fs.writeFile(path.join(out,"assistant-joint-proposal.json"),JSON.stringify(jointProposal,null,2));
    await fs.writeFile(path.join(out,"assistant-joint.json"),JSON.stringify(joint,null,2));
    jointCheck="PASS";
@@ -611,7 +611,7 @@ async function residentialSiteScope(browser) {
   assert.match(await northNote.textContent(),/شمال جغرافیایی تأیید نشده است.*فقط محور محلی \+Y و −Y/);
   assert.equal(await page.locator("#site-overlay-note").isVisible(),false);
   const planPath=`/plan/jobs/${boundJob.id}/files/option-${boundJob.options[0].option}/plan.svg`;
-  assert.equal(await page.locator("#focused-image").getAttribute("src"),planPath);
+  assert.equal(await page.locator("#focused-image").getAttribute("src"),planPath.replace(/plan\.svg$/,"plan-cad.svg"));
   assert.equal(await page.locator("#focused-image").getAttribute("aria-describedby"),"plan-orientation-note");
   const sharePath=planPath.replace(/plan\.svg$/,"plan-share.svg");
   const boundSvg=page.locator('#plan-cards a[href="'+sharePath+'"]');

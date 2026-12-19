@@ -164,3 +164,20 @@
 .simple-view.auto-site #input-evidence,.simple-view.auto-site #entry-control{display:none!important}
 
 .simple-view.limited-site #apply-input{display:none!important}
+
+/* CAD workspace: all overlays share the site frame, no opaque raster sheet. */
+#focused-image{background:transparent}
+#plan-viewport{background:#14222d;display:block}
+#plan-layer{margin-inline:auto}
+#plan-grid{opacity:.55}
+.simple-view #space-overlay,.simple-view #tool-preview-overlay,.simple-view #site-overlay,
+.simple-view #revision-status,.simple-view #plan-orientation-note,.simple-view #focused-title{display:none!important}
+.simple-view #plan-cards .plan-card img{display:none}
+.simple-view #plan-cards{display:flex;flex-wrap:wrap;gap:.45rem}
+.simple-view #plan-cards .plan-card{flex:1;min-width:180px;padding:.45rem}
+.simple-view .drawing-surface{padding:.35rem}
+
+#learned-status{font-size:.82rem;color:var(--muted);margin:.35rem 0}
+#learned-status:empty{display:none!important}
+#learned-downloads:not([hidden]){display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+#learned-downloads a{padding:.55rem;border:1px solid var(--accent);border-radius:4px}

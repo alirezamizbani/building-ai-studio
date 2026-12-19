@@ -6,7 +6,7 @@ $("workspace-view").addEventListener("click",()=>{
  const simple=document.body.classList.toggle("simple-view");
  $("workspace-view").setAttribute("aria-pressed",String(!simple));
  $("workspace-view").textContent=simple?"تنظیمات پیشرفته":"نمای ساده";
- if(!simple)$("assistant-panel").open=true;requestAnimationFrame(refreshMetricGrid);
+ if(!simple)$("assistant-panel").open=true;updateGenerate();requestAnimationFrame(refreshMetricGrid);
 });
 $("nav-constraints").addEventListener("click",()=>{
  if(simpleView()&&!programMode)$("workspace-view").click();
@@ -14,6 +14,8 @@ $("nav-constraints").addEventListener("click",()=>{
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
 let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
 let currentInput=null;
+let learnedConfigured=false, learnedJob=null, learnedRunning=false;
+const useLearned=()=>learnedConfigured&&simpleView()&&siteMode==="bound";
 const polygonMode=()=>currentInput?.evidence?.site_scale_witness?.scope==="POLYGON_DOMAIN";
 const designCap=()=>polygonMode()?30:20;
 let dwgReaderAvailable=false;
@@ -45,7 +47,8 @@ function updateGenerate(){
  $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
- $("generate").textContent=siteMode==="bound"?"تولید پلان":"تولید پلان آزمایشی";
+ $("generate").textContent=useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
+ $("learned-status").textContent=siteMode==="bound"?(useLearned()?"مدل Flow Matching · دو خواب، یک حمام، یک بالکن؛ پیشنهاد آزمایشی":learnedConfigured?"موتور هندسی؛ برای مدل آموزشی به نمای ساده بروید.":"مدل آموزش‌دیده نصب نیست؛ گزینه فعلی فقط موتور هندسی است."):"";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?(entryOK?"طراحی روی محدوده تأییدشده انجام می‌شود.":`محل ورودی را روی ضلع پایین، حداقل ${margin.toFixed(2)} متر از گوشه‌ها مشخص کنید.`):"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
  $("entry-control").hidden=programMode||siteMode==="pending";
@@ -63,7 +66,7 @@ async function api(path, options={}) {
 }
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ clearElementSelection();$("publication-status").textContent=""; resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ learnedJob=null;$("learned-downloads").replaceChildren();$("learned-downloads").hidden=true;clearElementSelection();$("publication-status").textContent=""; resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;canvasFrame=null;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function markStage(stage){for(const node of $("design-progress").children){if(node.dataset.stage===stage)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}}
 function draftSignature(){return JSON.stringify({brief:currentDraft(),siteMode,inputRevision});}
 function resultContext(){
@@ -98,10 +101,10 @@ function show(job){
  renderStrategy(job);resultAvailable=true;resultContext();
  if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
  $("plan-results").hidden=false;
- $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
+ $("acceptance-note").textContent=`${job.options.length} طرح هندسی آزمایشی؛ کیفیت معماری و نورگیری هنوز تأیید نشده‌اند.`;
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
-  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);const select=text("button","نمایش در محیط مرکزی");select.type="button";select.dataset.focusOption=option.option;select.setAttribute("aria-pressed","false");select.addEventListener("click",()=>focusOption(job,option));card.append(select);
+  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan-cad.svg`);card.append(img);const select=text("button","نمایش در محیط مرکزی");select.type="button";select.dataset.focusOption=option.option;select.setAttribute("aria-pressed","false");select.addEventListener("click",()=>focusOption(job,option));card.append(select);
   renderQuality(card,job,option);
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
@@ -158,6 +161,7 @@ function invalidBrief(){
 }
 $("plan-form").addEventListener("submit",async event=>{
  event.preventDefault();if(polling||resumePending||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>designCap()||Number($("length").value)>designCap())return;
+ if(useLearned()){await runLearned();return;}
  const invalid=invalidBrief();
  if(invalid){clearResults();$("job-status").textContent="INPUT_ERROR";$("job-error").textContent=invalid.message;$("form-validation").textContent=invalid.message;if(simpleView()&&$("design-controls").contains(invalid.input))$("workspace-view").click();invalid.input.focus();return;}
  $("form-validation").textContent="";
@@ -171,7 +175,7 @@ $("plan-form").addEventListener("submit",async event=>{
 });
 (async()=>{
  try{
-  const [session,data]=await Promise.all([api("/session"),api("/plan/brief")]);csrf=session.csrf;template=data.brief;
+  const [session,data,ml]=await Promise.all([api("/session"),api("/plan/brief"),api("/plan/learned/status").catch(()=>({status:"NOT_CONFIGURED"}))]);csrf=session.csrf;template=data.brief;learnedConfigured=ml.status==="CONFIGURED";
   $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;$("layout-strategy").value=template.layout_strategy||"BASELINE";
   for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min=field==="max_aspect"?"1":"0.001";if(field==="max_aspect")input.max="10";else if(field==="max_area_m2")input.max="400";td.dataset.label=fieldLabels[field];input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
   for(const assumption of template.assumptions)$("assumptions").append(text("li",assumption));
@@ -179,7 +183,7 @@ $("plan-form").addEventListener("submit",async event=>{
  }catch(error){$("job-status").textContent="UNAVAILABLE";$("job-error").textContent=error.message;}
 })();
 
-let zoom=1, panX=0, panY=0, drag=null, selectedPlan=false, activeView="source", sourceReport=null;
+let zoom=1, panX=0, panY=0, drag=null, selectedPlan=false, activeView="source", sourceReport=null, canvasFrame=null;
 const inputView=$("preview"), focusView=$("focused-image");
 function refreshCanvas(){
  const hasInput=activeView==="source"&&!$("results").hidden&&inputView.childElementCount>0, hasPlan=activeView==="plan"&&selectedPlan;
@@ -188,7 +192,11 @@ function refreshCanvas(){
  for(const id of ["zoom-in","zoom-out","zoom-fit"])$(id).disabled=!(hasInput||hasPlan);
  const w=800/zoom,h=440/zoom;
  inputView.setAttribute("viewBox",`${400-w/2+panX} ${220-h/2+panY} ${w} ${h}`);
- $("plan-layer").style.width=`${zoom*100}%`;
+ const viewport=$("plan-viewport");
+ const ratio=canvasFrame?(canvasFrame.w+1.4)/(canvasFrame.h+2.1):1.4;
+ const available=viewport.clientWidth||$("drawing-surface").clientWidth||800;
+ const fit=Math.min(available,Math.max(240,Math.min(innerHeight*.52,680))*ratio);
+ $("plan-layer").style.width=`${Math.max(1,fit)*zoom}px`;
  $("zoom-label").textContent=Math.round(zoom*100)+"%";
  refreshMetricGrid();
 }
@@ -272,12 +280,11 @@ function paintGrid(svg,id,ppm,anchor,view){
  const d=`M 0 0 H ${visiblePitch} M 0 0 V ${visiblePitch} M 0 ${visiblePitch} H ${visiblePitch} M ${visiblePitch} 0 V ${visiblePitch}`;
  // Paired dark/light strokes give contrast on light, dark and colored rooms.
  // Both widths are expressed in world units derived from CSS pixels.
- pattern.append(gridElement("path",{d,fill:"none",stroke:"#16242c","stroke-opacity":".82","stroke-width":2.4/px}));
- pattern.append(gridElement("path",{d,fill:"none",stroke:"#dceef2","stroke-opacity":".85","stroke-width":.9/px}));
+ pattern.append(gridElement("path",{d,fill:"none",stroke:"#16242c","stroke-opacity":".30","stroke-width":1/px}));
+ pattern.append(gridElement("path",{d,fill:"none",stroke:"#dceef2","stroke-opacity":".20","stroke-width":.5/px}));
  defs.append(pattern);
  const grid=gridElement("rect",{x:view[0],y:view[1],width:view[2],height:view[3],fill:`url(#metric-${id})`,"data-metric-grid":id,"pointer-events":"none"});
- const image=svg.querySelector("#source-plan-image");
- if(image){image.after(defs,grid);}else svg.prepend(defs,grid);
+ svg.prepend(defs,grid);
  svg.dataset.gridStepM=String(step);svg.dataset.gridPitch=String(pitch);
  svg.dataset.gridVisibleStepM=String(shown);svg.dataset.gridRequestedPixels=String(pitch*px);
  return true;
@@ -293,7 +300,7 @@ function refreshMetricGrid(){
   sourceOK=paintGrid(inputView,"source",projection.rawToView/scale,projection.project(origin),sourceView);
  }
  else {inputView.querySelectorAll('[data-metric-grid]').forEach(n=>n.remove());delete inputView.dataset.gridStepM;delete inputView.dataset.gridPitch;}
- const grid=$("plan-grid"),frame=activeElementOption?.spatial_snapshot?StudioSpatialView.frame(activeElementOption.spatial_snapshot,1):null,w=frame?.boundary.w||0,h=frame?.boundary.h||0;
+ const grid=$("plan-grid"),w=canvasFrame?.w||0,h=canvasFrame?.h||0;
  if(selectedPlan&&w>0&&h>0){const view=[-.7,-.8,w+1.4,h+2.1];grid.setAttribute("viewBox",view.join(" "));paintGrid(grid,"plan",1,[0,h],view);}
  else grid.replaceChildren();
  $("metric-grid").disabled=activeView==="source"?!sourceOK:!selectedPlan;
@@ -315,8 +322,57 @@ function renderSourcePlan(job,option){
  if(!p||!c||job.site_binding.source_sha256!==sourceReport?.source.sha256)return;
  const s=Number(c.scale_to_m),w=Number(c.width_m),h=Number(c.length_m),origin=c.origin_raw.map(Number),ppm=p.rawToView/s;
  const [x,y]=p.project([origin[0],origin[1]+h/s]);
- const image=gridElement("image",{id:"source-plan-image",href:fileURL(job.id,`option-${option.option}/plan.svg`),x:x-.7*ppm,y:y-.8*ppm,width:(w+1.4)*ppm,height:(h+2.1)*ppm,opacity:.88,"pointer-events":"none"});
+ const image=gridElement("image",{id:"source-plan-image",href:fileURL(job.id,`option-${option.option}/plan-cad.svg`),x:x-.7*ppm,y:y-.8*ppm,width:(w+1.4)*ppm,height:(h+2.1)*ppm,opacity:1,"pointer-events":"none"});
  inputView.prepend(image);renderSourceEnvelope();refreshMetricGrid();
+}
+function learnedFileURL(job,name){return `/plan/learned/${job.id}/files/${name}`;}
+function showLearned(job){
+ learnedJob=job;
+ const c=job.site_binding,p=window.StudioSourceProjection;
+ canvasFrame={x:0,y:0,w:Number(c.width_m),h:Number(c.length_m)};
+ selectedPlan=true;focusView.src=learnedFileURL(job,"plan-cad.svg");
+ $("focused-title").textContent="پلان مفهومی مدل آموزش‌دیده";
+ $("focused-plan").hidden=false;
+ if(p&&job.source_sha256===sourceReport?.source.sha256){
+  const scale=Number(c.scale_to_m),origin=c.origin_raw.map(Number),ppm=p.rawToView/scale;
+  const [x,y]=p.project([origin[0],origin[1]+canvasFrame.h/scale]);
+  inputView.querySelector("#source-plan-image")?.remove();
+  inputView.prepend(gridElement("image",{id:"source-plan-image",href:learnedFileURL(job,"plan-cad.svg"),
+   x:x-.7*ppm,y:y-.8*ppm,width:(canvasFrame.w+1.4)*ppm,height:(canvasFrame.h+2.1)*ppm,"pointer-events":"none"}));
+ }
+ switchView(inputView.querySelector("#source-plan-image")?"source":"plan");
+ const links=$("learned-downloads");links.replaceChildren();links.hidden=false;
+ for(const [name,label] of [["plan-source-xy.dxf","دانلود DXF اتوکد · مختصات اصلی"],["report.json","گزارش کنترل و منشأ مدل"]]){
+  const a=text("a",label);a.href=learnedFileURL(job,name);a.download=name;links.append(a);
+ }
+ $("simple-job-state").textContent="طرح مدل آموزش‌دیده آماده است · "+Number(job.report.clear_area_m2).toFixed(1)+" مترمربع";
+ $("simple-job-error").textContent="کنترل هندسی و بازخوانی DXF موفق؛ مبلمان تولید نشده و کیفیت حرفه‌ای و ضوابط تأیید نشده‌اند.";
+}
+async function runLearned(){
+ clearResults();learnedRunning=true;polling=true;updateGenerate();
+ $("simple-job-state").textContent="اجرای مدل آموزش‌دیده روی CPU… (ممکن است چند دقیقه طول بکشد)";
+ $("simple-job-error").textContent="";
+ const revision=inputRevision;
+ try{
+  let job=await api("/plan/learned",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+   body:JSON.stringify({site_ref:siteRef,entry_x_m:$("entry").value,entry_y_m:currentInput?.site_candidate?.suggested_entry_y_m||"0"})});
+  while(job.state==="RUNNING"){
+   await new Promise(resolve=>setTimeout(resolve,1500));
+   job=await api(`/plan/learned/${job.id}`);
+  }
+  if(revision!==inputRevision)return;
+  learnedJob=job;
+  if(job.state==="COMPLETED")showLearned(job);
+  else{
+   $("simple-job-state").textContent="مدل نتوانست طرح قابل پذیرش بسازد؛ موتور هندسی جایگزین نشد.";
+   $("simple-job-error").textContent=[job.error,...job.attempts.map(a=>a.reason)].filter(Boolean).join(" | ");
+   const links=$("learned-downloads");links.hidden=false;
+   for(let i=1;i<=job.attempts.length;i++){
+    const a=text("a",`لاگ تلاش ${i}`);a.href=learnedFileURL(job,`attempt-${i}-stderr.log`);a.download=`attempt-${i}-stderr.log`;links.append(a);
+   }
+  }
+ }catch(error){learnedJob={state:"FAILED"};$("simple-job-state").textContent="اجرای مدل کامل نشد.";$("simple-job-error").textContent=error.message;}
+ finally{learnedRunning=false;polling=false;updateGenerate();}
 }
 $("metric-grid").addEventListener("change",refreshMetricGrid);
 document.addEventListener("studio-map-rendered",()=>{renderSourceEnvelope();refreshMetricGrid();});
@@ -331,23 +387,25 @@ function setSiteOverlay(binding){
  $("site-overlay").setAttribute("viewBox",`-0.7 -0.8 ${w+1.4} ${h+2.1}`);
  $("site-overlay-rect").setAttribute("width",String(w));$("site-overlay-rect").setAttribute("height",String(h));
  $("site-overlay-note").textContent=`محدوده مستطیلی طراحی در فایل ${binding.filename} در مختصات محلی متر؛ مبدأ خام ${binding.origin_raw.join("، ")} و ضریب تبدیل ${binding.scale_to_m}. سایر خطوط فایل و شمال جغرافیایی نمایش/تأیید نشده‌اند.`;
- if(simpleView()){btn.setAttribute("aria-pressed","true");$("site-overlay").removeAttribute("hidden");}
+
 }
 $("site-overlay-toggle").addEventListener("click",()=>{
  if(!activeSiteBinding)return;
  const btn=$("site-overlay-toggle"),on=btn.getAttribute("aria-pressed")!=="true";btn.setAttribute("aria-pressed",String(on));$("site-overlay").toggleAttribute("hidden",!on);$("site-overlay-note").hidden=!on;
 });
 function focusOption(job,option){
+ const bounds=StudioSpatialView.metrics(option.spatial_snapshot.boundary);
+ canvasFrame={x:0,y:0,w:Number(job.site_binding?.width_m||bounds.w),h:Number(job.site_binding?.length_m||bounds.h)};
  renderElementSelection(option);
  activeSelectedJob=job;resultContext();
  $("assistant-target").value="model";assistantControls();
  setSiteOverlay(job.site_binding||null);
  selectedPlan=true;
  $("focused-title").textContent=`پلان منتخب · گزینه ${option.option}`+(job.site_binding?` · زمین ${job.site_binding.filename} · ${job.site_binding.width_m} × ${job.site_binding.length_m} m`:" · طراحی مستقل");
- focusView.src=fileURL(job.id,`option-${option.option}/plan.svg`);
+ focusView.src=fileURL(job.id,`option-${option.option}/plan-cad.svg`);
  $("focused-plan").hidden=false;
  renderSourcePlan(job,option);
- switchView(job.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY"&&inputView.querySelector("#source-plan-image")?"source":"plan");
+ switchView(simpleView()&&inputView.querySelector("#source-plan-image")?"source":"plan");
  for(const button of $("plan-cards").querySelectorAll("button[data-focus-option]"))button.setAttribute("aria-pressed",String(button.dataset.focusOption===String(option.option)));
  resetCanvasZoom();
 }
@@ -363,10 +421,10 @@ function renderElementSelection(option){
  if(!snap||snap.scope!=="detailed_single_floor")return;
  const frame=StudioSpatialView.frame(snap,1),overlay=$("space-overlay");
  activeElementOption=option;
- overlay.setAttribute("viewBox",`-0.7 -0.8 ${frame.boundary.w+1.4} ${frame.boundary.h+2.1}`);
+ overlay.setAttribute("viewBox",`-0.7 -0.8 ${canvasFrame.w+1.4} ${canvasFrame.h+2.1}`);
  for(const node of frame.spaces){
   const item=text("option",labels[node.source_key]||node.label);item.value=node.node_id;$("element-select").append(item);
-  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,frame.boundary),class:"space-hit","data-node-id":node.node_id});
+  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,canvasFrame),class:"space-hit","data-node-id":node.node_id});
   polygon.addEventListener("click",()=>{$("element-select").value=node.node_id;showElementProperties();});
   overlay.append(polygon);
  }
@@ -380,7 +438,7 @@ function renderDividers(option,overlay,frame){
  for(const d of dividers){
   const node=elements.find(e=>e.node_id===d.wall_id&&e.kind==="wall");if(!node)continue;
   const item=text("option",(labels[d.low_role]||d.low_role)+" / "+(labels[d.high_role]||d.high_role));item.value=d.wall_id;$("divider-select").append(item);
-  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,frame.boundary),class:"divider-hit","data-wall-id":d.wall_id});
+  const polygon=svgNode("polygon",{points:StudioSpatialView.points(node.polygon,canvasFrame),class:"divider-hit","data-wall-id":d.wall_id});
   polygon.addEventListener("click",()=>{$("divider-select").value=d.wall_id;showDivider();});
   overlay.append(polygon);
  }
@@ -865,7 +923,7 @@ function renderToolPreview(p,option){
   const old=oldNodes.find(node=>node.node_id===next.node_id);
   if(!old||JSON.stringify(old.polygon)===JSON.stringify(next.polygon))continue;
   for(const [node,kind] of [[old,"before"],[next,"after"]]){
-   overlay.append(svgNode("polygon",{points:StudioSpatialView.points(node.polygon,oldFrame.boundary),class:"tool-preview-"+kind,"data-node-id":node.node_id}));
+   overlay.append(svgNode("polygon",{points:StudioSpatialView.points(node.polygon,canvasFrame),class:"tool-preview-"+kind,"data-node-id":node.node_id}));
   }
  }
  overlay.removeAttribute("hidden");$("tool-preview-note").hidden=false;
@@ -1267,6 +1325,7 @@ $("child-form").addEventListener("submit",async event=>{
 
 const simpleStates={QUEUED:"در صف طراحی",RUNNING:"در حال طراحی…",COMPLETED:"طرح آماده است؛ گزینه‌ها را بررسی کنید.",NO_SOLUTION:"طرح معتبر در محدوده فعلی پیدا نشد.",FAILED:"طراحی انجام نشد.",PUBLICATION_BLOCKED:"طرح هنوز قابل نمایش نیست.",INPUT_ERROR:"قیود طراحی را اصلاح کنید.",REQUEST_ERROR:"درخواست طراحی پذیرفته نشد.",CONNECTION_ERROR:"ارتباط با سرویس محلی برقرار نیست.",CONNECTION_INTERRUPTED:"ارتباط در زمان اجرا قطع شد؛ وضعیت را بازخوانی کنید.",JOB_STATUS_ERROR:"بازخوانی وضعیت اجرا ناموفق بود."};
 function refreshSimpleJob(){
+ if(learnedRunning||learnedJob)return;
  const raw=$("job-status").textContent;
  const state=raw.split(" · ")[0];
  $("simple-job-state").textContent=simpleStates[state]||((polling||resumePending)?"در حال بررسی…":"");

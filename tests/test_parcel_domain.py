@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+
 def test_sloping_parcel_end_to_end(tmp_path, monkeypatch):
     pytest.importorskip("ortools", reason="Planner acceptance requires --extra plan")
     pytest.importorskip("shapely")

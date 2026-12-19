@@ -57,7 +57,9 @@ const out=process.env.STUDIO_EVIDENCE||'studio-evidence';
   const contrast=await page.locator('#metric-plan path').evaluateAll(paths=>paths.map(p=>({stroke:p.getAttribute('stroke'),px:Number(p.getAttribute('stroke-width'))*Math.hypot(document.querySelector('#plan-grid').getScreenCTM().a,document.querySelector('#plan-grid').getScreenCTM().b)})));
   assert.equal(contrast.length,2);
   assert.notEqual(contrast[0].stroke,contrast[1].stroke);
-  assert.ok(contrast[0].px>1.8 && contrast[1].px>.6);
+  assert.ok(contrast[0].px>=.8 && contrast[0].px<=1.2 && contrast[1].px>=.35 && contrast[1].px<=.7);
+  assert.deepEqual((await page.locator("#plan-grid").getAttribute("viewBox")).split(/\s+/).map(Number),
+                   (await page.locator("#space-overlay").getAttribute("viewBox")).split(/\s+/).map(Number));
   await page.screenshot({path:path.join(out,'plan-contrast.png'),fullPage:true});
   await page.locator('#metric-grid').selectOption('0.01');
   assert.ok(Number(await page.locator('#plan-grid').getAttribute('data-grid-visible-step-m'))>.01);

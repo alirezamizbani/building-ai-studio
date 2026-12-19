@@ -1784,3 +1784,13 @@ def test_chamfered_site_interior_envelope_and_native_export(server, line_cycle):
         drawing.write(stream)
         status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
         assert status == 200 and json.loads(raw)["site_candidate"] is None
+
+
+def test_learned_endpoint_requires_provider_and_csrf(server, monkeypatch):
+    monkeypatch.delenv("BUILDING_AI_TEXT2FLOORPLAN", raising=False)
+    status, _, data = request(server, "GET", "/plan/learned/status")
+    assert status == 200 and json.loads(data)["status"] == "NOT_CONFIGURED"
+    body = json.dumps({"site_ref": "unregistered", "entry_x_m": 2, "entry_y_m": 0})
+    assert request(server, "POST", "/plan/learned", body, {"Content-Type": "application/json"})[0] == 403
+    assert request(server, "POST", "/plan/learned", body, headers(server))[0] == 503
+    assert not server.plan_service.learned_jobs and not server.plan_service.jobs
