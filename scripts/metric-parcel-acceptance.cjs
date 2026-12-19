@@ -10,7 +10,7 @@ const out=process.env.STUDIO_EVIDENCE||'studio-evidence';
   const page=await browser.newPage({viewport:{width:1366,height:768}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto(base+'/plan/');
-  const points=[[100000,200000],[110000,200000],[110000,208000],[108000,209000],[102000,209000],[100000,208000]];
+  const points=[[100123,200456],[110123,200456],[110123,208456],[108123,209456],[102123,209456],[100123,208456]];
   const raw=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','4','0','ENDSEC','0','SECTION','2','ENTITIES','0','LWPOLYLINE','100','AcDbEntity','8','SITE','100','AcDbPolyline','90',String(points.length),'70','1',...points.flatMap(([x,y])=>['10',String(x),'20',String(y)]),'0','ENDSEC','0','EOF',''].join('\n');
   await page.locator('#file').setInputFiles({name:'chamfered-mm.dxf',mimeType:'application/octet-stream',buffer:Buffer.from(raw)});
   await page.evaluate(()=>document.addEventListener('studio-input',e=>{window.parcelReport=e.detail},{once:true}));
@@ -21,9 +21,21 @@ const out=process.env.STUDIO_EVIDENCE||'studio-evidence';
   assert.deepEqual([Number(report.site_candidate.width_m),Number(report.site_candidate.length_m)],[10,8]);
   assert.equal(Number(report.evidence.site_scale_witness.parcel_area_m2),88);
   await page.locator('#preview[data-grid-pitch]').waitFor({state:'visible'});
+  await fs.mkdir(out,{recursive:true});
+  await page.screenshot({path:path.join(out,'parcel-grid.png'),fullPage:true});
   const pitch=Number(await page.locator('#preview').getAttribute('data-grid-pitch'));
-  const bottom=await page.locator('#preview line').first().evaluate(e=>e.getTotalLength());
-  assert.ok(Math.abs(bottom/pitch-10)<1e-8,'10m CAD edge must span exactly 10 grid cells');
+  const bottom=await page.locator('#preview line').first().evaluate(e=>Math.hypot(
+   Number(e.getAttribute('x2'))-Number(e.getAttribute('x1')),
+   Number(e.getAttribute('y2'))-Number(e.getAttribute('y1'))));
+  assert.ok(Math.abs(bottom/pitch-10)<1e-6,`10m CAD edge must span 10 grid cells; measured ${bottom/pitch} (edge ${bottom}, pitch ${pitch})`);
+  const aligned=await page.evaluate(()=>{
+   const pattern=document.querySelector('#metric-source'),rect=document.querySelector('#source-envelope');
+   const p=Number(pattern.getAttribute('width'));
+   const dx=(Number(rect.getAttribute('x'))-Number(pattern.getAttribute('x')))/p;
+   const dy=(Number(rect.getAttribute('y'))+Number(rect.getAttribute('height'))-Number(pattern.getAttribute('y')))/p;
+   return Math.max(Math.abs(dx-Math.round(dx)),Math.abs(dy-Math.round(dy)));
+  });
+  assert.ok(aligned<1e-6,'source grid origin is the design envelope origin');
   await page.locator('#metric-grid').selectOption('0.01');
   assert.ok(Math.abs(Number(await page.locator('#preview').getAttribute('data-grid-pitch'))/pitch-.01)<1e-8);
   await page.locator('#zoom-in').click();

@@ -70,7 +70,6 @@ jobs:
           trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8767/plan/ > /dev/null
           timeout 90s node scripts/simple-studio-acceptance.cjs
-          STUDIO_EVIDENCE=studio-evidence/metric-parcel timeout 90s node scripts/metric-parcel-acceptance.cjs
       - name: Download screenshots, actual CAD/model downloads and evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -80,3 +79,38 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+
+  metric-parcel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Real browser metric grid and parcel-bound plan
+        shell: bash
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+          npm install --prefix "$RUNNER_TEMP/plan-browser" --ignore-scripts --no-audit --no-fund playwright-core@1.51.1
+          export PLAYWRIGHT_PATH="$RUNNER_TEMP/plan-browser/node_modules/playwright-core"
+          export PLAN_STUDIO_URL=http://127.0.0.1:8767
+          export STUDIO_EVIDENCE=studio-evidence/metric-parcel
+          mkdir -p "$STUDIO_EVIDENCE"
+          uv run --no-sync --extra plan python -m gateway.dxf_web_app --plan-studio --port 8767 > "$STUDIO_EVIDENCE/server.stdout" 2> "$STUDIO_EVIDENCE/server.stderr" &
+          studio_pid=$!
+          trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent "$PLAN_STUDIO_URL/plan/" > /dev/null
+          timeout 90s node scripts/metric-parcel-acceptance.cjs 2>&1 | tee "$STUDIO_EVIDENCE/browser.log"
+      - name: Metric parcel evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: METRIC-PARCEL-${{ github.run_id }}
+          path: studio-evidence/metric-parcel/
+          retention-days: 7
+          if-no-files-found: error

@@ -217,7 +217,12 @@ function refreshMetricGrid(){
  const projection=window.StudioSourceProjection, scale=metricScale(sourceReport);
  const sourceView=inputView.getAttribute("viewBox").split(/\s+/).map(Number);
  let sourceOK=false;
- if(projection&&scale>0){sourceOK=paintGrid(inputView,"source",projection.rawToView/scale,projection.project([0,0]),sourceView);}
+ if(projection&&scale>0){
+  // When a design envelope exists, use its raw lower-left origin so the
+  // source grid and the local generated-plan grid have the same phase.
+  const origin=sourceReport?.site_candidate?.origin_raw?.map(Number)||[0,0];
+  sourceOK=paintGrid(inputView,"source",projection.rawToView/scale,projection.project(origin),sourceView);
+ }
  else {inputView.querySelectorAll('[data-metric-grid]').forEach(n=>n.remove());delete inputView.dataset.gridStepM;delete inputView.dataset.gridPitch;}
  const grid=$("plan-grid"),frame=activeElementOption?.spatial_snapshot?StudioSpatialView.frame(activeElementOption.spatial_snapshot,1):null,w=frame?.boundary.w||0,h=frame?.boundary.h||0;
  if(selectedPlan&&w>0&&h>0){const view=[-.7,-.8,w+1.4,h+2.1];grid.setAttribute("viewBox",view.join(" "));paintGrid(grid,"plan",1,[0,h],view);}
