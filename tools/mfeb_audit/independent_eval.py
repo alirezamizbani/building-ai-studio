@@ -5,8 +5,8 @@ External requirements must be supplied separately; missing evidence is UNKNOWN.
 import argparse
 import hashlib
 import json
-from pathlib import Path
 from math import isfinite
+from pathlib import Path
 
 from shapely.geometry import Polygon
 
@@ -24,7 +24,7 @@ def polygon(boundary):
 def evaluate(plan, requirements):
     checks = []
     def add(name, status, detail=""):
-        checks.append(dict(check=name, status=status, detail=detail))
+        checks.append({"check": name, "status": status, "detail": detail})
     try:
         if plan.get("units") != "m":
             raise ValueError("unsupported units")
