@@ -13,7 +13,7 @@ def select_layout_strategy(brief):
     if brief.layout_strategy == "SPLIT_BEDROOMS":
         families = (*FAMILIES[:2], EXPLORATION_FAMILY)
         reason = "Replace the third family with a bathroom between the two bedrooms."
-    if brief.layout_strategy == "COMPACT_SEARCH":
+    if brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}:
         families = (*FAMILIES, EXPLORATION_FAMILY)
         reason = "Search independent building footprint dimensions within admitted region; preserve all room constraints and entrance."
     if brief.layout_strategy == "GRAPH_SEARCH":
@@ -29,6 +29,8 @@ def select_layout_strategy(brief):
         "problem_hash": hashlib.sha256(brief.model_dump_json().encode()).hexdigest(),
         "scope": ("Variable rectangular building footprint within confirmed envelope; not polygon-native rooms."
                   if brief.layout_strategy == "COMPACT_SEARCH" else
+                  "Full parcel containment, variable position and size; rectangular building, south entry."
+                  if brief.layout_strategy == "POLYGON_SEARCH" else
                   "Bounded orthogonal spine search; not unrestricted topology search."),
         "max_solver_attempts": len(families),
     }

@@ -102,3 +102,5 @@ STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خوانن�
 
 
 MFEB-RUNTIME-RECOVERY-01 slice A — IN_REVIEW on `feature/mfeb-runtime-recovery-01`; variable building footprint inside witnessed envelope, preserved raw parcel CAD layer, technical drafting annotations and entry diagnostics. Derived from user's tested PR67; [roadmap](MASTER_ROADMAP.md#mfeb-runtime-recovery-01--slice-a--in_review). Exact CI and personal laptop acceptance pending; direct irregular-room solving, general Coordinator, trained ML and professional review unproven.
+
+MFEB-POLYGON-SIMPLE-01 — IN_REVIEW on `feature/mfeb-polygon-simple-01` (dependent PR #68). Full parcel geometry in detailed-plan solver, including slightly sloped southern boundaries, independently checked native CAD, auto-admission and reduced UI on witnessed polygon sites. Private archived geometry produced three accepted concept plans; 93 targeted tests passed, live browser/Windows acceptance pending. See [roadmap](MASTER_ROADMAP.md#mfeb-polygon-simple-01--in_review). Not arbitrary polygonal room generation or professional/regulatory approval.

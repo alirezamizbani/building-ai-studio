@@ -155,3 +155,10 @@
  #space-inputs td::before{content:attr(data-label);display:block;color:var(--muted);font-size:.77rem}
  #space-inputs td input{width:100%;min-width:0}
 }
+
+/* The ordinary upload path needs a unit decision only when scale is unresolved. */
+.simple-view #input-review-details,.simple-view #site-size{display:none!important}
+.simple-view #input-evidence:has(#unit-calibration[open]) #input-confirmation,
+.simple-view #input-evidence:has(#unit-calibration[open]) .source-summary>strong,
+.simple-view #unit-calibration[open]>summary{display:none!important}
+.simple-view.auto-site #input-evidence,.simple-view.auto-site #entry-control{display:none!important}

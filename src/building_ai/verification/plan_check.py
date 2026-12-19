@@ -57,7 +57,7 @@ def aperture_faces(opening, room):
 
 
 def verify_plan(model: BuildingPlan, brief: PlanBrief):
-    from shapely.geometry import Point, box
+    from shapely.geometry import Point, Polygon, box
     from shapely.ops import unary_union
 
     errors, schedule, issues = [], [], []
@@ -77,9 +77,12 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     expected_site = box(
         0, 0, float(brief.project.site.width_m), float(brief.project.site.length_m)
     )
-    compact = brief.layout_strategy == "COMPACT_SEARCH"
+    polygon = brief.layout_strategy == "POLYGON_SEARCH"
+    if polygon:
+        expected_site = Polygon([(float(x), float(y)) for x, y in brief.site_binding.parcel_vertices_m])
+    compact = brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}
     bounds = rectangular_bounds(model.floor.boundary)
-    floor_valid = (bounds is not None and bounds[:2] == (0, 0) and floor.area > 0
+    floor_valid = (bounds is not None and bounds[1] == brief.entry_center.y and (polygon or bounds[0] == 0) and floor.area > 0
                    and expected_site.covers(floor)) if compact else floor.symmetric_difference(site).area <= TOL
     if (
         site.symmetric_difference(expected_site).area > TOL
@@ -182,7 +185,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
             reject("ACCESS_NONRECTANGULAR", "Access aperture must be an explicit rectangular opening", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
         bounds = rectangular_bounds(access.opening)
         faces = [
-            {"south"} if node == brief.project.site.site_id and access.exterior and bounds is not None and bounds[1] == 0
+            {"south"} if node == brief.project.site.site_id and access.exterior and bounds is not None and bounds[1] == brief.entry_center.y
             else aperture_faces(bounds, room_bounds.get(node))
             for node in (source, target)
         ]
@@ -205,7 +208,7 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         for node in (source, target):
             if node == brief.project.site.site_id and access.exterior:
                 exterior_count += 1
-                boundary_contact = opening.boundary.intersection(site.boundary).length
+                boundary_contact = opening.boundary.intersection(floor.boundary if polygon else site.boundary).length
                 center = brief.entry_center
                 if not opening.covers(Point(float(center.x), float(center.y))):
                     reject("ENTRY_POSITION_MISMATCH", "Entrance is not at the brief's entry point", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
@@ -251,17 +254,18 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     if entry:
         cx = float(brief.entry_center.x)
         half = float(brief.entry_clear_width_m) / 2
+        cy = float(brief.entry_center.y)
         approach = box(
             cx - half,
-            -float(brief.outside_approach_depth_m),
+            cy - float(brief.outside_approach_depth_m),
             cx + half,
-            float(brief.exterior_wall_m),
+            cy + float(brief.exterior_wall_m),
         )
         walkable = unary_union([*spaces.values(), *doors, approach])
         safe = walkable.buffer(
             -float(brief.passage_probe_diameter_m) / 2, join_style="mitre"
         )
-        seed = Point(cx, -float(brief.outside_approach_depth_m) / 2)
+        seed = Point(cx, cy - float(brief.outside_approach_depth_m) / 2)
         components = list(safe.geoms) if hasattr(safe, "geoms") else [safe]
         connected = next((p for p in components if p.covers(seed)), None)
         clearance_ok = connected is not None and all(

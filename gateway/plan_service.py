@@ -102,9 +102,10 @@ def validate(data):
             "مشخصات Brief معتبر نیست؛ ترتیب حداقل، هدف، حداکثر و واحدها را بررسی کنید.",
         ) from error
     site = brief.project.site
-    if not (4 <= site.width_m <= 20 and 4 <= site.length_m <= 20):
+    cap = 30 if brief.layout_strategy == "POLYGON_SEARCH" else 20
+    if not (4 <= site.width_m <= cap and 4 <= site.length_m <= cap):
         raise PlanError(400, "ابعاد این مسیر محدود باید بین ۴ و ۲۰ متر باشند.")
-    if brief.layout_strategy == "COMPACT_SEARCH":
+    if brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}:
         margin = brief.exterior_wall_m + brief.entry_clear_width_m / 2
         if not margin <= brief.entry_center.x <= site.width_m - margin:
             raise PlanError(400, f"مرکز ورودی باید دست‌کم {margin} متر از گوشه محدوده فاصله داشته باشد؛ ورودی را تأیید یا جابه‌جا کنید.")
@@ -156,6 +157,16 @@ class PlanService:
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
                 self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
+                if witness.get("scope") == "INTERIOR_RECTANGLE_ONLY":
+                    from building_ai.drawing.parcel_domain import polygon_binding
+                    domain = polygon_binding(binding, witness)
+                    if domain is not None:
+                        polygon, evidence, entry = domain
+                        polygon_ref = uuid4().hex
+                        self.site_refs[polygon_ref] = (polygon, evidence)
+                        report["polygon_candidate"] = {**polygon, "site_ref": polygon_ref,
+                                                       "suggested_entry_m": entry[0], "suggested_entry_y_m": entry[1]}
+                        report["polygon_site_witness"] = evidence
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
@@ -601,7 +612,7 @@ class PlanService:
                 binding, witness = stored
                 if witness.get("status") != "PASS":
                     raise PlanError(400, "مقیاس زمین تأیید نشده است.")
-                if witness.get("scope") == "INTERIOR_RECTANGLE_ONLY":
+                if witness.get("scope") in {"INTERIOR_RECTANGLE_ONLY", "POLYGON_DOMAIN"}:
                     raise PlanError(400, "این محدوده تنها برای پلان یک‌طبقه تأیید شده است؛ مساحت قطعه نامنظم برای مطالعه ظرفیت پشتیبانی نمی‌شود.")
                 area = Decimal(binding["width_m"]) * Decimal(binding["length_m"])
                 if Decimal(str(draft.get("site_area_m2"))) != area:

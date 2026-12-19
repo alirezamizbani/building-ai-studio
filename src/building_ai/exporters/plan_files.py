@@ -50,6 +50,8 @@ def _render_svg(plan, *, share: bool = False) -> str:
         '<rect x="-1" y="-1" width="100%" height="100%" fill="white"/>',
         f'<g transform="translate(0 {h}) scale(1 -1)">',
     ]
+    if len(plan.site_boundary.polygon.vertices) != 4:
+        parts.append(f'<path d="{_svg_path(shape(plan.site_boundary))}" fill="none" stroke="#547178" stroke-width="0.04"/>')
     for space in plan.floor.spaces:
         p = shape(space.boundary)
         parts.append(
