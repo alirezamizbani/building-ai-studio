@@ -100,3 +100,5 @@ STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خوانن�
 
 
 
+
+MFEB-RUNTIME-RECOVERY-01 slice A — IN_REVIEW on `feature/mfeb-runtime-recovery-01`; variable building footprint inside witnessed envelope, preserved raw parcel CAD layer, technical drafting annotations and entry diagnostics. Derived from user's tested PR67; [roadmap](MASTER_ROADMAP.md#mfeb-runtime-recovery-01--slice-a--in_review). Exact CI and personal laptop acceptance pending; direct irregular-room solving, general Coordinator, trained ML and professional review unproven.

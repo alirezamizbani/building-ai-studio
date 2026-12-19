@@ -104,6 +104,10 @@ def validate(data):
     site = brief.project.site
     if not (4 <= site.width_m <= 20 and 4 <= site.length_m <= 20):
         raise PlanError(400, "ابعاد این مسیر محدود باید بین ۴ و ۲۰ متر باشند.")
+    if brief.layout_strategy == "COMPACT_SEARCH":
+        margin = brief.exterior_wall_m + brief.entry_clear_width_m / 2
+        if not margin <= brief.entry_center.x <= site.width_m - margin:
+            raise PlanError(400, f"مرکز ورودی باید دست‌کم {margin} متر از گوشه محدوده فاصله داشته باشد؛ ورودی را تأیید یا جابه‌جا کنید.")
     if brief.grid_m != Decimal("0.1"):
         raise PlanError(400, "این مسیر فقط شبکهٔ ۰٫۱ متر را پشتیبانی می‌کند.")
     if brief.solve_seconds_per_family > 5:
@@ -1046,7 +1050,7 @@ class PlanService:
                         or model.project.site.length_m != binding.length_m
                     ):
                         raise ValueError("Source DXF witness and accepted binding disagree")
-                    return render_source_frame_dxf(model, binding, units), "application/octet-stream"
+                    return render_source_frame_dxf(model, binding, units, parcel_vertices_raw=witness.get("parcel_vertices_raw")), "application/octet-stream"
                 except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     raise PlanError(409, "مختصات فایل ورودی برای خروجی معتبر نیست.") from error
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}

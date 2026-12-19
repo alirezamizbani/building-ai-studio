@@ -96,6 +96,65 @@ def render_share_svg(plan) -> bytes:
     return _render_svg(plan, share=True).encode("utf-8")
 
 
+def _draft_symbols(doc, plan):
+    """Presentation only: measured dimensions and door-swing symbols, not approved hardware."""
+    from math import atan2, degrees
+
+    from ezdxf.enums import TextEntityAlignment
+    from shapely.geometry import LineString, Point
+
+    msp = doc.modelspace()
+    z = float(plan.floor.elevation_m)
+    floor = shape(plan.floor.boundary)
+    x0, y0, x1, y1 = floor.bounds
+    for layer, colour, weight in (("DIMENSIONS", 8, 13), ("DOOR_SYMBOLS", 7, 18)):
+        doc.layers.new(layer, dxfattribs={"color": colour, "lineweight": weight})
+
+    def line(a, b, layer):
+        msp.add_line((*a, z), (*b, z), dxfattribs={"layer": layer})
+
+    def dimension(a, b, aa, bb, label, angle=0):
+        for start, end in ((a, aa), (b, bb), (aa, bb)):
+            line(start, end, "DIMENSIONS")
+        for x, y in (aa, bb):
+            line((x-.06, y-.06), (x+.06, y+.06), "DIMENSIONS")
+        msp.add_text(label, dxfattribs={"height": .16, "rotation": angle, "layer": "DIMENSIONS"}).set_placement(
+            ((aa[0]+bb[0])/2, (aa[1]+bb[1])/2+.08, z), align=TextEntityAlignment.BOTTOM_CENTER)
+
+    dimension((x0, y0), (x1, y0), (x0, y0-.55), (x1, y0-.55), f"{x1-x0:.2f} m")
+    dimension((x0, y0), (x0, y1), (x0-.55, y0), (x0-.55, y1), f"{y1-y0:.2f} m", 90)
+    by_id = {s.element.element_id: s for s in plan.floor.spaces}
+    for access in plan.floor.accesses:
+        opening = shape(access.opening)
+        x0, y0, x1, y1 = opening.bounds
+        horizontal = x1-x0 > y1-y0
+        width = float(access.clear_width_m)
+        candidates = [by_id[n] for n in (access.relation.source_element_id, access.relation.target_element_id) if n in by_id]
+        for room in sorted(candidates, key=lambda s: s.role == "circulation"):
+            p = shape(room.boundary)
+            if horizontal:
+                sign = 1 if p.centroid.y > opening.centroid.y else -1
+                a, b = (x0, y1 if sign > 0 else y0), (x1, y1 if sign > 0 else y0)
+                normal = (0, sign)
+            else:
+                sign = 1 if p.centroid.x > opening.centroid.x else -1
+                a, b = (x1 if sign > 0 else x0, y0), (x1 if sign > 0 else x0, y1)
+                normal = (sign, 0)
+            if p.boundary.intersection(LineString([a,b])).length < width-1e-8:
+                continue
+            end = (a[0]+normal[0]*width, a[1]+normal[1]*width)
+            # Skip unverified swings that leave the clear room.
+            if not p.buffer(1e-8).covers(Point(end)):
+                continue
+            line(a, end, "DOOR_SYMBOLS")
+            start_angle = degrees(atan2(b[1]-a[1], b[0]-a[0])) % 360
+            end_angle = degrees(atan2(normal[1], normal[0])) % 360
+            if (end_angle-start_angle)%360 > 180:
+                start_angle, end_angle = end_angle, start_angle
+            msp.add_arc((*a,z), width, start_angle, end_angle, dxfattribs={"layer": "DOOR_SYMBOLS"})
+            break
+
+
 def _dxf_document(plan):
     import ezdxf
 
@@ -163,6 +222,7 @@ def _dxf_document(plan):
             "OPENINGS",
             access.opening.element.element_id,
         )
+    _draft_symbols(doc, plan)
     return doc
 
 
@@ -170,7 +230,7 @@ def write_dxf(plan, destination: Path):
     _dxf_document(plan).saveas(destination)
 
 
-def render_source_frame_dxf(plan, binding, units: int) -> bytes:
+def render_source_frame_dxf(plan, binding, units: int, *, parcel_vertices_raw=None) -> bytes:
     """Copy the generated geometry to the verified drawing XY and effective units."""
     from ezdxf.math import Matrix44
     from ezdxf.transform import inplace
@@ -192,6 +252,17 @@ def render_source_frame_dxf(plan, binding, units: int) -> bytes:
     if inplace(doc.modelspace(), matrix):
         raise ValueError("Unable to transform every generated CAD entity")
     doc.units = units
+    if parcel_vertices_raw is not None:
+        from shapely.geometry import Polygon
+        ring = [(float(a), float(b)) for a, b in parcel_vertices_raw]
+        parcel = Polygon(ring)
+        floor = Polygon([(float(p.x)/scale+x, float(p.y)/scale+y) for p in plan.floor.boundary.polygon.vertices])
+        if not parcel.is_valid or not parcel.covers(floor):
+            raise ValueError("Exported footprint leaves the original source parcel")
+        doc.layers.new("PARCEL_SOURCE", dxfattribs={"color": 3, "lineweight": 35})
+        msp = doc.modelspace()
+        msp.add_lwpolyline(ring, close=True, dxfattribs={"layer": "PARCEL_SOURCE"})
     output = StringIO()
     doc.write(output)
     return output.getvalue().encode(doc.output_encoding)
+

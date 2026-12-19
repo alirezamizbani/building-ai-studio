@@ -77,9 +77,13 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     expected_site = box(
         0, 0, float(brief.project.site.width_m), float(brief.project.site.length_m)
     )
+    compact = brief.layout_strategy == "COMPACT_SEARCH"
+    bounds = rectangular_bounds(model.floor.boundary)
+    floor_valid = (bounds is not None and bounds[:2] == (0, 0) and floor.area > 0
+                   and expected_site.covers(floor)) if compact else floor.symmetric_difference(site).area <= TOL
     if (
         site.symmetric_difference(expected_site).area > TOL
-        or floor.symmetric_difference(site).area > TOL
+        or not floor_valid
     ):
         reject("SITE_BOUNDARY_MISMATCH", "Site/floor boundary differs from the brief")
     if model.project != brief.project:
@@ -309,3 +313,4 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
         "regulatory_approval": False,
         "professional_architectural_quality_approval": False,
     }
+
