@@ -23,6 +23,7 @@ function metric(label, value) {
 function preview(analysis) {
   const svg = get("preview");
   svg.replaceChildren();
+  window.StudioSourceProjection = null;
   const segments = [];
   for (const line of analysis.lines) {
     if (segments.length === 2000) break;
@@ -58,6 +59,7 @@ function preview(analysis) {
       220 - (point[1] / scale - bottom - height / 2) * factor,
     ];
   };
+  window.StudioSourceProjection = {project, rawToView: factor / scale, originRaw: min.slice(0,2)};
   for (const [start, end, index, layer] of segments) {
     const [x1, y1] = project(start);
     const [x2, y2] = project(end);
@@ -139,6 +141,7 @@ async function analyzeFile(event, unitOverride = null) {
       metric("مساحت شکل " + (index + 1) + " در واحد خام مربع", shape.area ?? "محاسبه نشد");
     }
     preview(analysis);
+    if (universal) document.dispatchEvent(new Event("studio-map-rendered"));
     for (const [name, label] of Object.entries(files)) {
       const link = document.createElement("a");
       // The server supplies UTF-8 JSON text; do not parse and reserialize downloads.
@@ -202,6 +205,7 @@ function resetAnalysis() {
   get("downloads").replaceChildren();
   get("metrics").replaceChildren();
   get("preview").replaceChildren();
+  window.StudioSourceProjection = null;
   if (get("layer-controls")) get("layer-controls").hidden = true;
   return generation;
 }
@@ -328,3 +332,4 @@ if (drop) {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); get("file").click(); }
   });
 }
+

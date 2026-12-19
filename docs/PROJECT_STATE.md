@@ -4,6 +4,9 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## Metric parcel Studio correction (2026-12-19, IN_REVIEW)
+Latest main at mission start: `b595a16edf6382e023c9280a3f7310f567274fcb` includes merged audit/Studio #65. The new [metric parcel mission](MASTER_ROADMAP.md#studio-metric-parcel-01--in_review--2026-12-19) is an isolated review branch. It does not expand public contracts or claim polygon-native planning. User laptop/Drawing2.dwg and official H25 remain untested.
+
 ## MFEB audit overlay (2026-12-19; not merged)
 
 [MFEB-AUDIT-01 / PR #65](https://github.com/alirezamizbani/building-ai-studio/pull/65) is a draft evidence overlay on PR64 `855c735f`. It compares pinned main `d3dec605`, PR61 `88aa7138` and PR64 using existing dev controls, not H25. Official benchmark is BLOCKED pending original corpus/hash and daily-run ledger. Refer to [audit usage and limitations](../tools/mfeb_audit/README.md) and [exact head CI](https://github.com/alirezamizbani/building-ai-studio/pull/65/checks). No product design, master or main promotion is implied.
@@ -91,4 +94,5 @@ STUDIO-SITE-BOUND-DESIGN-01 IN_REVIEW on `feature/studio-site-bound-design-01`; 
 STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-architect-01`; no main merge. See roadmap; local model execution unverified.
 
 STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خواننده محلی DWG و نمای ساده با دسترسی به ابزارهای قبلی. [نقشه راه](MASTER_ROADMAP.md#studio-dwg-simple-01--in_review)؛ PR64: نمایش DWG در لپ‌تاپ تأیید شد؛ اصلاح واحد و اتصال مرز به حل‌گر در پیگیری جدید، ۶۸۳ آزمون محلی موفق، CI اصلاح جدید و آزمون Drawing1.dwg کاربر هنوز لازم‌اند. بدون ادغام main.
+
 

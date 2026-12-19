@@ -123,3 +123,11 @@
 .simple-view #source-file{overflow-wrap:anywhere;font-size:.82rem;margin:.25rem 0}
 @media(max-width:700px){.simple-view #drawing-canvas>.work-mode #generate{margin:0;flex-basis:100%}.simple-view .viewport-controls{gap:.15rem}.simple-view #entry-control label{font-size:.82rem}}
 #unit-calibration{min-width:0;max-width:100%}#unit-calibration .source-summary{margin:.35rem 0}#site-unit{min-width:0;max-width:100%;font:inherit;background:#111c26;color:inherit;border:1px solid #526977;border-radius:4px;padding:.45rem}
+
+
+/* Metric grid lives inside the coordinate system of each SVG, not CSS pixels. */
+.drawing-surface{background-image:none}.grid-picker{display:flex;flex-direction:row;align-items:center;gap:.3rem;font-size:.8rem}.grid-picker select{width:auto;padding:.35rem}#grid-note{font-size:.77rem;color:var(--muted)}#plan-grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.simple-view #mode-detail,.simple-view .advanced-mode,.simple-view #view-plan:disabled,.simple-view #view-source[aria-pressed=true]:not(:has(+button:not(:disabled))),.simple-view #manual-design,.simple-view #study-history{display:none!important}.simple-view #assistant-panel{border:1px solid var(--line);border-radius:5px;padding:.65rem}.simple-view #assistant-panel summary{cursor:pointer}.simple-view:not(.site-bound) #entry-control{display:none}.simple-view #input-review-details:not([open]) summary{font-size:.75rem}.simple-view #generate:not([hidden]){min-width:170px}.simple-view #preview{background:#14222d}.simple-view #site-size{line-height:1.55}.simple-view #focused-plan #save-revision{display:none}.simple-view #site-overlay-toggle{display:none}.simple-view .topbar nav{width:auto}
+/* The initial built-in example remains available; it is not a land-bound run. */
+.simple-view:not(.site-bound) #entry-control:has(#entry:focus){display:block}
+
+.simple-view.program-mode #mode-detail,.simple-view.program-mode #mode-program{display:inline-flex!important}.simple-view #nav-constraints{display:inline-flex}.simple-view #plan-grid{z-index:1}.simple-view #space-overlay,.simple-view #tool-preview-overlay,.simple-view #site-overlay{z-index:2}
