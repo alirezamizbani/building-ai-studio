@@ -428,6 +428,8 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     cad_status, _, cad_raw = request(server, "GET", option_url + "/plan.dxf")
     assert model_status == cad_status == 200
     model = BuildingPlan.model_validate_json(model_raw)
+    assert model.project.name == "Design from site.dxf"
+    assert str(model.project.project_id) != data["project"]["project_id"]
     cad_path = tmp_path / "plan.dxf"
     cad_path.write_bytes(cad_raw)
     assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
@@ -613,8 +615,12 @@ def test_bound_lot_shape_changes_the_downloaded_room_layout(server, tmp_path):
             filename=upload["source"]["filename"],
         )
         assert job["site_binding"] == binding
-        submitted = {key: value for key, value in brief.items() if key != "site_ref"}
-        bound_brief = PlanBrief.model_validate({**submitted, "site_binding": binding})
+        brief_code, _, accepted_raw = request(server, "GET", f"/plan/jobs/{job['id']}/files/brief.json")
+        assert brief_code == 200
+        bound_brief = PlanBrief.model_validate_json(accepted_raw)
+        assert bound_brief.site_binding.model_dump(mode="json") == binding
+        assert bound_brief.project.project_id != validated.project.project_id
+        assert bound_brief.project.name == f"Design from {label}.dxf"
         lot = box(0, 0, width, depth)
         layouts = []
         roles = {space.role for space in validated.spaces}
