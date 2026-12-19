@@ -8,6 +8,7 @@ on:
       - 'tests/test_plan_studio.py'
       - 'scripts/plan-studio-acceptance.cjs'
       - 'scripts/simple-studio-acceptance.cjs'
+      - 'scripts/metric-parcel-acceptance.cjs'
       - 'tools/check_studio_evidence.py'
       - 'pyproject.toml'
       - 'uv.lock'
@@ -69,6 +70,7 @@ jobs:
           trap 'kill "$studio_pid"; wait "$studio_pid" || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent http://127.0.0.1:8767/plan/ > /dev/null
           timeout 90s node scripts/simple-studio-acceptance.cjs
+          STUDIO_EVIDENCE=studio-evidence/metric-parcel timeout 90s node scripts/metric-parcel-acceptance.cjs
       - name: Download screenshots, actual CAD/model downloads and evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -77,3 +79,4 @@ jobs:
           path: studio-evidence/
           retention-days: 7
           if-no-files-found: error
+

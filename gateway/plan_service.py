@@ -581,6 +581,8 @@ class PlanService:
                 binding, witness = stored
                 if witness.get("status") != "PASS":
                     raise PlanError(400, "مقیاس زمین تأیید نشده است.")
+                if witness.get("scope") == "INTERIOR_RECTANGLE_ONLY":
+                    raise PlanError(400, "این محدوده تنها برای پلان یک‌طبقه تأیید شده است؛ مساحت قطعه نامنظم برای مطالعه ظرفیت پشتیبانی نمی‌شود.")
                 area = Decimal(binding["width_m"]) * Decimal(binding["length_m"])
                 if Decimal(str(draft.get("site_area_m2"))) != area:
                     raise PlanError(400, "مساحت با زمین تأییدشده متفاوت است.")
@@ -1053,3 +1055,4 @@ class PlanService:
             if worker.is_alive():
                 return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()
+

@@ -12,7 +12,7 @@ UNIT_SCALES = {
 }
 
 
-def inspect_scale_witness(data, candidate, *, unit_override=None):
+def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False):
     digest = sha256(data).hexdigest()
     result = {"source_sha256": digest, "method": "raw_ascii_group_tags_v1",
               "status": "BLOCKED"}
@@ -63,15 +63,16 @@ def inspect_scale_witness(data, candidate, *, unit_override=None):
         line_records = [record for record in line_records if modelspace(record)]
         if len(records) == 1:
             poly = records[0]
-            if (int(one(poly, 70, "0")) & 1 == 0 or int(one(poly, 90, "0")) != 4
+            count = int(one(poly, 90, "0"))
+            if (int(one(poly, 70, "0")) & 1 == 0 or (not 3 <= count <= 128 if interior else count != 4)
                     or Decimal(one(poly, 38, "0")) != 0
                     or tuple(Decimal(one(poly, k, v)) for k, v in ((210, "0"), (220, "0"), (230, "1"))) != (0, 0, 1)
                     or any(Decimal(v) != 0 for k, v in poly if k in (40, 41, 42, 43))):
                 raise ValueError("Source boundary outside straight planar modelspace rectangle profile")
             xy = [(k, Decimal(v)) for k, v in poly if k in (10, 20)]
-            if [k for k, _ in xy] != [10, 20] * 4 or not all(v.is_finite() for _, v in xy):
+            if [k for k, _ in xy] != [10, 20] * count or not all(v.is_finite() for _, v in xy):
                 raise ValueError("Invalid raw boundary vertices")
-            points = [(xy[n][1], xy[n + 1][1]) for n in range(0, 8, 2)]
+            points = [(xy[n][1], xy[n + 1][1]) for n in range(0, 2 * count, 2)]
             layer = one(poly, 8, "0")
         elif not records and len(line_records) == 4:
             edges = []
@@ -100,6 +101,29 @@ def inspect_scale_witness(data, candidate, *, unit_override=None):
                 raise ValueError("Boundary lines do not form a closed rectangle")
         else:
             raise ValueError("Source boundary is not unambiguous")
+        if interior:
+            if len(records) != 1:
+                raise ValueError("Interior envelope requires a single closed planar polyline")
+            from shapely.geometry import Polygon, box
+
+            scale = UNIT_SCALES[effective]
+            origin = tuple(Decimal(v) for v in candidate["origin_raw"])
+            width, length = (Decimal(candidate[k]) for k in ("width_m", "length_m"))
+            if (scale != Decimal(candidate["scale_to_m"]) or candidate["layer"] != layer
+                    or min(width, length) <= 0):
+                raise ValueError("Invalid envelope scale or dimensions")
+            # Independently re-read raw coordinates, relative to the proposed
+            # envelope origin to avoid large CAD-coordinate cancellation.
+            parcel = Polygon([(float((x-origin[0])*scale), float((y-origin[1])*scale)) for x, y in points])
+            envelope = box(0, 0, float(width), float(length))
+            if not parcel.is_valid or not parcel.covers(envelope):
+                raise ValueError("Proposed envelope is not wholly inside the original parcel")
+            return {**result, "status": "PASS", "method": "raw_ascii_polygon_containment_v1",
+                    "scope": "INTERIOR_RECTANGLE_ONLY", "parcel_vertices_raw": [list(map(str, point)) for point in points],
+                    "parcel_area_m2": str(parcel.area), "insunits": effective, "declared_insunits": declared,
+                    "unit_basis": "USER_CONFIRMED" if unit_override is not None else "DECLARED",
+                    "origin_raw": list(map(str, origin)), "scale_to_m": str(scale),
+                    "width_m": str(width), "length_m": str(length), "layer": layer}
         xs, ys = {x for x, _ in points}, {y for _, y in points}
         if len(xs) != 2 or len(ys) != 2 or len(set(points)) != 4:
             raise ValueError("Source rectangle geometry invalid")
@@ -119,5 +143,6 @@ def inspect_scale_witness(data, candidate, *, unit_override=None):
                 or report["layer"] != candidate["layer"]):
             return {**report, "status": "FAIL", "reason": "Normalized proposal differs from original source units or coordinates"}
         return {**report, "status": "PASS"}
-    except (ValueError, InvalidOperation, OverflowError, KeyError, TypeError) as error:
+    except (ValueError, InvalidOperation, OverflowError, KeyError, TypeError, ImportError) as error:
         return {**result, "reason": str(error)}
+

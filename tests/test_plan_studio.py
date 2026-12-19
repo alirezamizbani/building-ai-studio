@@ -1673,3 +1673,50 @@ def test_compound_search_backtracks_when_first_branch_is_blocked(monkeypatch):
     assert result[3]["search"]["alternatives_explored"] == 1
     assert result[3]["search"]["attempted"] == 4
     assert result[3]["planning"][0]["chosen_child_digest"] == "alternative"
+
+
+
+def test_chamfered_site_interior_envelope_and_native_export(server):
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon
+
+    points = [(100000, 200000), (110000, 200000), (110000, 208000),
+              (108000, 209000), (102000, 209000), (100000, 208000)]
+    drawing = ezdxf.new()
+    drawing.units = 4
+    drawing.modelspace().add_lwpolyline(points, close=True)
+    stream = io.StringIO()
+    drawing.write(stream)
+    h = headers(server)
+    h.update({"Content-Type": "application/octet-stream", "X-Input-Filename": b"chamfered.dxf".hex()})
+    status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert status == 200
+    report = json.loads(raw)
+    candidate = report["site_candidate"]
+    witness = report["evidence"]["site_scale_witness"]
+    assert witness["status"] == "PASS"
+    assert witness["scope"] == "INTERIOR_RECTANGLE_ONLY"
+    assert Decimal(witness["parcel_area_m2"]) == Decimal(88)
+    assert [Decimal(candidate[key]) for key in ("width_m", "length_m")] == [10, 8]
+    from building_ai.drawing.site_scale_witness import inspect_scale_witness
+
+    forged = dict(candidate, origin_raw=["95000", "200000"])
+    assert inspect_scale_witness(stream.getvalue().encode(), forged, interior=True)["status"] != "PASS"
+    draft = payload(server)
+    draft["site_ref"] = candidate["site_ref"]
+    status, start = submit(server, draft)
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["publication"]["status"] == "PASS"
+    assert job["site_binding"]["source_sha256"] == report["source"]["sha256"]
+    assert job["site_scale_witness"]["scope"] == "INTERIOR_RECTANGLE_ONLY"
+    native = f"/plan/jobs/{job['id']}/files/option-{job['options'][0]['option']}/plan-source-xy.dxf"
+    status, _, exported = request(server, "GET", native)
+    assert status == 200
+    readback = ezdxf.read(io.StringIO(exported.decode("utf-8")))
+    (site,) = readback.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    actual = Polygon(site.get_points("xy"))
+    assert Polygon(points).covers(actual)
+    assert actual.area == 80_000_000

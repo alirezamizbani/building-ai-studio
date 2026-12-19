@@ -262,3 +262,7 @@ Local Ollama qwen3:8b via fixed loopback, bounded conversational requirements an
 
 - CI روی aadac125: [Studio Linux](https://github.com/alirezamizbani/building-ai-studio/actions/runs/50129730370) ۴۷ API PASS؛ مسیر مرورگر در assertion پیام عدم استفاده طراحی مستقل از فایل متوقف شد. هشدار صریح پیشین بازگردانده شد و select واحد برای عرض موبایل محدود شد. پذیرش سرشاخه جدید دوباره لازم است.
 
+
+
+## STUDIO-METRIC-PARCEL-01 — IN_REVIEW — 2026-12-19
+Owner 02 / 03 / 08 / 10. Base main `b595a16e`, branch [fix/studio-metric-parcel-20261219](https://github.com/alirezamizbani/building-ai-studio/tree/fix/studio-metric-parcel-20261219). Acceptance: source-bound metric grid (1m/10cm/1cm), unchanged scale under zoom, conservative proposed rectangular envelope wholly inside one straight closed irregular polyline, explicit confirmation and source-XY overlay after real solver/publication. Preserve full source outline, retain advanced tools in advanced view; no silent detached plan. Independent raw ASCII containment and native export API regression. Browser acceptance via [branch CI](https://github.com/alirezamizbani/building-ai-studio/actions?query=branch%3Afix%2Fstudio-metric-parcel-20261219). Full irregular polygon-native solving, setbacks/code verification, actual user's Drawing2.dwg, Windows laptop acceptance and H25 remain unverified. Interior envelope is **not** the buildable site or whole parcel; multi-storey capacity study blocked for this scope.

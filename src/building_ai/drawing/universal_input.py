@@ -4,7 +4,7 @@ import csv
 import io
 import json
 import re
-from decimal import Decimal
+from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from hashlib import sha256
 from pathlib import PurePath
 from unicodedata import category
@@ -170,6 +170,66 @@ def _proposal(rectangle, unit):
             "layer": layer, "orientation": "NORTH_POSITIVE_Y"}
 
 
+def _interior_proposal(analysis, unit):
+    """Bounded conservative rectangle inside one unambiguous straight parcel.
+
+    Search on a metric lattice, not the parcel bounding box. The raw-tag
+    witness separately verifies containment. No change to source vertices.
+    """
+    if unit not in UNIT_SCALES or _rectangle(analysis) is not None:
+        return None
+    shapes = analysis.get("polylines", [])
+    if len(shapes) != 1:
+        return None
+    shape = shapes[0]
+    vertices = shape.get("vertices", [])
+    if not shape.get("closed") or not shape.get("previewable") or not 3 <= len(vertices) <= 128:
+        return None
+    try:
+        from shapely.geometry import Polygon, box
+    except ImportError:
+        return None  # optional plan dependency; preview remains available
+    points = [(Decimal(str(x)), Decimal(str(y))) for x, y in vertices]
+    scale = UNIT_SCALES[unit]
+    origin = tuple(min(p[i] for p in points) for i in (0, 1))
+    local = [tuple((p[i] - origin[i]) * scale for i in (0, 1)) for p in points]
+    w, h = (max(p[i] for p in local) for i in (0, 1))
+    if not (4 <= min(w, h) <= max(w, h) <= 200):
+        return None
+    polygon = Polygon([(float(x), float(y)) for x, y in local])
+    if not polygon.is_valid or polygon.area <= 0:
+        return None
+    # At most 100x100 cells, even for large plots; never round outwards.
+    step = max(Decimal("0.1"), (max(w, h) / Decimal(10)).to_integral_value(rounding=ROUND_CEILING) / 10)
+    nx, ny = (int((v / step).to_integral_value(rounding=ROUND_FLOOR)) for v in (w, h))
+    heights = [0] * nx
+    best = None
+    limit = min(200, int(Decimal(20) / step))
+    for y in range(ny):
+        for x in range(nx):
+            cell = box(float(x * step), float(y * step), float((x+1)*step), float((y+1)*step))
+            heights[x] = heights[x] + 1 if polygon.covers(cell) else 0
+        for left in range(nx):
+            tallest = ny
+            for right in range(left, min(nx, left + limit)):
+                tallest = min(tallest, heights[right], limit)
+                if not tallest:
+                    break
+                width, length = (right-left+1)*step, tallest*step
+                if min(width, length) < 4:
+                    continue
+                score = (width*length, -left, -(y+1-tallest))
+                if best is None or score > best[0]:
+                    best = (score, left*step, (y+1-tallest)*step, width, length)
+    if best is None:
+        return None
+    _, x, y, width, length = best
+    raw_origin = (origin[0] + x / scale, origin[1] + y / scale)
+    return {"width_m": str(width), "length_m": str(length), "status": "NEEDS_CONFIRMATION",
+            "origin_raw": list(map(str, raw_origin)), "scale_to_m": str(scale),
+            "layer": shape["layer"], "orientation": "NORTH_POSITIVE_Y"}
+
+
 def _solver_eligible(candidate):
     return candidate is not None and all(
         4 <= Decimal(candidate[k]) <= 200 and Decimal(candidate[k]) % Decimal("0.1") == 0
@@ -212,10 +272,10 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
             # Let the user resolve incorrect/missing CAD metadata without touching
             # coordinates. Each displayed option is independently read from raw tags.
             options = []
-            if rectangle is not None:
+            if rectangle is not None or len(analysis.get("polylines", [])) == 1:
                 for unit in UNIT_SCALES:
-                    proposal = _proposal(rectangle, unit)
-                    check = inspect_scale_witness(decoded, proposal, unit_override=unit)
+                    proposal = _proposal(rectangle, unit) if rectangle is not None else _interior_proposal(analysis, unit)
+                    check = inspect_scale_witness(decoded, proposal, unit_override=unit, interior=rectangle is None)
                     if check["status"] == "PASS":
                         options.append({"unit": unit, "width_m": proposal["width_m"],
                                         "length_m": proposal["length_m"],
@@ -223,7 +283,12 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
                 if options:
                     report["evidence"]["site_unit_options"] = options
             candidate = _site_candidate(analysis, unit_override)
-            witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override)
+            if rectangle is None:
+                unit = unit_override if unit_override is not None else analysis.get("drawing_units", {}).get("insunits_code")
+                candidate = _interior_proposal(analysis, unit)
+                if not _solver_eligible(candidate):
+                    candidate = None
+            witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override, interior=rectangle is None)
             if ext == ".dwg":
                 # The raw-tag witness measures the decoded DXF, NOT original
                 # binary DWG. Preserve both identities; never relabel the hash.
@@ -282,3 +347,4 @@ def witness_matches_source(witness, original_sha256):
         and conversion.get("decoded_sha256") == witness.get("source_sha256")
         and bool(re.fullmatch(r"[a-f0-9]{64}", str(witness.get("source_sha256"))))
     )
+
