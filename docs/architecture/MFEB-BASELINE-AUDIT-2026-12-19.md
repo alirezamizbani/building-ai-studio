@@ -1,0 +1,10 @@
+# MFEB baseline audit — 2026-12-19
+Status: NOT_RUN. Delivery overlay only; frozen MFEB V3.2 and H25 unchanged.
+Base: PR64 855c735f0dbe182b358b4c23851c86e4dfdf620b.
+Compare main, this pinned product revision, and a source-verified advanced brain revision (PR57/59/61 candidates). Record exact SHAs, separate locked environments, pip freeze, Python, OR-Tools, seeds and effective resource budgets. Fetch permitted; no merge or product changes.
+Official H25: follow existing protocol, at most one official run/day across revisions; if eligibility or prior run cannot be established, BLOCKED. Smoke tests on development cases only. Other runs UNOFFICIAL. Preserve original benchmark hashes. Never infer infeasibility from timeout. Report solvable, invalid and unknown cases separately; retain unsupported cases.
+Independent evaluator: no calls to product verify_plan or verify_dxf. Self-test on hand-authored valid and invalid geometry before H25. Missing required element FAIL; unrepresentable required element CONTRACT_GAP/UNKNOWN; disagreement UNKNOWN. Selector separate from final evaluator. Report actual default budgets unless equal. Deterministic repeatability smoke; stochastic unofficial runs three seeds if feasible, clustered by problem family.
+Trace actual upload/admission/generate/worker/verify/display/export including subprocesses; distinguish source presence, execution and causal contribution. Test LLM available/unavailable in isolation without stopping user services.
+Capability statuses: IMPLEMENTED_AND_RUN, IMPLEMENTED_NOT_CONNECTED, PARTIAL_IMPLEMENTATION, STUB_OR_MOCK, DOCUMENTATION_ONLY, EXECUTED_FAILED, UNKNOWN_OR_NOT_TESTED. Include claimed_by, verified_by, SHA, file/function/line, evidence path.
+Outputs: AUDIT-SUMMARY.md, H25-RESULTS.json, FAILURE-ANALYSIS.csv, MFEB-CAPABILITY-MATRIX.csv, BRANCH-MATRIX.csv, ENVIRONMENT-MATRIX.json, SMOKE-TEST-RESULTS.json, RUNTIME-TRACE.json, VERIFIER-DISAGREEMENTS.csv, EVIDENCE-MANIFEST.json, CLAUDE-REVIEW.md. Retain raw logs and SHA256 hashes. No paid API or new model downloads.
+This commit is a protocol, not an executed audit or proof of product capability.
