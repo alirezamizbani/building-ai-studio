@@ -181,3 +181,11 @@
 #learned-status:empty{display:none!important}
 #learned-downloads:not([hidden]){display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
 #learned-downloads a{padding:.55rem;border:1px solid var(--accent);border-radius:4px}
+
+#learned-program{margin:.5rem 0;padding:.6rem;border:1px solid var(--line);border-radius:5px}
+.learned-program-fields{display:flex;flex-wrap:wrap;gap:.45rem .8rem;align-items:end}
+.learned-program-fields label{display:flex;flex-direction:column;gap:.2rem;font-size:.82rem;min-width:0}
+.learned-program-fields input{width:9rem;max-width:100%}
+.learned-program-fields select{min-width:4rem}
+#learned-program details{margin-top:.45rem}
+#learned-downloads label{display:flex;align-items:center;gap:.4rem}

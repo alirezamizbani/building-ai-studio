@@ -30,6 +30,8 @@ function updateGenerate(){
  document.body.classList.toggle("limited-site",siteMode==="pending"&&currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY");
  document.body.classList.toggle("auto-site",siteMode==="bound"&&Boolean(currentInput?.site_candidate?.suggested_entry_m));
  $("width").max=$("length").max=String(designCap());
+ $("learned-program").hidden=!useLearned()||programMode;
+ for(const field of $("learned-program").querySelectorAll("input,select"))field.disabled=polling||uploadBusy;
  const entry=Number($("entry").value),width=Number($("width").value),half=Number(template?.entry_clear_width_m||1)/2;
  const margin=Number(template?.exterior_wall_m||.2)+half;
  const entryOK=Boolean($("entry").value)&&entry>=margin-1e-8&&entry<=width-margin+1e-8&&Math.abs(entry*10-Math.round(entry*10))<1e-7;
@@ -48,7 +50,7 @@ function updateGenerate(){
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
  $("generate").textContent=useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
- $("learned-status").textContent=siteMode==="bound"?(useLearned()?"مدل Flow Matching · دو خواب، یک حمام، یک بالکن؛ پیشنهاد آزمایشی":learnedConfigured?"موتور هندسی؛ برای مدل آموزشی به نمای ساده بروید.":"مدل آموزش‌دیده نصب نیست؛ گزینه فعلی فقط موتور هندسی است."):"";
+ $("learned-status").textContent=siteMode==="bound"?(useLearned()?"مدل Flow Matching · تولید و مقایسه دو پیشنهاد در محدوده زمین (طراحی مشروط به مرز هنوز فعال نیست)":learnedConfigured?"موتور هندسی؛ برای مدل آموزشی به نمای ساده بروید.":"مدل آموزش‌دیده نصب نیست؛ گزینه فعلی فقط موتور هندسی است."):"";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?(entryOK?"طراحی روی محدوده تأییدشده انجام می‌شود.":`محل ورودی را روی ضلع پایین، حداقل ${margin.toFixed(2)} متر از گوشه‌ها مشخص کنید.`):"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
  $("entry-control").hidden=programMode||siteMode==="pending";
@@ -326,45 +328,76 @@ function renderSourcePlan(job,option){
  inputView.prepend(image);renderSourceEnvelope();refreshMetricGrid();
 }
 function learnedFileURL(job,name){return `/plan/learned/${job.id}/files/${name}`;}
-function showLearned(job){
+function showLearned(job, optionNumber=1){
  learnedJob=job;
+ const chosen=job.options?.find(o=>o.option===optionNumber);
+ const report=chosen?.report||job.report;
+ const file=name=>learnedFileURL(job,chosen?.files?.[name]||name);
  const c=job.site_binding,p=window.StudioSourceProjection;
  canvasFrame={x:0,y:0,w:Number(c.width_m),h:Number(c.length_m)};
- selectedPlan=true;focusView.src=learnedFileURL(job,"plan-cad.svg");
+ selectedPlan=true;focusView.src=file("plan-cad.svg");
  $("focused-title").textContent="پلان مفهومی مدل آموزش‌دیده";
  $("focused-plan").hidden=false;
  if(p&&job.source_sha256===sourceReport?.source.sha256){
   const scale=Number(c.scale_to_m),origin=c.origin_raw.map(Number),ppm=p.rawToView/scale;
   const [x,y]=p.project([origin[0],origin[1]+canvasFrame.h/scale]);
   inputView.querySelector("#source-plan-image")?.remove();
-  inputView.prepend(gridElement("image",{id:"source-plan-image",href:learnedFileURL(job,"plan-cad.svg"),
+  inputView.prepend(gridElement("image",{id:"source-plan-image",href:file("plan-cad.svg"),
    x:x-.7*ppm,y:y-.8*ppm,width:(canvasFrame.w+1.4)*ppm,height:(canvasFrame.h+2.1)*ppm,"pointer-events":"none"}));
  }
  switchView(inputView.querySelector("#source-plan-image")?"source":"plan");
  const links=$("learned-downloads");links.replaceChildren();links.hidden=false;
- for(const [name,label] of [["plan-source-xy.dxf","دانلود DXF اتوکد · مختصات اصلی"],["report.json","گزارش کنترل و منشأ مدل"]]){
-  const a=text("a",label);a.href=learnedFileURL(job,name);a.download=name;links.append(a);
+ if(job.options?.length>1){
+  const label=text("label","گزینه‌های مدل ");
+  const select=document.createElement("select");
+  select.setAttribute("aria-label","انتخاب پلان آموزش‌دیده");
+  for(const candidate of job.options){
+   const item=text("option",`گزینه ${candidate.option} · ${Number(candidate.report.clear_area_m2).toFixed(1)} م²`+(candidate.option===1?" · پیشنهادی":""));
+   item.value=String(candidate.option);item.selected=candidate.option===optionNumber;select.append(item);
+  }
+  select.addEventListener("change",()=>showLearned(job,Number(select.value)));label.append(select);links.append(label);
  }
- $("simple-job-state").textContent="طرح مدل آموزش‌دیده آماده است · "+Number(job.report.clear_area_m2).toFixed(1)+" مترمربع";
- $("simple-job-error").textContent="کنترل هندسی و بازخوانی DXF موفق؛ مبلمان تولید نشده و کیفیت حرفه‌ای و ضوابط تأیید نشده‌اند.";
+ for(const [name,label] of [["plan-source-xy.dxf","دانلود DXF اتوکد · مختصات اصلی"],["report.json","گزارش کنترل و منشأ مدل"]]){
+  const a=text("a",label);a.href=file(name);a.download=chosen?.files?.[name]||name;links.append(a);
+ }
+ if(job.files["comparison.json"]){const a=text("a","مقایسه گزینه‌ها");a.href=learnedFileURL(job,"comparison.json");a.download="comparison.json";links.append(a);}
+ const review=report.concept_review;
+ $("simple-job-state").textContent=`گزینه ${optionNumber} از ${job.options?.length||1} · مساحت مفید ${Number(report.clear_area_m2).toFixed(1)} م²`+
+  (review?.target_clear_m2!=null?` (هدف: ${review.target_clear_m2} م²)`:"");
+ $("simple-job-error").textContent="کنترل هندسی و بازخوانی DXF موفق؛ جانمایی داخل زمین است، نه طراحی مشروط به مرز. مبلمان و ضوابط تأیید نشده‌اند."+
+  (review?.rooms_requiring_bedroom_transit?.length?" برخی فضاها نیازمند عبور از اتاق خواب‌اند.":"");
 }
+function learnedProgram(){
+ const area=id=>$(id).value===""?null:Number($(id).value);
+ return {bedrooms:Number($("learned-bedrooms").value),bathrooms:Number($("learned-bathrooms").value),
+  balconies:Number($("learned-balconies").value),size:$("learned-size").value,target_clear_m2:area("learned-target-area"),
+  min_kitchen_m2:area("learned-min-kitchen"),min_bedroom_m2:area("learned-min-bedroom")};
+}
+$("learned-program").addEventListener("change",()=>{
+ if(learnedJob?.state==="COMPLETED"&&!learnedRunning){
+  $("simple-job-state").textContent="خواسته تغییر کرد؛ طرح نمایش‌داده‌شده متعلق به اجرای قبلی است. دوباره تولید کنید.";
+ }
+});
 async function runLearned(){
+ if([...$("learned-program").querySelectorAll("input")].some(field=>!field.reportValidity()))return;
+ const program=learnedProgram();
  clearResults();learnedRunning=true;polling=true;updateGenerate();
  $("simple-job-state").textContent="اجرای مدل آموزش‌دیده روی CPU… (ممکن است چند دقیقه طول بکشد)";
  $("simple-job-error").textContent="";
  const revision=inputRevision;
  try{
   let job=await api("/plan/learned",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
-   body:JSON.stringify({site_ref:siteRef,entry_x_m:$("entry").value,entry_y_m:currentInput?.site_candidate?.suggested_entry_y_m||"0"})});
+   body:JSON.stringify({site_ref:siteRef,entry_x_m:$("entry").value,entry_y_m:currentInput?.site_candidate?.suggested_entry_y_m||"0",program})});
   while(job.state==="RUNNING"){
    await new Promise(resolve=>setTimeout(resolve,1500));
    job=await api(`/plan/learned/${job.id}`);
+   if(job.state==="RUNNING")$("simple-job-state").textContent=`در حال تولید و مقایسه · ${job.attempts.length} از ۲ تلاش پایان یافته`;
   }
   if(revision!==inputRevision)return;
   learnedJob=job;
   if(job.state==="COMPLETED")showLearned(job);
   else{
-   $("simple-job-state").textContent=job.state==="NO_SOLUTION"?"پیشنهادهای مدل در کنترل هندسی پذیرفته نشدند؛ موتور هندسی جایگزین نشد.":"اجرای مدل یا ساخت خروجی کامل نشد؛ موتور هندسی جایگزین نشد.";
+   $("simple-job-state").textContent=job.state==="NO_SOLUTION"?"پیشنهادهای مدل از کنترل زمین، برنامه و هندسه عبور نکردند؛ موتور هندسی جایگزین نشد.":"اجرای مدل یا ساخت خروجی کامل نشد؛ موتور هندسی جایگزین نشد.";
    $("simple-job-error").textContent=[job.error,...job.attempts.map(a=>a.reason)].filter(Boolean).join(" | ");
    const links=$("learned-downloads");links.hidden=false;
    for(let i=1;i<=job.attempts.length;i++){

@@ -158,15 +158,25 @@ def check_learned_vector(raw, *, bedrooms=2, bathrooms=1, balconies=None):
 
 def verify_placement(parcel, plan):
     """Verify final position independently of search; no cropping or area rescaling."""
+    from shapely.geometry import LineString
     from shapely.ops import unary_union
 
     parts = [plan["footprint"], plan["walls"], *(p for _, p in plan["rooms"].values()),
              *(l for l, *_ in plan["openings"]), *plan["railings"]]
     if not parcel.is_valid or not parcel.covers(unary_union(parts)):
         raise ValueError("Plan extends outside confirmed parcel")
+    # Independently recompute the exterior straight approach from the actual
+    # transformed front opening. This is not a full accessibility assessment.
+    _, front, thickness = plan["front"]
+    entry = plan.get("placement", {}).get("requested_entry_m")
+    if entry is not None:
+        path = LineString([(front.centroid.x, front.centroid.y-thickness/2-.025), entry])
+        if not parcel.buffer(1e-7).covers(path) or path.intersects(plan["footprint"]):
+            raise ValueError("Direct exterior entrance approach is not clear inside parcel")
     return {"status": "CONCEPT_GEOMETRY_PASS", "parcel_area_m2": parcel.area,
             "footprint_area_m2": plan["footprint"].area,
             "clear_area_m2": sum(p.area for _, p in plan["rooms"].values()),
             "room_areas_m2": [{"type": role, "area_m2": p.area} for role, p in plan["rooms"].values()],
+            "direct_exterior_approach": "PASS" if entry is not None else "UNVERIFIED",
             "professional_approval": False, "regulatory_approval": False,
             "daylight_approval": False, "scope": "geometry, program, wall-host and door graph only"}

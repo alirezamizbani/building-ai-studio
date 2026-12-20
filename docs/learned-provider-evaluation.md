@@ -28,3 +28,42 @@ Acceptance evidence is layered:
 3. On actual laptop: upload actual DWG, verify one known real edge length to disambiguate declared inches vs metres. Click model generation; record SHA, model/weight hashes, seed, raw JSON, times, rejection reasons and native DXF. Check all source-frame geometry in AutoCAD. Reject if real inference was not executed, when the source extends beyond bounds, if semantic rooms missing, or if CAD readback disagrees.
 4. Furnishing experiment only after step 3: select ready trained model with permitted weights and a headless output of object class, footprint and orientation in the same SI room frame. Use actual room polygons/openings, not only an image. Verify each object contained in its room, collision and door swing/clearance, path to usable objects, type-specific required fixtures. Report missing types and UNVERIFIED circulation rather than claim completion. Export accepted objects as editable A-FURN blocks/layer; no manually generated furniture placement or false placeholders. Test on private data only locally.
 5. Native parcel-conditioned generation, multi-unit, common MFEB Coordinator, R1/R2/R3, independent Critic and architect preferences remain separate evidence gates. Compare common problems with no output in denominator and do not reuse Selector as final evaluator. H25 remains frozen. Professional approval requires independent human/regulatory validation.
+
+### Recovery increment: request-driven comparison (MFEB-RECOVERY-R01-R02)
+
+On the pinned upstream revision, the CLI supports the four documented prompt
+conditions (size, bedrooms, bathrooms, balconies); the parser also recognizes
+zero balconies. The new private request adapter exposes bounded values for
+these conditions, preserves the initial 2/1/1 defaults and rejects raw prompts
+and unknown fields. Target net area is a **selection preference**, not an
+input condition of this pretrained model. Explicit bedroom/kitchen minimums
+are checked against independently measured clear polygons. No local code
+generates room layouts or furniture.
+
+Each job attempts the two existing seeds under the unchanged per-attempt CPU,
+memory and wall-time caps. It checks full-parcel containment, the direct
+exterior approach within the true site, exact requested room counts and user
+minimums; exact duplicate geometry is not offered twice. Accepted plans are
+ordered lexicographically by access-through-bedroom proxy, direct-exterior
+window proxy, requested area deviation, distance from entry and seed.
+The ordering is deliberately not a learned architect preference or a
+professional quality score. The source-frame DXFs, raw vectors, comparison,
+per-option reports and preview are individually hashed; previous best-option
+file names remain compatible. The front-door approach and inferred door
+swings are geometric drafting evidence, not accessibility compliance.
+
+Existing Windows installation: close the old Studio terminal, pull the
+PR69 branch with fast-forward only, run the existing
+`scripts/start-learned-studio.ps1 -SkipSetup -Port 8770`, then open
+`http://127.0.0.1:8770/plan/`. Upload the original file, confirm the real
+drawing unit if needed, select program and optionally area targets/minima,
+then use the learned generation button. Select another accepted option if
+available and download its native coordinate DXF and comparison JSON.
+Two model attempts can take longer than the old first-match path.
+
+Not delivered: a boundary-conditioned pretrained generator, learned
+furniture, free-topology MFEB Coordinator/Repair, arbitrary sites/entrance
+sides, setbacks, professional CAD sheet or code approval. The existing
+Text2Floorplan CPU path remains the explicitly labeled limited learned concept route, and never calls the deterministic engine on failure.
+Graph2Plan/FLOORA/ATISS/SemLayoutDiff are not installed or enabled by this
+increment; model/runtime/rights qualification remains a separate gate.

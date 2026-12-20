@@ -7,10 +7,10 @@ import subprocess
 import threading
 from uuid import uuid4
 
+from building_ai.building_model.learned_brief import LearnedBrief
 from gateway.plan_process import PlanProcess
 
 MAX_VECTOR_BYTES = 2 * 1024**2
-PROMPT = "A 2-bedroom apartment with 1 bathroom and 1 balcony."
 SEEDS = (42, 137)
 
 
@@ -36,8 +36,14 @@ def submit_learned(service, payload):
     from building_ai.providers.text2floorplan import configuration
     from gateway.plan_service import MAX_JOBS, PlanError
 
-    if not isinstance(payload, dict) or set(payload) != {"site_ref", "entry_x_m", "entry_y_m"}:
+    if (not isinstance(payload, dict)
+            or not {"site_ref", "entry_x_m", "entry_y_m"} <= set(payload)
+            or set(payload) - {"site_ref", "entry_x_m", "entry_y_m", "program"}):
         raise PlanError(400, "زمین و ورودی معتبر لازم است.")
+    try:
+        brief = LearnedBrief.parse(payload.get("program", {}))
+    except (ValueError, TypeError, OverflowError) as error:
+        raise PlanError(400, str(error)) from error
     config = configuration()
     if config is None or any(find_spec(pkg) is None for pkg in ("shapely", "ezdxf")):
         raise PlanError(503, "مدل آموزش‌دیده نصب یا پیکربندی نشده است؛ جایگزین هندسی اجرا نمی‌شود.")
@@ -52,7 +58,7 @@ def submit_learned(service, payload):
             raise PlanError(400, "مرز کامل قطعه برای مدل آموزشی تأیید نشده است.")
         from math import isfinite
 
-        # No client-supplied geometry, prompt or model executable.
+        # No client-supplied geometry, raw prompt or model executable.
         try:
             entry = tuple(float(payload[k]) for k in ("entry_x_m", "entry_y_m"))
             if not all(isfinite(x) and 0 <= x <= float(binding[k])
@@ -65,16 +71,17 @@ def submit_learned(service, payload):
         ident = uuid4().hex
         service.learned_jobs[ident] = {"id": ident, "state": "RUNNING", "site_binding": binding,
                                        "attempts": [], "scope": "LEARNED_CONCEPT",
+                                       "program": brief.record(),
                                        "source_sha256": binding["source_sha256"]}
         service.active = "learned:" + ident
-        worker = threading.Thread(target=_worker, args=(service, ident, config, binding, witness, entry),
+        worker = threading.Thread(target=_worker, args=(service, ident, config, binding, witness, entry, brief),
                                   daemon=True)
         service.study_thread = worker
         worker.start()
         return copy.deepcopy(service.learned_jobs[ident])
 
 
-def _worker(service, ident, config, binding, witness, entry):
+def _worker(service, ident, config, binding, witness, entry, brief):
     from shapely.geometry import Polygon, box
 
     from building_ai.design.learned_placement import place_learned
@@ -89,9 +96,14 @@ def _worker(service, ident, config, binding, witness, entry):
         check_learned_vector,
         verify_placement,
     )
+    from building_ai.verification.learned_review import (
+        candidate_identity,
+        review_learned,
+        selection_key,
+    )
 
     folder = service.root / ("learned-" + ident)
-    result = {"state": "NO_SOLUTION", "error": "هیچ پیشنهاد مدل در مرز زمین و کنترل هندسه پذیرفته نشد."}
+    result = {"state": "NO_SOLUTION", "error": "هیچ پیشنهاد مدل در بودجه فعلی از کنترل زمین، برنامه و هندسه عبور نکرد."}
     try:
         folder.mkdir()
         ring = binding.get("parcel_vertices_m")
@@ -103,13 +115,16 @@ def _worker(service, ident, config, binding, witness, entry):
             raise ValueError("Invalid parcel")
         root = config[0]
         env = _model_environment(folder)
+        candidates = []
+        identities = set()
+        prompt = brief.prompt()
         for index, seed in enumerate(SEEDS, 1):
             attempt = folder / f"attempt-{index}"
             attempt.mkdir()
             process = None
             phase = "MODEL_EXECUTION"
             try:
-                args = command(config, attempt, seed, PROMPT)
+                args = command(config, attempt, seed, prompt)
                 with (attempt / "stdout.log").open("wb") as out, (attempt / "stderr.log").open("wb") as err:
                     with service.lock:
                         if service.closed:
@@ -131,28 +146,34 @@ def _worker(service, ident, config, binding, witness, entry):
                 raw_bytes = files[0].read_bytes()
                 raw = json.loads(raw_bytes)
                 phase = "GEOMETRY_CHECK"
-                plan = place_learned(parcel, check_learned_vector(raw, balconies=1), entry)
+                plan = place_learned(parcel, check_learned_vector(
+                    raw, bedrooms=brief.bedrooms, bathrooms=brief.bathrooms, balconies=brief.balconies), entry)
                 report = verify_placement(parcel, plan)
                 report.update(model=MODEL_ID, checkpoint_sha256=MODEL_SHA256, source_revision=SOURCE_REVISION,
-                              prompt=PROMPT, seed=raw.get("seed"), requested_seed=seed,
+                              prompt=prompt, seed=raw.get("seed"), requested_seed=seed,
+                              program=brief.record(),
                               source_sha256=binding["source_sha256"], placement=plan["placement"],
                               raw_vector_sha256=hashlib.sha256(raw_bytes).hexdigest(),
                               furniture="NOT_GENERATED", architectural_quality="UNVERIFIED",
                               limits="Concept, not boundary-conditioned inference; rigid placement, no code compliance")
+                review = review_learned(plan, parcel, brief)
+                report["concept_review"] = review
+                identity = candidate_identity(plan)
+                if identity in identities:
+                    with service.lock:
+                        service.learned_jobs[ident]["attempts"].append({
+                            "seed": seed, "status": "DUPLICATE", "phase": "GEOMETRY_CHECK"})
+                    continue
                 phase = "CAD_EXPORT"
                 cad = export_learned_dxf(parcel, plan, binding, witness["insunits"])
                 contents = {"plan-source-xy.dxf": cad,
                             "plan-cad.svg": learned_svg(parcel, plan, width, height),
                             "proposal.json": raw_bytes,
                             "report.json": json.dumps(report, ensure_ascii=False, indent=2).encode()}
-                digests = {}
-                for name, body in contents.items():
-                    (folder/name).write_bytes(body)
-                    digests[name] = hashlib.sha256(body).hexdigest()
-                result = {"state": "COMPLETED", "report": report, "files": digests}
+                identities.add(identity)
+                candidates.append((report, contents))
                 with service.lock:
                     service.learned_jobs[ident]["attempts"].append({"seed": seed, "status": "ACCEPTED"})
-                break
             except (ValueError, KeyError, TypeError, OSError, ArithmeticError, RuntimeError) as error:
                 with service.lock:
                     service.learned_jobs[ident]["attempts"].append({
@@ -163,6 +184,36 @@ def _worker(service, ident, config, binding, witness, entry):
                     if process:
                         process.close()
                     service.process = None
+        if candidates:
+            # Compare all bounded attempts. Publish only verified candidates.
+            # The existing file names remain aliases for the recommended option.
+            candidates.sort(key=lambda item: selection_key(item[0]))
+            digests, options = {}, []
+
+            def publish(name, body):
+                (folder/name).write_bytes(body)
+                digests[name] = hashlib.sha256(body).hexdigest()
+
+            for number, (report, contents) in enumerate(candidates, 1):
+                prefix = f"option-{number}-"
+                names = {}
+                for name, body in contents.items():
+                    names[name] = prefix + name
+                    publish(names[name], body)
+                    if number == 1:
+                        publish(name, body)
+                options.append({"option": number, "report": report, "files": names})
+            summary = {
+                "program": brief.record(),
+                "selection_policy": ["bedroom transit proxy", "direct exterior window proxy",
+                                     "absolute target clear area error", "entry shift", "seed"],
+                "scope": "text-conditioned proposals; parcel used for rigid placement and selection, not inference",
+                "attempts": service.learned_jobs[ident]["attempts"],
+                "options": options,
+            }
+            publish("comparison.json", json.dumps(summary, ensure_ascii=False, indent=2).encode())
+            result = {"state": "COMPLETED", "report": options[0]["report"],
+                      "files": digests, "options": options}
         if result["state"] != "COMPLETED" and any(
             a["status"] == "ERROR" for a in service.learned_jobs[ident]["attempts"]
         ):

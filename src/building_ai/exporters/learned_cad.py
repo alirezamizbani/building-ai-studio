@@ -1,6 +1,7 @@
 """Editable DXF from accepted learned concept geometry, in source CAD coordinates."""
+from collections import Counter
 from io import StringIO
-from math import atan2, degrees
+from math import atan2, cos, degrees, radians, sin
 
 from .cad_preview import draw_screen
 
@@ -9,16 +10,53 @@ NAMES = {"living": "Living", "bedroom": "Bedroom", "kitchen": "Kitchen", "bathro
          "dining": "Dining", "storage": "Storage", "study": "Study", "entrance": "Entry"}
 
 
+def _labels(plan):
+    counts = Counter(role for role, _ in plan["rooms"].values())
+    seen = Counter()
+    for role, region in plan["rooms"].values():
+        seen[role] += 1
+        suffix = f" {seen[role]}" if counts[role] > 1 else ""
+        yield NAMES[role] + suffix, region
+
+
+def _door_swing(plan, line, thick, owner, target):
+    """Derive a drafting symbol only if its entire swing fits a clear room.
+
+    The learned vector does not prescribe hinge hardware; this is a geometric
+    drafting inference, not a furnishing/door specification or code check.
+    """
+    from shapely.geometry import Polygon
+
+    candidates = [plan["rooms"][n][1] for n in (owner, target) if n in plan["rooms"]]
+    endpoints = list(line.coords)
+    width = line.length
+    for a, b in (endpoints, endpoints[::-1]):
+        ux, uy = (b[0]-a[0])/width, (b[1]-a[1])/width
+        nx, ny = -uy, ux
+        for sign in (-1, 1):
+            hinge = (a[0]+nx*thick/2*sign, a[1]+ny*thick/2*sign)
+            end = (hinge[0]+nx*width*sign, hinge[1]+ny*width*sign)
+            start, stop = degrees(atan2(uy, ux))%360, degrees(atan2(ny*sign,nx*sign))%360
+            if (stop-start)%360 > 180:
+                start, stop = stop, start
+            sweep = [(hinge[0]+width*cos(radians(start+(stop-start)%360*i/24)),
+                      hinge[1]+width*sin(radians(start+(stop-start)%360*i/24))) for i in range(25)]
+            if any(p.buffer(.004).covers(Polygon([hinge, *sweep])) for p in candidates):
+                return hinge, end, width, start, stop
+    return None
+
+
 def learned_svg(parcel, plan, width, height):
-    return draw_screen(parcel, plan["walls"],
-                       [(NAMES[role], geom) for role, geom in plan["rooms"].values()],
+    swings = [swing for line, kind, thick, owner, target in plan["openings"]
+              if kind != "window" and (swing := _door_swing(plan, line, thick, owner, target))]
+    return draw_screen(parcel, plan["walls"], list(_labels(plan)),
                        [(line, kind) for line, kind, *_ in plan["openings"]],
-                       width, height, railings=plan["railings"])
+                       width, height, railings=plan["railings"], swings=swings)
 
 
 def export_learned_dxf(parcel, plan, binding, units):
     import ezdxf
-    from shapely.geometry import LineString, Point, Polygon
+    from shapely.geometry import Polygon
 
     doc = ezdxf.new("R2018")
     doc.units = units
@@ -52,10 +90,10 @@ def export_learned_dxf(parcel, plan, binding, units):
             native(p), align=TextEntityAlignment.MIDDLE_CENTER)
 
     ring(parcel, "SITE")
-    for role, space in plan["rooms"].values():
+    for name, space in _labels(plan):
         ring(space, "A-ROOM")
         p = space.representative_point()
-        label(f"{NAMES[role]} {space.area:.1f} m2", (p.x, p.y), "A-TEXT")
+        label(f"{name} {space.area:.1f} m2", (p.x, p.y), "A-TEXT")
     walls = list(plan["walls"].geoms) if hasattr(plan["walls"], "geoms") else [plan["walls"]]
     for wall in walls:
         if wall.geom_type != "Polygon":
@@ -73,24 +111,12 @@ def export_learned_dxf(parcel, plan, binding, units):
             for shift in (-thick*.35, 0, thick*.35):
                 segment((a[0]+nx*shift, a[1]+ny*shift), (b[0]+nx*shift, b[1]+ny*shift), "A-GLAZ")
         else:
-            # Door swing derived from measured opening; draw only a clear leaf
-            # in an owner room, never invent a swing when the geometry is tight.
-            candidates = [plan["rooms"][n][1] for n in (owner, target) if n in plan["rooms"]]
-            drawn = False
-            for sign in (-1, 1):
-                hinge = (a[0]+nx*thick/2*sign, a[1]+ny*thick/2*sign)
-                end = (hinge[0]+nx*width*sign, hinge[1]+ny*width*sign)
-                if not any(p.buffer(.004).covers(Point(end)) and
-                           p.buffer(.004).covers(LineString([hinge,end])) for p in candidates):
-                    continue
+            swing = _door_swing(plan, line, thick, owner, target)
+            if swing:
+                hinge, end, width, start, stop = swing
                 segment(hinge, end, "A-DOOR")
-                start, stop = degrees(atan2(uy, ux))%360, degrees(atan2(ny*sign,nx*sign))%360
-                if (stop-start)%360 > 180:
-                    start, stop = stop, start
                 msp.add_arc(native(hinge), width/scale, start, stop, dxfattribs={"layer":"A-DOOR"})
-                drawn = True
-                break
-            if not drawn:
+            else:
                 segment(a, b, "A-DOOR")
     for line in plan["railings"]:
         segment(*list(line.coords), "A-RAIL")

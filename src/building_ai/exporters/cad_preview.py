@@ -1,10 +1,11 @@
 """Noncanonical screen drawing: only accepted metric vectors, no color-filled rooms."""
 from html import escape
+from math import cos, radians, sin
 
 from .plan_files import _svg_path, components, shape, wall_material
 
 
-def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=()):
+def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=(), swings=()):
     """Transparent metric SVG; matching world frame for every layer."""
     w, h = float(width), float(height)
     parts = [
@@ -23,6 +24,10 @@ def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=()):
             parts.append(f'<path d="M {a[0]},{a[1]} L {b[0]},{b[1]}" stroke="#83cee1" stroke-width=".075" fill="none"/>')
         else:
             parts.append(f'<path d="M {a[0]},{a[1]} L {b[0]},{b[1]}" stroke="#e1c89b" stroke-width=".035" fill="none"/>')
+    for hinge, end, radius, start, stop in swings:
+        a, b = [(hinge[0]+radius*cos(radians(deg)), hinge[1]+radius*sin(radians(deg)))
+                for deg in (start, stop)]
+        parts.append(f'<path d="M {hinge[0]},{hinge[1]} L {end[0]},{end[1]} M {a[0]},{a[1]} A {radius},{radius} 0 0 1 {b[0]},{b[1]}" stroke="#e1c89b" stroke-width=".025" fill="none"/>')
     for line in railings:
         coords = " ".join(f"{x},{y}" for x, y in line.coords)
         parts.append(f'<polyline points="{coords}" fill="none" stroke="#c6d3db" stroke-width=".035" stroke-dasharray=".1 .08"/>')

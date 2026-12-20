@@ -9,6 +9,9 @@ def place_learned(parcel, proposal, entry):
 
     px, py, ex, ey = parcel.bounds
     prepared = prep(parcel)
+    prepared_approach = prep(parcel.buffer(1e-7))
+    if not prepared_approach.covers(Point(entry)):
+        raise ValueError("Selected entrance lies outside the confirmed polygon")
     owner, front_line, thickness = proposal["front"]
     best = None
     q = .25
@@ -34,9 +37,11 @@ def place_learned(parcel, proposal, entry):
             candidate = translate(shape, dx, dy)
             if not prepared.covers(candidate):
                 continue
-            # South-facing door must not look into another wing of the building.
-            path = LineString([(south.x+dx, south.y+dy), (south.x+dx, py-.5)])
-            if path.intersects(candidate):
+            # A door near the requested entrance is not enough: a direct
+            # exterior approach must stay in the actual (possibly concave)
+            # parcel and must not cross any portion of the building.
+            path = LineString([(south.x+dx, south.y+dy), entry])
+            if not prepared_approach.covers(path) or path.intersects(candidate):
                 continue
             best = cost, angle, dx, dy
             break
@@ -52,4 +57,4 @@ def place_learned(parcel, proposal, entry):
             "openings": [(transform(l), k, t, a, b) for l, k, t, a, b in proposal["openings"]],
             "railings": [transform(l) for l in proposal["railings"]],
             "front": (owner, transform(front_line), thickness),
-            "placement": {"rotation_deg": angle, "offset_m": [dx, dy], "entry_shift_m": cost**.5}}
+            "placement": {"rotation_deg": angle, "offset_m": [dx, dy], "entry_shift_m": cost**.5, "requested_entry_m": list(entry)}}
