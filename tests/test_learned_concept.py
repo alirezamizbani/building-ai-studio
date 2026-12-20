@@ -135,9 +135,9 @@ def test_learned_job_boundary_and_failure(tmp_path, monkeypatch):
             # readback without downloading weights in ordinary CI.
             script = (
                 "import os, sys, getpass; from pathlib import Path; "
-                "sys.modules['pwd'] = None; assert getpass.getuser() == 'building-ai'; "
+                "sys.modules['pwd'] = None; assert getpass.getuser() == 'building-ai', 'identity mismatch'; "
                 "assert 'HF_TOKEN' not in os.environ; "
-                f"assert Path(os.environ['TORCHINDUCTOR_CACHE_DIR']) == Path({str(attempt.parent / 'torch-cache')!r}); "
+                f"assert Path(os.environ['TORCHINDUCTOR_CACHE_DIR']).samefile(Path({str(attempt.parent / 'torch-cache')!r})), 'cache location mismatch'; "
                 f"Path({str(attempt / 'floorplan_test.json')!r}).write_text({json.dumps(vector)!r})"
             )
             return [sys.executable, "-c", script]
@@ -148,7 +148,10 @@ def test_learned_job_boundary_and_failure(tmp_path, monkeypatch):
         if thread:
             thread.join(timeout=20)
         result = learned_state(service, start["id"])
-        assert result["state"] == "COMPLETED", result
+        assert result["state"] == "COMPLETED", (result, [
+            learned_file(service, start["id"], f"attempt-{n}-stderr.log")[0].decode("utf-8", errors="replace")
+            for n in range(1, len(result["attempts"]) + 1)
+        ])
         assert result["report"]["furniture"] == "NOT_GENERATED"
         assert result["report"]["source_sha256"] == binding["source_sha256"]
         assert learned_file(service, start["id"], "plan-source-xy.dxf")[0]
