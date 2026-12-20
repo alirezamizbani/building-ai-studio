@@ -125,11 +125,21 @@ def test_learned_job_boundary_and_failure(tmp_path, monkeypatch):
         assert err.value.status == 503
         monkeypatch.setattr(text2floorplan, "configuration", lambda: (tmp_path,))
         vector = fixture()
+        # Emulate the stripped Windows identity environment in the laptop log.
+        for key in ("USERNAME", "USER", "LOGNAME", "LNAME"):
+            monkeypatch.delenv(key, raising=False)
+        monkeypatch.setenv("HF_TOKEN", "test-token-must-not-be-inherited")
 
         def mock_command(config, attempt, seed, prompt):
             # Real subprocess emitting a test vector; exercise orchestration and
             # readback without downloading weights in ordinary CI.
-            script = f"from pathlib import Path; Path({str(attempt / 'floorplan_test.json')!r}).write_text({json.dumps(vector)!r})"
+            script = (
+                "import os, sys, getpass; from pathlib import Path; "
+                "sys.modules['pwd'] = None; assert getpass.getuser() == 'building-ai'; "
+                "assert 'HF_TOKEN' not in os.environ; "
+                f"assert Path(os.environ['TORCHINDUCTOR_CACHE_DIR']) == Path({str(attempt.parent / 'torch-cache')!r}); "
+                f"Path({str(attempt / 'floorplan_test.json')!r}).write_text({json.dumps(vector)!r})"
+            )
             return [sys.executable, "-c", script]
 
         monkeypatch.setattr(text2floorplan, "command", mock_command)
@@ -154,6 +164,22 @@ def test_learned_job_boundary_and_failure(tmp_path, monkeypatch):
         assert len(result["attempts"]) == 2 and not service.jobs
         with pytest.raises(PlanError):
             learned_file(service, start["id"], "plan-source-xy.dxf")
+        assert all(a["phase"] == "GEOMETRY_CHECK" for a in result["attempts"])
         assert service.active is None
+
+        # A nonzero child exit, unlike a valid vector rejected by geometry,
+        # is a runtime failure, not a finding of geometric infeasibility.
+        monkeypatch.setattr(text2floorplan, "command", lambda *args: [
+            sys.executable, "-c", "raise SystemExit(1)"])
+        start = submit_learned(service, payload)
+        thread = service.study_thread
+        if thread:
+            thread.join(timeout=20)
+        result = learned_state(service, start["id"])
+        assert result["state"] == "FAILED", result
+        assert all(a["status"] == "ERROR" and a["phase"] == "MODEL_EXECUTION" for a in result["attempts"])
+        assert not service.jobs and service.active is None
+        with pytest.raises(PlanError):
+            learned_file(service, start["id"], "plan-source-xy.dxf")
     finally:
         service.close()

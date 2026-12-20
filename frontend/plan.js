@@ -364,7 +364,7 @@ async function runLearned(){
   learnedJob=job;
   if(job.state==="COMPLETED")showLearned(job);
   else{
-   $("simple-job-state").textContent="مدل نتوانست طرح قابل پذیرش بسازد؛ موتور هندسی جایگزین نشد.";
+   $("simple-job-state").textContent=job.state==="NO_SOLUTION"?"پیشنهادهای مدل در کنترل هندسی پذیرفته نشدند؛ موتور هندسی جایگزین نشد.":"اجرای مدل یا ساخت خروجی کامل نشد؛ موتور هندسی جایگزین نشد.";
    $("simple-job-error").textContent=[job.error,...job.attempts.map(a=>a.reason)].filter(Boolean).join(" | ");
    const links=$("learned-downloads");links.hidden=false;
    for(let i=1;i<=job.attempts.length;i++){

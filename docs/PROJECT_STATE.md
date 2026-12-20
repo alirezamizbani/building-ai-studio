@@ -107,3 +107,5 @@ MFEB-POLYGON-SIMPLE-01 — IN_REVIEW on `feature/mfeb-polygon-simple-01` (depend
 
 ## Learned CAD follow-up (2026-12-19, IN_REVIEW)
 [MFEB-LEARNED-CAD-01](MASTER_ROADMAP.md#mfeb-learned-cad-01--in_review) is a dependent revision of [PR #69](https://github.com/alirezamizbani/building-ai-studio/pull/69), not main. The derived metric CAD screen and local Text2Floorplan provider adapter have focused tests and a readback using an upstream example on archived site evidence. Live weight inference, furniture, site-conditioned generation, code compliance and MFEB Coordinator/Repair remain unverified. See [research and acceptance plan](learned-provider-evaluation.md).
+
+2026-12-20 laptop follow-up: actual Text2Floorplan invocation failed before generation because the allowlisted child environment lacked username variables required by PyTorch's Inductor import. [PR #69](https://github.com/alirezamizbani/building-ai-studio/pull/69) corrects process environment and technical vs geometry failure reporting, with targeted subprocess and Windows CI regression coverage. Downloaded model assets remain unchanged; laptop retest required.

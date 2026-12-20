@@ -14,6 +14,22 @@ PROMPT = "A 2-bedroom apartment with 1 bathroom and 1 balcony."
 SEEDS = (42, 137)
 
 
+def _model_environment(folder):
+    """Allow only runtime variables, with a job-local Torch cache and identity."""
+    env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR",
+                                      "SYSTEMROOT", "WINDIR", "USERPROFILE", "HOME",
+                                      "USERNAME", "USER", "LOGNAME", "LNAME") if k in os.environ}
+    # Python 3.14 getpass.getuser() raises OSError on Windows without all four
+    # identity variables; Torch imports it to determine the Inductor cache.
+    if not any(env.get(k) for k in ("USERNAME", "USER", "LOGNAME", "LNAME")):
+        env["USERNAME"] = "building-ai"
+    cache = folder / "torch-cache"
+    cache.mkdir()
+    env.update(PYTHONUTF8="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OMP_NUM_THREADS="2",
+               MKL_NUM_THREADS="2", OPENBLAS_NUM_THREADS="2", TORCHINDUCTOR_CACHE_DIR=str(cache.resolve()))
+    return env
+
+
 def submit_learned(service, payload):
     from importlib.util import find_spec
 
@@ -86,14 +102,12 @@ def _worker(service, ident, config, binding, witness, entry):
         if not parcel.is_valid:
             raise ValueError("Invalid parcel")
         root = config[0]
-        env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "TMP", "TEMP", "TMPDIR",
-                                          "SYSTEMROOT", "WINDIR", "USERPROFILE", "HOME") if k in os.environ}
-        env.update(PYTHONUTF8="1", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", OMP_NUM_THREADS="2",
-                   MKL_NUM_THREADS="2", OPENBLAS_NUM_THREADS="2")
+        env = _model_environment(folder)
         for index, seed in enumerate(SEEDS, 1):
             attempt = folder / f"attempt-{index}"
             attempt.mkdir()
             process = None
+            phase = "MODEL_EXECUTION"
             try:
                 args = command(config, attempt, seed, PROMPT)
                 with (attempt / "stdout.log").open("wb") as out, (attempt / "stderr.log").open("wb") as err:
@@ -109,10 +123,14 @@ def _worker(service, ident, config, binding, witness, entry):
                         process.kill_tree()
                         raise ValueError("CPU model timed out after 180 s") from error
                 files = list(attempt.glob("floorplan_*.json"))
-                if code != 0 or len(files) != 1 or files[0].stat().st_size > MAX_VECTOR_BYTES:
+                if code != 0:
                     raise ValueError(f"Model execution failed (exit {code}); inspect attempt logs")
+                phase = "VECTOR_OUTPUT"
+                if len(files) != 1 or files[0].stat().st_size > MAX_VECTOR_BYTES:
+                    raise ValueError("Model did not produce exactly one bounded vector JSON; inspect attempt logs")
                 raw_bytes = files[0].read_bytes()
                 raw = json.loads(raw_bytes)
+                phase = "GEOMETRY_CHECK"
                 plan = place_learned(parcel, check_learned_vector(raw, balconies=1), entry)
                 report = verify_placement(parcel, plan)
                 report.update(model=MODEL_ID, checkpoint_sha256=MODEL_SHA256, source_revision=SOURCE_REVISION,
@@ -121,6 +139,7 @@ def _worker(service, ident, config, binding, witness, entry):
                               raw_vector_sha256=hashlib.sha256(raw_bytes).hexdigest(),
                               furniture="NOT_GENERATED", architectural_quality="UNVERIFIED",
                               limits="Concept, not boundary-conditioned inference; rigid placement, no code compliance")
+                phase = "CAD_EXPORT"
                 cad = export_learned_dxf(parcel, plan, binding, witness["insunits"])
                 contents = {"plan-source-xy.dxf": cad,
                             "plan-cad.svg": learned_svg(parcel, plan, width, height),
@@ -136,12 +155,19 @@ def _worker(service, ident, config, binding, witness, entry):
                 break
             except (ValueError, KeyError, TypeError, OSError, ArithmeticError, RuntimeError) as error:
                 with service.lock:
-                    service.learned_jobs[ident]["attempts"].append({"seed": seed, "status": "REJECTED", "reason": str(error)[:250]})
+                    service.learned_jobs[ident]["attempts"].append({
+                        "seed": seed, "status": "REJECTED" if phase == "GEOMETRY_CHECK" else "ERROR",
+                        "phase": phase, "reason": str(error)[:250]})
             finally:
                 with service.lock:
                     if process:
                         process.close()
                     service.process = None
+        if result["state"] != "COMPLETED" and any(
+            a["status"] == "ERROR" for a in service.learned_jobs[ident]["attempts"]
+        ):
+            result = {"state": "FAILED",
+                      "error": "اجرای مدل یا ساخت فایل کامل نشد؛ این نتیجه رد هندسی زمین نیست. لاگ‌ها را بررسی کنید."}
     except (ValueError, OSError, TypeError, KeyError, RuntimeError) as error:
         result = {"state": "FAILED", "error": str(error)[:250]}
     finally:
