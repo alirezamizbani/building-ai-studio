@@ -36,3 +36,5 @@ canonical geometry/CAD publication are demonstrated.
 
 Tests use synthetic polygons for deterministic adapter and publication tests;
 these do not certify the upstream data download or model inference.
+
+After installing the trusted pinned data, run `uv run --locked --extra plan python -m tools.resplan_acceptance` from the repository root. This checks an actual worker submission and download, requires at least one accepted data-ranked graph (not merely the vertical baseline), and saves evidence in `resplan-evidence/`. It does not certify Iranian building regulations or arbitrary boundaries.
