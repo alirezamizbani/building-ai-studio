@@ -33,6 +33,7 @@ def _parts(geom):
 def summarize(plans):
     """Project real polygon cases onto the current two-bedroom profile."""
     from itertools import combinations
+
     from shapely.ops import unary_union
 
     cases = []

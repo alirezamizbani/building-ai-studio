@@ -3,13 +3,18 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from shapely.geometry import MultiPolygon, box
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.design.layout_strategy import select_layout_strategy
 from building_ai.design.plan_job import run_job
 from building_ai.design.resplan_reference import load_index, retrieve, summarize
 from gateway.plan_publication import check_plan_publication
+
+
+@pytest.fixture(autouse=True, scope="module")
+def plan_dependencies():
+    pytest.importorskip("ortools")
+    pytest.importorskip("shapely")
 
 
 def _brief():
@@ -19,6 +24,8 @@ def _brief():
 
 
 def _index(tmp_path):
+    from shapely.geometry import MultiPolygon, box
+
     plan = {"inner": box(0, 0, 10, 8), "living": box(0, 0, 4, 4),
             "bedroom": MultiPolygon([box(0, 4.2, 4, 8), box(4.2, 4.2, 8, 8)]),
             "kitchen": box(4.2, 0, 7, 4), "bathroom": box(7.2, 0, 10, 3)}
