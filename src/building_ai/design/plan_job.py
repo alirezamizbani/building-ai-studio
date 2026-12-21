@@ -178,7 +178,7 @@ def run_job(brief: PlanBrief, output: Path, *, acceptance_demo: bool = False):
             }.get(solver.get("status"), "NO_CANDIDATE"),
                 "solver_status": solver.get("status")}
         results.append(record)
-    if brief.layout_strategy == "GRAPH_SEARCH" and accepted:
+    if brief.layout_strategy in ("GRAPH_SEARCH", "RESPLAN_SEARCH") and accepted:
         # Compare measured proxies across the complete independently valid pool.
         # Preserve diversity first, then prefer nondominated candidates without
         # inventing weights for incomparable architectural qualities.

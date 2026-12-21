@@ -79,7 +79,7 @@ class PlanBrief(FrozenModel):
     min_layout_difference_m2: Positive = Decimal(5)
     regulatory_approval: bool = False
     site_binding: SiteBinding | None = None
-    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH"] = "BASELINE"
+    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH", "RESPLAN_SEARCH"] = "BASELINE"
 
     @model_validator(mode="after")
     def scope(self) -> Self:

@@ -734,6 +734,12 @@ class PlanService:
                 binding, site_witness = copy.deepcopy(stored)
                 data["site_binding"] = binding
         brief = validate(data)
+        if brief.layout_strategy == "RESPLAN_SEARCH":
+            from building_ai.design.resplan_reference import load_index
+            try:
+                load_index()
+            except ValueError as error:
+                raise PlanError(503, "بانک ResPlan نصب یا معتبر نیست؛ دستور نصب مستندات را اجرا کنید.") from error
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
                 503,
