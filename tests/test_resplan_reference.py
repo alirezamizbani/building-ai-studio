@@ -8,7 +8,6 @@ from building_ai.building_model.brief import PlanBrief
 from building_ai.design.layout_strategy import select_layout_strategy
 from building_ai.design.plan_job import run_job
 from building_ai.design.resplan_reference import load_index, retrieve, summarize
-from gateway.plan_publication import check_plan_publication
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -54,7 +53,10 @@ def test_missing_index_fails_closed(tmp_path):
         load_index(tmp_path / "missing.json")
 
 
-def test_reference_job_publication(tmp_path):
+def test_reference_job_publication(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    from gateway.plan_publication import check_plan_publication
+
     path = _index(tmp_path)
     brief = _brief()
     with patch("building_ai.design.resplan_reference.INDEX", path):
