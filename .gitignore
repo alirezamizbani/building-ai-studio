@@ -1,3 +1,5 @@
+.resplan-index.json
+.resplan-index.tmp
 .venv/
 __pycache__/
 *.py[cod]

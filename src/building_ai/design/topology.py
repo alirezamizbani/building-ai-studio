@@ -28,10 +28,10 @@ def decode_family(family):
     return groups
 
 
-def propose_topologies(brief):
+def propose_topologies(brief, reference=None):
     """Rank 240 proposals; reserve five diverse partitions for actual solving."""
     width = brief.project.site.width_m - 2 * brief.exterior_wall_m
-    height = (brief.project.site.length_m - 2 * brief.exterior_wall_m
+    height = (brief.project.site.length_m - brief.entry_center.y - 2 * brief.exterior_wall_m
               - brief.corridor_clear_width_m - 2 * brief.partition_m)
     records = []
     for order in permutations(sorted(ROOMS)):
@@ -74,6 +74,13 @@ def propose_topologies(brief):
                 "bedrooms_in_different_bands": bool(bedroom_split),
                 "_rank": (excess + width_excess + entry_excess, bedroom_split, family),
             })
+    if reference is not None:
+        from .resplan_reference import proximity_score
+        for record in records:
+            score = proximity_score(record["adjacency_edges"], reference)
+            record["reference_proximity_penalty"] = score
+            original = record["_rank"]
+            record["_rank"] = (original[0], score, *original[1:])
     records.sort(key=lambda r: r["_rank"])
     selected, seen = [], set()
 
@@ -84,7 +91,7 @@ def propose_topologies(brief):
             selected.append({k: v for k, v in record.items() if k != "_rank"})
 
     # Preserve the two previously tested 2/3-band seeds, then explore more.
-    for record in records:
+    for record in records if reference is None else ():
         if len(record["bands"][0]) == 2 and record["bands"][0][0] == "living":
             reserve(record)
             if len(selected) == 2:
