@@ -24,6 +24,7 @@ _ASSETS = {
 
 
 _PLAN_JSON_ROUTES = {
+    "/plan/bevel": (200, "bevel_concept"),
     "/plan/jobs": (202, "submit"),
     "/plan/assistant": (200, "propose"),
     "/plan/program": (200, "allocate_program"),

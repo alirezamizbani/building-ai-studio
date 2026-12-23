@@ -28,12 +28,16 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from building_ai.design.bevel_plan import generate as generate_bevel
+from building_ai.design.bevel_plan import profile as bevel_profile
 from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
 from building_ai.drawing.universal_input import witness_matches_source
+from building_ai.exporters.bevel_dxf import export as export_bevel
 from building_ai.exporters.plan_files import render_share_svg, render_source_frame_dxf
+from building_ai.verification.bevel_check import verify as verify_bevel
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
@@ -161,6 +165,7 @@ class PlanService:
         self.jobs = {}
         self.tool_proposals = {}
         self.site_refs = {}
+        self.bevel_slot = threading.Lock()
         self.program_studies = {}
         self.zoning_studies = {}
         self.process = None
@@ -180,9 +185,44 @@ class PlanService:
                 self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
                 report["site_defaults"] = site_defaults(candidate)
+                if site := bevel_profile(witness):
+                    report["bevel_site"] = site
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
+
+    def bevel_concept(self, data):
+        """A separate bounded concept. Never pass it off as an accepted rectangle job."""
+        if (not isinstance(data, dict) or set(data) != {"site_ref", "entry_m"}
+                or not isinstance(data["site_ref"], str)
+                or type(data["entry_m"]) not in (int, float)):
+            raise PlanError(400, "فقط شناسه زمین و محل ورود مجاز است.")
+        with self.lock:
+            stored = self.site_refs.get(data["site_ref"])
+        if not stored:
+            raise PlanError(400, "زمین پیدا نشد. دوباره نقشه را انتخاب کنید.")
+        binding, witness = stored
+        site = bevel_profile(witness)
+        if not site or not witness_matches_source(witness, binding["source_sha256"]):
+            raise PlanError(400, "این زمین دو پخ شمالی معتبر ندارد.")
+        if not self.bevel_slot.acquire(blocking=False):
+            raise PlanError(409, "طرح قبلی هنوز در حال بررسی است.")
+        try:
+            options = []
+            for option in generate_bevel(site, data["entry_m"]):
+                content = export_bevel(site, option, witness["insunits"])
+                areas = verify_bevel(witness, site, option, data["entry_m"], content)
+                options.append({**option, "areas": areas, "dxf": content})
+            if not options:
+                raise PlanError(422, "برای این زمین و محل در، طرح شش‌ضلعی پیدا نشد.")
+            return {"scope": "SIX_EDGE_CONCEPT", "source_sha256": binding["source_sha256"],
+                    "site_ref": data["site_ref"], "options": options}
+        except PlanError:
+            raise
+        except (ValueError, ArithmeticError, OverflowError) as error:
+            raise PlanError(422, "طرح شش‌ضلعی یا فایل آن تأیید نشد. محل ورودی را بررسی کنید.") from error
+        finally:
+            self.bevel_slot.release()
 
     def _archive_study(self, kind, result, provenance):
         if self.archive is None:

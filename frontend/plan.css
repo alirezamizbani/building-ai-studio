@@ -179,3 +179,14 @@
 }
 .simple-view .plan-card .downloads a[download$="plan-source-xy.dxf"]:is(:hover,:focus-visible){background:#316e68}
 .simple-view #acceptance-note{font-size:.86rem;color:var(--muted)}
+.bevel-active :is(.design-actions,#input-review-details,#design-controls,#nav-constraints,#manual-design,#assistant-panel,#design-progress,#study-history,#source-recovery,#input-confirmation,#simple-job,#design-gate,#engine-status){display:none!important}
+#footprint-toggle,.bevel-row button[aria-pressed=false]{background:transparent;color:#a6e4da;font-size:.81rem;padding:.38rem .55rem}
+.bevel-row,.bevel-row label{display:flex;flex-direction:row;align-items:center;gap:.55rem;flex-wrap:wrap}
+.bevel-row input{width:5.2rem;background:#111c26;color:inherit;border:1px solid #506576;border-radius:4px;padding:.42rem}
+#bevel-panel{padding:.3rem 0;font-size:.84rem}
+#bevel-panel p{margin:.35rem 0}
+#bevel-options:empty{display:none}
+#bevel-options button,#bevel-dxf{padding:.4rem .65rem;font-size:.85rem}
+#bevel-dxf{color:#c3fff1;border:1px solid #539589;border-radius:5px;margin-inline-start:auto}
+#bevel-plan text{font-family:Tahoma,Arial,sans-serif}
+.bevel-active #preview{cursor:crosshair}

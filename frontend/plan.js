@@ -45,6 +45,9 @@ $("center-entry").addEventListener("click",()=>{
 });
 $("review-constraints").addEventListener("click",()=>$("nav-constraints").click());
 function updateGenerate(){
+ $("footprint-toggle").disabled=polling||uploadBusy||programBusy||resumePending;
+ $("bevel-generate").disabled=!csrf||polling||uploadBusy||programBusy;
+ $("bevel-entry").readOnly=polling;
  document.body.classList.toggle("site-bound",siteMode==="bound");
  const width=Number($("width").value),entryOK=entryValid();
  const [lo,hi]=entryLimits();
@@ -273,7 +276,7 @@ function refreshMetricGrid(){
  if(projection&&scale>0){
   // When a design envelope exists, use its raw lower-left origin so the
   // source grid and the local generated-plan grid have the same phase.
-  const origin=sourceReport?.site_candidate?.origin_raw?.map(Number)||[0,0];
+  const origin=(bevelActive()?sourceReport?.bevel_site:sourceReport?.site_candidate)?.origin_raw?.map(Number)||[0,0];
   sourceOK=paintGrid(inputView,"source",projection.rawToView/scale,projection.project(origin),sourceView);
  }
  else {inputView.querySelectorAll('[data-metric-grid]').forEach(n=>n.remove());delete inputView.dataset.gridStepM;delete inputView.dataset.gridPitch;delete inputView.dataset.gridScreenPitch;}
@@ -289,7 +292,7 @@ function refreshMetricGrid(){
 function renderSourceEnvelope(){
  inputView.querySelectorAll("#source-envelope").forEach(n=>n.remove());
  const p=window.StudioSourceProjection,c=sourceReport?.site_candidate;
- if(!p||!c||!(Number(c.scale_to_m)>0))return;
+ if(bevelActive()||!p||!c||!(Number(c.scale_to_m)>0))return;
  const origin=c.origin_raw.map(Number),s=Number(c.scale_to_m),w=Number(c.width_m)/s,h=Number(c.length_m)/s;
  const [x,y]=p.project([origin[0],origin[1]+h]);
  inputView.append(gridElement("rect",{id:"source-envelope",x,y,width:w*p.rawToView,height:h*p.rawToView,fill:"none",stroke:"#ffcc7b","stroke-width":1.5,"stroke-dasharray":"6 4","vector-effect":"non-scaling-stroke","pointer-events":"none"}));
@@ -309,7 +312,7 @@ function renderSourcePlan(job,option){
  inputView.prepend(image);renderSourceEnvelope();refreshMetricGrid();
 }
 $("metric-grid").addEventListener("change",refreshMetricGrid);
-document.addEventListener("studio-map-rendered",()=>{renderSourceEnvelope();refreshMetricGrid();});
+document.addEventListener("studio-map-rendered",()=>{renderSourceEnvelope();refreshMetricGrid();drawBevelEntry();});
 new ResizeObserver(()=>refreshMetricGrid()).observe($("drawing-surface"));
 
 function setSiteOverlay(binding){
@@ -526,7 +529,106 @@ document.addEventListener("studio:restore-plan",async event=>{
 });
 
 
+// A polygon study has its own scope. Never mix its downloads with rectangular jobs.
+let bevelURL=null;
+function bevelActive(){return document.body.classList.contains("bevel-active");}
+function resetBevel(){
+ inputView.querySelector("#bevel-plan")?.remove();
+ $("bevel-options").replaceChildren();
+ $("bevel-state").textContent="";
+ if(bevelURL)URL.revokeObjectURL(bevelURL);
+ bevelURL=null;
+}
+function bevelPoint([x,y]){
+ const s=sourceReport.bevel_site;
+ return window.StudioSourceProjection.project(s.origin_raw.map((v,i)=>Number(v)+(i?y:x)/Number(s.scale_to_m)));
+}
+function drawBevelEntry(){
+ inputView.querySelector("#bevel-marker")?.remove();
+ if(!bevelActive()||!window.StudioSourceProjection)return;
+ const s=sourceReport.bevel_site,x=Number($("bevel-entry").value);
+ if(!$("bevel-entry").checkValidity())return;
+ const [px,py]=bevelPoint([x,x*s.ring[1][1]/s.width_m]);
+ inputView.append(gridElement("path",{id:"bevel-marker",d:`M${px-6} ${py+13} l6 -11 6 11 Z`,fill:"#ffba56"}));
+}
+function chooseFootprint(on){
+ if(polling||programBusy||resumePending||!currentInput?.bevel_site)return;
+ clearResults();resetBevel();clearProposal();
+ if(programMode)setProgramMode(false);
+ siteMode="pending";siteRef=null;
+ document.body.classList.toggle("bevel-active",on);
+ const report=currentInput,c=report.site_candidate,w=report.evidence.site_scale_witness;
+ $("bevel-panel").hidden=!on;
+ $("footprint-toggle").hidden=false;
+ $("footprint-toggle").textContent=on?"تغییر به مستطیل داخلی":"بازگشت به شش‌ضلعی";
+ $("apply-input").hidden=on;
+ $("site-default-note").hidden=true;
+ $("input-summary").textContent=report.source.filename;
+ $("site-size").textContent=`زمین ${Number(w.parcel_area_m2).toFixed(2)} مترمربع · `+
+  (on?"هر ۶ ضلع با دو پخ شمالی":`مستطیل داخلی ${dimensions(c)} متر · فقط کادر زرد`);
+ $("bevel-entry").max=String(Math.floor((report.bevel_site.width_m-.8)*10)/10);
+ $("bevel-entry").value=String(report.bevel_site.entry_m);
+ $("input-confirmation").textContent="";
+ $("design-source").textContent=on?"مطالعه شش‌ضلعی با الگوی دوخوابه مستقل است.":"برای طراحی مستطیلی، محدوده را تأیید کنید.";
+ inputView.querySelector("#bevel-marker")?.remove();
+ updateGenerate();renderSourceEnvelope();drawBevelEntry();
+}
+$("footprint-toggle").addEventListener("click",()=>chooseFootprint(!bevelActive()));
+$("bevel-entry").addEventListener("input",()=>{resetBevel();drawBevelEntry();});
+function drawBevel(option){
+ const group=gridElement("g",{id:"bevel-plan","pointer-events":"none"});
+ const polygon=(points,attrs)=>group.append(gridElement("polygon",{points:points.map(p=>bevelPoint(p).join(",")).join(" "),...attrs}));
+ const colors={living:"#f4d8a1",kitchen:"#aad9c1",bedroom_a:"#acceea",bedroom_b:"#bacee8",bathroom:"#d3c4e6",circulation:"#e1e4dc"};
+ polygon(sourceReport.bevel_site.ring,{fill:"#08121a"});
+ for(const [role,points] of Object.entries(option.rooms))polygon(points,{fill:colors[role],stroke:"#182936","stroke-width":.6});
+ for(const [name,points] of Object.entries(option.doors))polygon(points,{fill:name==="entry"?"#ffae46":"#faf7de",stroke:"#faf7de","stroke-width":.5});
+ for(const [role,points] of Object.entries(option.rooms)){
+  const [xs,ys]=[0,1].map(i=>points.map(p=>p[i]));
+  const [x,y]=bevelPoint([xs,ys].map(a=>(Math.min(...a)+Math.max(...a))/2));
+  const size=Math.min(14,(Math.max(...xs)-Math.min(...xs))*window.StudioSourceProjection.rawToView/Number(sourceReport.bevel_site.scale_to_m)/4);
+  const label=gridElement("text",{x,y:y-2,"text-anchor":"middle",fill:"#112a39","font-size":size,"font-weight":700});
+  label.textContent=({bedroom_a:"خواب ۱",bedroom_b:"خواب ۲",circulation:"هال"})[role]||labels[role];
+  const area=gridElement("text",{x,y:y+size,"text-anchor":"middle",fill:"#233947","font-size":size*.9,direction:"ltr"});
+  area.textContent=option.areas[role]+" m²";
+  group.append(label,area);
+ }
+ inputView.querySelector("#bevel-plan")?.remove();
+ inputView.prepend(group);refreshMetricGrid();drawBevelEntry();
+}
+$("bevel-generate").addEventListener("click",async()=>{
+ if(!bevelActive()||!csrf||polling||uploadBusy||!$("bevel-entry").reportValidity())return;
+ const report=currentInput,ref=report.site_candidate.site_ref;
+ resetBevel();polling=true;updateGenerate();
+ $("bevel-state").textContent="در حال بررسی هندسه و فایل اتوکد…";
+ try{
+  const result=await api("/plan/bevel",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
+   body:JSON.stringify({site_ref:ref,entry_m:Number($("bevel-entry").value)})});
+  if(report!==currentInput||!bevelActive())return;
+  if(result.site_ref!==ref||result.source_sha256!==report.source.sha256||result.scope!=="SIX_EDGE_CONCEPT")throw new Error("منبع طرح تغییر کرده است.");
+  const download=document.createElement("a");
+  download.id="bevel-dxf";download.textContent="دانلود DXF در مختصات زمین";
+  for(const opt of result.options){
+   const button=text("button",opt.kitchen_side==="west"?"آشپزخانه غربی":"آشپزخانه شرقی");
+   button.type="button";
+   button.addEventListener("click",()=>{
+    if(bevelURL)URL.revokeObjectURL(bevelURL);
+    bevelURL=URL.createObjectURL(new Blob([opt.dxf],{type:"application/dxf"}));
+    download.href=bevelURL;download.download="six-edge-"+opt.kitchen_side+".dxf";
+    for(const node of $("bevel-options").querySelectorAll("button"))node.setAttribute("aria-pressed",String(node===button));
+    drawBevel(opt);
+   });
+   $("bevel-options").append(button);
+  }
+  $("bevel-options").append(download);
+  $("bevel-options").firstElementChild.click();
+  $("bevel-state").textContent="هر دو پخ در اتاق‌های شمالی لحاظ شد.";
+ }catch(error){if(currentInput===report){resetBevel();$("bevel-state").textContent=error.message;}}
+ finally{polling=false;updateGenerate();}
+});
+
 function clearInputEvidence(){
+ resetBevel();document.body.classList.remove("bevel-active");
+ $("bevel-panel").hidden=true;$("footprint-toggle").hidden=true;
  if(!polling&&(resultAvailable||$("job-error").textContent||assistantProposal)){clearResults();clearProposal();}
  $("site-default-note").hidden=true;
  inputRevision+=1;savedRevision=null;syncRevisionNav();
@@ -566,6 +668,7 @@ document.addEventListener("studio-input",event=>{
   $("input-confirmation").textContent="برای طراحی، یک مرز بسته و بدون شکاف روی یک لایه لازم است.";
  }else if(report.brief){$("apply-input").textContent="اعمال نیازهای طراحی";}
  renderInputChecks(report);renderDocument(report);switchView("source");
+ if(report.bevel_site)chooseFootprint(true);
 });
 $("apply-input").addEventListener("click",()=>{
  if(!currentInput||!template||polling||resumePending||programBusy||uploadBusy){$("input-confirmation").textContent="کمی صبر کنید تا بررسی فایل تمام شود.";return;}
@@ -637,6 +740,17 @@ $("layer-filter").addEventListener("change",()=>{
  for(const node of inputView.querySelectorAll("[data-layer]"))node.classList.toggle("layer-hidden",Boolean(selected)&&node.dataset.layer!==selected);
 });
 inputView.addEventListener("click",event=>{
+ if(bevelActive()&&!polling&&window.StudioSourceProjection){
+  const matrix=inputView.getScreenCTM(),s=sourceReport.bevel_site;
+  if(!matrix)return;
+  const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+  const [left,bottom]=bevelPoint([0,0]),ppm=window.StudioSourceProjection.rawToView/Number(s.scale_to_m);
+  const x=Math.round((point.x-left)*10/ppm)/10;
+  if(Math.abs(point.y-bottom)<14/matrix.a&&x>=.8&&x<=s.width_m-.8){
+   $("bevel-entry").value=String(x);$("bevel-entry").dispatchEvent(new Event("input"));
+  }
+  return;
+ }
  if(siteMode==="bound"&&activeView==="source"&&!programBusy&&!polling&&sourceReport?.site_candidate&&window.StudioSourceProjection){
   const c=sourceReport.site_candidate,p=window.StudioSourceProjection,scale=Number(c.scale_to_m),origin=c.origin_raw.map(Number),matrix=inputView.getScreenCTM();
   if(matrix){const point=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()),[left,bottom]=p.project(origin),ppm=p.rawToView/scale,entry=(point.x-left)/ppm;

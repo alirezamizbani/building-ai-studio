@@ -17,11 +17,17 @@
 <nav class="jump-links technical-only" aria-label="بخش‌های محیط"><a href="#drawing-canvas">نمای نقشه</a><a href="#design-controls">قیود طراحی</a><a href="#engineering-inspector">کنترل و شواهد</a></nav>
 <details class="technical-only"><summary>فرمت‌ها و وضعیت موتور خواندن</summary><ul id="input-catalog"></ul></details></aside>
 <section class="canvas-panel" id="drawing-canvas" aria-label="محیط نمایش نقشه">
-<div class="panel-heading"><h1>محیط طراحی</h1><span id="viewer-title" class="muted">پیش‌نمایش محلی</span></div><section id="source-recovery" hidden aria-label="بازیابی ورودی"><p id="recovery-note" role="status"></p><button id="reselect-file" type="button">انتخاب فایل دیگر</button><button id="manual-design" type="button" hidden>طراحی مستقل از فایل (آزمایشی)</button></section><section id="input-evidence" hidden><div class="source-summary"><strong id="input-summary" role="status"></strong><button id="apply-input" type="button" hidden>تأیید زمین</button></div><p id="site-size" role="status"></p><details id="unit-calibration" hidden>
+<div class="panel-heading"><h1>محیط طراحی</h1><span id="viewer-title" class="muted">پیش‌نمایش محلی</span></div><section id="source-recovery" hidden aria-label="بازیابی ورودی"><p id="recovery-note" role="status"></p><button id="reselect-file" type="button">انتخاب فایل دیگر</button><button id="manual-design" type="button" hidden>طراحی مستقل از فایل (آزمایشی)</button></section><section id="input-evidence" hidden><div class="source-summary"><strong id="input-summary" role="status"></strong><button id="apply-input" type="button" hidden>تأیید زمین</button></div><p id="site-size" role="status"></p><button type="button" id="footprint-toggle" hidden></button><details id="unit-calibration" hidden>
 <summary id="unit-summary">واحد نقشه</summary>
 <p id="unit-note" role="status"></p>
 <div id="site-unit" role="group" aria-label="واحد واقعی نقشه"></div>
-</details><p id="input-confirmation" role="status"></p><details id="input-review-details"><summary>جزئیات فهم فایل و محدودیت‌ها</summary><dl id="input-checks"></dl><p id="input-next" class="muted"></p></details></section><div class="design-actions">
+</details><p id="input-confirmation" role="status"></p><details id="input-review-details"><summary>جزئیات فهم فایل و محدودیت‌ها</summary><dl id="input-checks"></dl><p id="input-next" class="muted"></p></details></section><section id="bevel-panel" hidden>
+<div class="bevel-row"><button type="button" id="bevel-generate">تولید طرح روی شش ضلع</button>
+<label>محل ورود از چپ ضلع پایین (متر) <input type="number" id="bevel-entry" min="0.8" step="0.1" required></label>
+<span id="bevel-state" role="status"></span></div>
+<p class="muted">مطالعهٔ دوخوابه با فرض ساخت تا مرز زمین، بدون عقب‌نشینی. مساحت فضاها پیشنهادی است. ضوابط بررسی نشده‌اند.</p>
+<div id="bevel-options" class="bevel-row"></div>
+</section><div class="design-actions">
 <div id="entry-control">
 <label for="entry">مرکز در از چپِ ضلع پایین (متر)</label>
 <input id="entry" form="plan-form" type="number" min="0.1" max="20" step="0.1" required aria-describedby="design-gate">
