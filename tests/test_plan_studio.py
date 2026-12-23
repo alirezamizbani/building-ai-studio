@@ -1794,3 +1794,16 @@ def test_learned_endpoint_requires_provider_and_csrf(server, monkeypatch):
     assert request(server, "POST", "/plan/learned", body, {"Content-Type": "application/json"})[0] == 403
     assert request(server, "POST", "/plan/learned", body, headers(server))[0] == 503
     assert not server.plan_service.learned_jobs and not server.plan_service.jobs
+
+
+def test_reference_status_and_missing_index_block_submission(server, tmp_path, monkeypatch):
+    from building_ai.design import resplan_reference
+
+    monkeypatch.setattr(resplan_reference, "INDEX", tmp_path / "missing.json")
+    status, _, data = request(server, "GET", "/plan/resplan/status")
+    assert status == 200 and json.loads(data) == {"status": "NOT_CONFIGURED"}
+    brief = payload(server)
+    brief["layout_strategy"] = "RESPLAN_SEARCH"
+    status, _ = submit(server, brief)
+    assert status == 503
+    assert not server.plan_service.jobs

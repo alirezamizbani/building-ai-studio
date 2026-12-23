@@ -99,6 +99,16 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                         from building_ai.providers.text2floorplan import status
 
                         self._json(200, status())
+                    elif self.path == "/plan/resplan/status":
+                        from building_ai.design.resplan_reference import load_index
+
+                        try:
+                            cases, digest = load_index()
+                        except ValueError:
+                            self._json(200, {"status": "NOT_CONFIGURED"})
+                        else:
+                            self._json(200, {"status": "CONFIGURED", "indexed_cases": len(cases),
+                                             "index_sha256": digest})
                     elif match := fullmatch(r"/plan/learned/([0-9a-f]{32})(?:/files/([a-zA-Z0-9_.-]+))?", self.path):
                         from .learned_study import learned_file, learned_state
 

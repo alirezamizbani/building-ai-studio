@@ -102,10 +102,10 @@ def validate(data):
             "مشخصات Brief معتبر نیست؛ ترتیب حداقل، هدف، حداکثر و واحدها را بررسی کنید.",
         ) from error
     site = brief.project.site
-    cap = 30 if brief.layout_strategy == "POLYGON_SEARCH" else 20
+    cap = 30 if brief.polygon_search else 20
     if not (4 <= site.width_m <= cap and 4 <= site.length_m <= cap):
-        raise PlanError(400, "ابعاد این مسیر محدود باید بین ۴ و ۲۰ متر باشند.")
-    if brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}:
+        raise PlanError(400, f"ابعاد این مسیر محدود باید بین ۴ و {cap} متر باشند.")
+    if brief.compact_search:
         margin = brief.exterior_wall_m + brief.entry_clear_width_m / 2
         if not margin <= brief.entry_center.x <= site.width_m - margin:
             raise PlanError(400, f"مرکز ورودی باید دست‌کم {margin} متر از گوشه محدوده فاصله داشته باشد؛ ورودی را تأیید یا جابه‌جا کنید.")
@@ -780,6 +780,12 @@ class PlanService:
                         site["site_id"] = str(uuid5(NAMESPACE_URL, "building-ai:site:" + frame_key))
                         site["frame_id"] = str(uuid5(NAMESPACE_URL, "building-ai:frame:" + frame_key))
         brief = validate(data)
+        if brief.reference_search:
+            from building_ai.design.resplan_reference import load_index
+            try:
+                load_index()
+            except ValueError as error:
+                raise PlanError(503, "بانک ResPlan نصب یا معتبر نیست؛ دستور نصب مستندات را اجرا کنید.") from error
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
                 503,

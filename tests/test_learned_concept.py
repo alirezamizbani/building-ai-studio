@@ -193,6 +193,7 @@ def test_learned_job_boundary_and_failure(tmp_path, monkeypatch):
 
 
 def test_learned_program_contract_and_measured_review():
+    pytest.importorskip("shapely")
     from shapely.geometry import box
 
     from building_ai.building_model.learned_brief import LearnedBrief
@@ -224,6 +225,8 @@ def test_learned_program_contract_and_measured_review():
 
 def test_learned_job_compares_two_measured_options(tmp_path, monkeypatch):
     """Real process transport and two authored vectors, not model inference."""
+    pytest.importorskip("shapely")
+    pytest.importorskip("ortools")
     import json
     import sys
 
@@ -299,6 +302,8 @@ def test_learned_job_compares_two_measured_options(tmp_path, monkeypatch):
 
 def test_learned_actual_http_upload_and_native_options(tmp_path, monkeypatch):
     """Loopback upload -> model adapter test process -> checked CAD readback."""
+    pytest.importorskip("shapely")
+    pytest.importorskip("ortools")
     import hashlib
     import io
     import json

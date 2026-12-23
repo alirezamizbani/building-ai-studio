@@ -14,8 +14,9 @@ $("nav-constraints").addEventListener("click",()=>{
 const fields = ["min_area_m2","target_area_m2","max_area_m2","min_side_m","max_aspect"];
 let template, csrf, polling = false, programBusy=false, programMode=false, programRevision=0, programStudy=null, zoningResult=null, zoningAlternatives=[], zoningStudyRef=null;
 let currentInput=null;
-let learnedConfigured=false, learnedJob=null, learnedRunning=false;
-const useLearned=()=>learnedConfigured&&simpleView()&&siteMode==="bound";
+let learnedConfigured=false, referenceConfigured=false, learnedJob=null, learnedRunning=false;
+const useLearned=()=>learnedConfigured&&simpleView()&&siteMode==="bound"&&$("generation-engine").value==="LEARNED";
+const useReference=()=>simpleView()&&siteMode==="bound"&&$("generation-engine").value==="REFERENCE";
 const polygonMode=()=>currentInput?.evidence?.site_scale_witness?.scope==="POLYGON_DOMAIN";
 const designCap=()=>polygonMode()?30:20;
 let dwgReaderAvailable=false;
@@ -30,6 +31,14 @@ function updateGenerate(){
  document.body.classList.toggle("limited-site",siteMode==="pending"&&currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY");
  document.body.classList.toggle("auto-site",siteMode==="bound"&&Boolean(currentInput?.site_candidate?.suggested_entry_m));
  $("width").max=$("length").max=String(designCap());
+ $("engine-choice").hidden=siteMode!=="bound"||programMode;
+ $("generation-engine").disabled=polling||resumePending||uploadBusy||programBusy;
+ $("generation-engine").querySelector('[value="LEARNED"]').disabled=!learnedConfigured;
+ $("generation-engine").querySelector('[value="REFERENCE"]').disabled=!referenceConfigured;
+ $("generation-engine").querySelector('[value="LEARNED"]').textContent=learnedConfigured?"مدل آموزش‌دیده Text2Floorplan":"مدل Text2Floorplan (پیکربندی نشده)";
+ $("generation-engine").querySelector('[value="REFERENCE"]').textContent=referenceConfigured?"نمونه‌های واقعی ResPlan":"ResPlan (بانک محلی نصب نشده)";
+ $("layout-strategy").querySelector('[value="RESPLAN_SEARCH"]').disabled=!referenceConfigured||polygonMode();
+ $("layout-strategy").querySelector('[value="POLYGON_RESPLAN_SEARCH"]').disabled=!referenceConfigured||!polygonMode();
  $("learned-program").hidden=!useLearned()||programMode;
  for(const field of $("learned-program").querySelectorAll("input,select"))field.disabled=polling||uploadBusy;
  const entry=Number($("entry").value),width=Number($("width").value),half=Number(template?.entry_clear_width_m||1)/2;
@@ -49,8 +58,8 @@ function updateGenerate(){
  $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
- $("generate").textContent=useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
- $("learned-status").textContent=siteMode==="bound"?(useLearned()?"مدل Flow Matching · تولید و مقایسه دو پیشنهاد در محدوده زمین (طراحی مشروط به مرز هنوز فعال نیست)":learnedConfigured?"موتور هندسی؛ برای مدل آموزشی به نمای ساده بروید.":"مدل آموزش‌دیده نصب نیست؛ گزینه فعلی فقط موتور هندسی است."):"";
+ $("generate").textContent=useReference()?"تولید با نمونه‌های واقعی ResPlan":useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
+ $("learned-status").textContent=siteMode==="bound"?(useReference()?"رتبه‌بندی گراف‌ها بر اساس نمونه‌های محلی؛ حل هندسی با کنترل مستقل مرز، نه مدل مولد عصبی.":useLearned()?"مدل Flow Matching · تولید و مقایسه دو پیشنهاد در محدوده زمین (طراحی مشروط به مرز هنوز فعال نیست)":learnedConfigured?"موتور هندسی؛ از روش تولید می‌توانید مدل آموزش‌دیده را انتخاب کنید.":"مدل آموزش‌دیده پیکربندی نشده؛ تولید هندسی مستقل است."):"";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?(entryOK?"طراحی روی محدوده تأییدشده انجام می‌شود.":`محل ورودی را روی ضلع پایین، حداقل ${margin.toFixed(2)} متر از گوشه‌ها مشخص کنید.`):"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
  $("entry-control").hidden=programMode||siteMode==="pending";
@@ -89,6 +98,7 @@ for(const target of [$("plan-form"),$("entry")])for(const event of ["input","cha
  if(assistantProposal?.isTool&&!activeModelAvailable())clearProposal();
 });
 for(const id of ["width","length","entry"])$(id).addEventListener("input",updateGenerate);
+$("generation-engine").addEventListener("change",()=>{clearResults();updateGenerate();});
 function show(job){
  markStage(["QUEUED","RUNNING"].includes(job.state)?"search":["COMPLETED","NO_SOLUTION"].includes(job.state)?"verify":"input");
  $("job-status").textContent=`${job.state}${job.result?" · "+job.result.status:""}`;
@@ -177,7 +187,8 @@ $("plan-form").addEventListener("submit",async event=>{
 });
 (async()=>{
  try{
-  const [session,data,ml]=await Promise.all([api("/session"),api("/plan/brief"),api("/plan/learned/status").catch(()=>({status:"NOT_CONFIGURED"}))]);csrf=session.csrf;template=data.brief;learnedConfigured=ml.status==="CONFIGURED";
+  const [session,data,ml,ref]=await Promise.all([api("/session"),api("/plan/brief"),api("/plan/learned/status").catch(()=>({status:"NOT_CONFIGURED"})),api("/plan/resplan/status").catch(()=>({status:"NOT_CONFIGURED"}))]);csrf=session.csrf;template=data.brief;learnedConfigured=ml.status==="CONFIGURED";referenceConfigured=ref.status==="CONFIGURED";
+  $("generation-engine").value=learnedConfigured?"LEARNED":"GEOMETRY";
   $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;$("layout-strategy").value=template.layout_strategy||"BASELINE";
   for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min=field==="max_aspect"?"1":"0.001";if(field==="max_aspect")input.max="10";else if(field==="max_area_m2")input.max="400";td.dataset.label=fieldLabels[field];input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
   for(const assumption of template.assumptions)$("assumptions").append(text("li",assumption));
@@ -682,7 +693,7 @@ $("apply-input").addEventListener("click",()=>{
   siteRef=report.site_candidate.site_ref;siteMode="bound";
   if(polygonMode())$("layout-strategy").value="POLYGON_SEARCH";
   else if(report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")$("layout-strategy").value="COMPACT_SEARCH";
-  else if($("layout-strategy").value==="POLYGON_SEARCH")$("layout-strategy").value="BASELINE";
+  else if(["POLYGON_SEARCH","POLYGON_RESPLAN_SEARCH"].includes($("layout-strategy").value))$("layout-strategy").value="BASELINE";
   if((polygonMode()||report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")&&programMode)setProgramMode(false);
   $("width").value=report.site_candidate.width_m;$("length").value=report.site_candidate.length_m;$("entry").value=report.site_candidate.suggested_entry_m||"";
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
@@ -830,7 +841,7 @@ function renderStrategy(job){
  if(!strategy)return;
  $("strategy-evidence").hidden=false;
  $("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren();renderDecisionOverview(r);
- $("strategy-note").textContent=strategy.policy==="EDIT_SEQUENCE"?"زنجیره مرتب تغییرات روی مدل موقت کنترل شد؛ فقط نتیجه نهایی منتشر شد.":strategy.policy==="ROOM_SWAP"?"جابه‌جایی دو موقعیت فضایی در هندسه موجود؛ دیوارهای ثابت و قیود حفظ شده‌اند.":strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":strategy.policy==="COMPACT_SEARCH"?"چند خانواده با ابعاد متغیر بنا در محدوده تأییدشده و بدون الزام پرکردن زمین بررسی شدند.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
+ $("strategy-note").textContent=strategy.policy==="EDIT_SEQUENCE"?"زنجیره مرتب تغییرات روی مدل موقت کنترل شد؛ فقط نتیجه نهایی منتشر شد.":strategy.policy==="ROOM_SWAP"?"جابه‌جایی دو موقعیت فضایی در هندسه موجود؛ دیوارهای ثابت و قیود حفظ شده‌اند.":strategy.policy==="DIVIDER_EDIT"?"ویرایش موضعی هندسه بر اساس نسخه والد؛ حل مجدد یا تغییر قیود انجام نشده است.":["RESPLAN_SEARCH","POLYGON_RESPLAN_SEARCH"].includes(strategy.policy)?(strategy.reference?.indexed_cases||0)+" نمونه در بانک؛ "+(strategy.reference?.retrieved_cases?.length||0)+" نمونه نزدیک برای رتبه‌بندی؛ "+strategy.selected_graphs.length+" گراف برای حل. مدل مولد عصبی نیست.":strategy.policy==="POLYGON_SEARCH"?"جست‌وجوی ابعاد و موقعیت مستطیل بنا در کل مرز واقعی زمین.":strategy.policy==="COMPACT_SEARCH"?"چند خانواده با ابعاد متغیر بنا در محدوده تأییدشده و بدون الزام پرکردن زمین بررسی شدند.":strategy.policy==="GRAPH_SEARCH"?`${strategy.generated_candidate_count} ترکیب رتبه‌بندی شد؛ ${strategy.selected_graphs.length} گراف و یک مرجع عمودی برای حل؛ حداکثر سه گزینه معتبر و متمایز نمایش داده می‌شوند.`:strategy.policy==="SPLIT_BEDROOMS"?"راهبرد جایگزین: الگوی سرویس میان دو خواب به جای گزینه سوم جست‌وجو شد.":"راهبرد پایه: سه خانواده محدود چیدمان بررسی شد.";
  for(const attempt of r.options||[]){
   const status=attempt.accepted?"گزینه منتخب و معتبر":attempt.selection_status==="VALID_NOT_SELECTED"?"معتبر، خارج از مجموعه گزینه‌های منتخب":attempt.selection_status==="VALID_REPEAT"?"معتبر، تکرار طرح قبلی":"پذیرفته نشد";
   const repair=attempt.repair?.status==="SCOPED_REPAIR_PASS"?" · اصلاح محدود هندسی":attempt.decision?.action==="REPAIR_R1_APERTURE"?" · اصلاح به پذیرش هندسی نرسید":"";
@@ -907,7 +918,10 @@ function currentDraft(){
  if(siteRef)draft.site_ref=siteRef;
  draft.project.site.width_m=$("width").value;draft.project.site.length_m=$("length").value;
  draft.entry_center.x=$("entry").value;draft.solve_seconds_per_family=Number($("budget").value);
- draft.layout_strategy=polygonMode()&&siteRef?"POLYGON_SEARCH":$("layout-strategy").value;
+ const selectedStrategy=$("layout-strategy").value;
+ draft.layout_strategy=polygonMode()&&siteRef
+  ? ((useReference()||(!simpleView()&&selectedStrategy==="POLYGON_RESPLAN_SEARCH"))?"POLYGON_RESPLAN_SEARCH":"POLYGON_SEARCH")
+  : (useReference()?"RESPLAN_SEARCH":(["POLYGON_SEARCH","POLYGON_RESPLAN_SEARCH"].includes(selectedStrategy)||(simpleView()&&selectedStrategy==="RESPLAN_SEARCH")?"BASELINE":selectedStrategy));
  if(polygonMode()&&siteRef)draft.entry_center.y=currentInput.site_candidate.suggested_entry_y_m;
  if(currentInput?.site_candidate?.suggested_entry_m&&siteRef)draft.assumptions=[...new Set([...draft.assumptions,"South entrance proposed at confirmed parcel edge; adjustable by user."])];
  for(const rule of draft.spaces)for(const field of fields)rule[field]=$(`${rule.role}-${field}`).value;

@@ -77,10 +77,10 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     expected_site = box(
         0, 0, float(brief.project.site.width_m), float(brief.project.site.length_m)
     )
-    polygon = brief.layout_strategy == "POLYGON_SEARCH"
+    polygon = brief.polygon_search
     if polygon:
         expected_site = Polygon([(float(x), float(y)) for x, y in brief.site_binding.parcel_vertices_m])
-    compact = brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}
+    compact = brief.compact_search
     bounds = rectangular_bounds(model.floor.boundary)
     floor_valid = (bounds is not None and bounds[1] == brief.entry_center.y and (polygon or bounds[0] == 0) and floor.area > 0
                    and expected_site.covers(floor)) if compact else floor.symmetric_difference(site).area <= TOL

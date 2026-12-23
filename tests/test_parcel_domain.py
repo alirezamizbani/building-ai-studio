@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 
-def test_sloping_parcel_end_to_end(tmp_path, monkeypatch):
+@pytest.mark.parametrize("policy", ["POLYGON_SEARCH", "POLYGON_RESPLAN_SEARCH"])
+def test_sloping_parcel_end_to_end(tmp_path, monkeypatch, policy):
     pytest.importorskip("ortools", reason="Planner acceptance requires --extra plan")
     pytest.importorskip("shapely")
     ezdxf = pytest.importorskip("ezdxf")
@@ -33,7 +34,18 @@ def test_sloping_parcel_end_to_end(tmp_path, monkeypatch):
     data["site_binding"] = binding
     data["project"]["site"].update(width_m=binding["width_m"], length_m=binding["length_m"])
     data["entry_center"] = dict(zip(("x", "y"), entry, strict=True))
-    data["layout_strategy"] = "POLYGON_SEARCH"
+    data["layout_strategy"] = policy
+    if policy == "POLYGON_RESPLAN_SEARCH":
+        from shapely.geometry import MultiPolygon, box
+
+        from building_ai.design import resplan_reference
+
+        synthetic = {"inner": box(0, 0, 10, 8), "living": box(0, 0, 4, 4),
+                     "bedroom": MultiPolygon([box(0, 4.2, 4, 8), box(4.2, 4.2, 8, 8)]),
+                     "kitchen": box(4.2, 0, 7, 4), "bathroom": box(7.2, 0, 10, 3)}
+        index = tmp_path / "references.json"
+        index.write_text(json.dumps(resplan_reference.summarize([synthetic])), encoding="utf-8")
+        monkeypatch.setattr(resplan_reference, "INDEX", index)
     brief = validate(data)
     # Allowed footprints can reach past the prior fixed interior rectangle.
     assert any(cap*Decimal(".1")+brief.entry_center.y > Decimal(10)
@@ -42,6 +54,10 @@ def test_sloping_parcel_end_to_end(tmp_path, monkeypatch):
     result = run_job(brief, folder)
     publication = check_plan_publication(folder, result, brief)
     assert publication["accepted_count"] >= 1
+    if policy == "POLYGON_RESPLAN_SEARCH":
+        assert result["strategy"]["reference"]["indexed_cases"] == 1
+        assert result["strategy"]["generated_candidate_count"] == 240
+        assert all("reference_proximity_penalty" in proposal for proposal in result["strategy"]["selected_graphs"])
     from shapely.geometry import Polygon
 
     expected = Polygon(binding["parcel_vertices_m"])

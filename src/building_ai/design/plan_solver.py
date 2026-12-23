@@ -93,8 +93,8 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     except ValueError as error:
         return {"status": "MODEL_INVALID", "family": family, "scope": str(error)}, None
     m = cp_model.CpModel()
-    polygon = brief.layout_strategy == "POLYGON_SEARCH"
-    compact = brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}
+    polygon = brief.polygon_search
+    compact = brief.compact_search
     x_offset = 0
     if compact:
         # Footprint size is a decision, not a forced fill of the entire site.

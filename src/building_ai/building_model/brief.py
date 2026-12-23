@@ -80,7 +80,22 @@ class PlanBrief(FrozenModel):
     min_layout_difference_m2: Positive = Decimal(5)
     regulatory_approval: bool = False
     site_binding: SiteBinding | None = None
-    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH", "COMPACT_SEARCH", "POLYGON_SEARCH"] = "BASELINE"
+    layout_strategy: Literal[
+        "BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH", "COMPACT_SEARCH",
+        "POLYGON_SEARCH", "RESPLAN_SEARCH", "POLYGON_RESPLAN_SEARCH",
+    ] = "BASELINE"
+
+    @property
+    def polygon_search(self) -> bool:
+        return self.layout_strategy in {"POLYGON_SEARCH", "POLYGON_RESPLAN_SEARCH"}
+
+    @property
+    def compact_search(self) -> bool:
+        return self.polygon_search or self.layout_strategy == "COMPACT_SEARCH"
+
+    @property
+    def reference_search(self) -> bool:
+        return self.layout_strategy in {"RESPLAN_SEARCH", "POLYGON_RESPLAN_SEARCH"}
 
     @model_validator(mode="after")
     def scope(self) -> Self:
@@ -105,7 +120,7 @@ class PlanBrief(FrozenModel):
         ):
             raise ValueError("Source boundary and Brief dimensions differ")
         polygon = self.site_binding is not None and self.site_binding.parcel_vertices_m is not None
-        if polygon != (self.layout_strategy == "POLYGON_SEARCH"):
+        if polygon != self.polygon_search:
             raise ValueError("Polygon search requires a server-bound parcel ring")
         if site.boundary_kind != "RECTANGLE" or self.project.storey_count != 1:
             raise ValueError("MVP supports one floor in an explicitly rectangular site")
