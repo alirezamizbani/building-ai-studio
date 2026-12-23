@@ -1,7 +1,7 @@
 """Extract DXF dimensions independently of rendered annotation text."""
 
 from hashlib import sha256
-from math import isfinite
+from math import cos, hypot, isfinite, radians, sin
 
 import ezdxf
 from ezdxf.math import Z_AXIS
@@ -58,14 +58,25 @@ def _measure(entity, code, points, angle, extrusion):
         map(isfinite, [angle, *extrusion])
     ):
         return None, "NEEDS_REVIEW", "nonfinite_geometry"
-    # The pinned library's linear routine assumes OCS points for tilted
-    # extrusion, but DIMENSION stores these definition points in WCS.
+    # This profile measures only XY-plane dimensions; tilted extrusion
+    # requires a separate coordinate-system implementation.
     if tuple(extrusion) != tuple(Z_AXIS):
         return None, "UNSUPPORTED", "nonstandard_dimension_plane"
     if points["defpoint2"] == points["defpoint3"]:
         return None, "NEEDS_REVIEW", "coincident_measurement_points"
+    # Compute the supported planar measurements directly from definition
+    # points. Some ezdxf releases project ALIGNED dimensions onto X when
+    # group 50 is absent; the aligned length is the Euclidean XY distance.
+    first, second = (points[name]["xyz"] for name in ("defpoint2", "defpoint3"))
+    if first[2] != second[2]:
+        return None, "UNSUPPORTED", "nonplanar_definition_points"
     try:
-        value = entity.get_measurement()
+        dx, dy = second[0] - first[0], second[1] - first[1]
+        if code == 1:
+            value = hypot(dx, dy)
+        else:
+            theta = radians(angle % 360)
+            value = abs(dx * cos(theta) + dy * sin(theta))
     except (ArithmeticError, ValueError):
         return None, "NEEDS_REVIEW", "invalid_measurement"
     if not isfinite(value):
@@ -153,7 +164,7 @@ def extract_dxf_dimensions_bytes(data: bytes) -> dict:
             "status": "DECLARED" if 1 <= units <= 24 else "UNKNOWN",
             "insunits_code": units if 1 <= units <= 24 else None,
         },
-        "measurement_method": "ezdxf.entities.Dimension.get_measurement",
+        "measurement_method": "planar_wcs_definition_points_v1",
         "ezdxf_version": ezdxf.__version__,
         "coverage_limitations": ["dimensions_in_block_definitions_not_expanded", "xref_not_resolved"],
         "dimensions": [

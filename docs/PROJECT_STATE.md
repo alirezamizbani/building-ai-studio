@@ -96,3 +96,5 @@ STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-archite
 STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خواننده محلی DWG و نمای ساده با دسترسی به ابزارهای قبلی. [نقشه راه](MASTER_ROADMAP.md#studio-dwg-simple-01--in_review)؛ PR64: نمایش DWG در لپ‌تاپ تأیید شد؛ اصلاح واحد و اتصال مرز به حل‌گر در پیگیری جدید، ۶۸۳ آزمون محلی موفق، CI اصلاح جدید و آزمون Drawing1.dwg کاربر هنوز لازم‌اند. بدون ادغام main.
 
 
+
+LOCAL-CODE-REVIEW-2026-12-23: local review candidate on user-supplied ZIP; [scope, limitations and next work](architecture/LOCAL-CODE-REVIEW-2026-12-23.md). Not merged or accepted in pinned runtime.

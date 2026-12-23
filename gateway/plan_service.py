@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import logging
 import os
 import re
 import shutil
@@ -16,6 +17,7 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException
 from pathlib import Path
+from logging.handlers import RotatingFileHandler
 from uuid import uuid4
 
 from building_ai.building_model.brief import PlanBrief, SiteBinding
@@ -38,6 +40,7 @@ from gateway.plan_publication import check_plan_publication
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
 from gateway.study_archive import ArchiveError, StudyArchive
 
+LOGGER = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 65536
 MAX_JOBS = 8
@@ -110,7 +113,19 @@ def validate(data):
 
 
 class PlanService:
-    def __init__(self, project_store=None):
+    def __init__(self, project_store=None, diagnostics_dir=None):
+        # Detailed worker diagnostics are opt-in and never exposed by the HTTP API.
+        self.diagnostic_logger = None
+        self.diagnostic_handler = None
+        if diagnostics_dir is not None:
+            directory = Path(diagnostics_dir)
+            directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            handler = RotatingFileHandler(directory / "plan-errors.log", maxBytes=1024**2,
+                                          backupCount=2, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+            self.diagnostic_logger = logging.Logger("building_ai.local_diagnostics")
+            self.diagnostic_logger.addHandler(handler)
+            self.diagnostic_handler = handler
         self.archive = StudyArchive(project_store) if project_store is not None else None
         self.temp = tempfile.TemporaryDirectory(prefix="building-ai-plan-")
         self.root = Path(self.temp.name)
@@ -803,6 +818,21 @@ class PlanService:
         job["state"] = value
         job["transitions"].append(value)
 
+    def _record_job_failure(self, ident, folder):
+        LOGGER.exception("Plan Job %s failed", ident)
+        if self.diagnostic_logger is None:
+            return
+        # Keep a bounded tail, not the uploaded drawing, brief or stdout.
+        tail = ""
+        try:
+            with (folder / "stderr.log").open("rb") as stream:
+                stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, stream.tell() - 65536))
+                tail = stream.read(65536).decode("utf-8", errors="replace")
+        except OSError:
+            pass
+        self.diagnostic_logger.exception("Plan Job %s failed; worker stderr tail: %r", ident, tail)
+
     def _execute(self, ident):
         folder = self.root / ident
         env = {
@@ -891,6 +921,11 @@ class PlanService:
                     job, "COMPLETED" if result["accepted_plan_count"] else "NO_SOLUTION"
                 )
         except Exception as error:  # noqa: BLE001 - every child/IO failure must leave a terminal Job state
+            # Diagnostic IO must not prevent the terminal-state transition.
+            try:
+                self._record_job_failure(ident, folder)
+            except Exception:  # noqa: BLE001
+                LOGGER.warning("Diagnostic capture failed for Job %s", ident)
             with self.lock:
                 job = self.jobs[ident]
                 job["error"] = (
@@ -1055,4 +1090,8 @@ class PlanService:
             if worker.is_alive():
                 return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()
+        if self.diagnostic_handler is not None:
+            self.diagnostic_logger.removeHandler(self.diagnostic_handler)
+            self.diagnostic_handler.close()
+            self.diagnostic_handler = None
 
