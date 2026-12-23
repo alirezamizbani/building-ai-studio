@@ -6,7 +6,7 @@ $("workspace-view").addEventListener("click",()=>{
  const simple=document.body.classList.toggle("simple-view");
  $("workspace-view").setAttribute("aria-pressed",String(!simple));
  $("workspace-view").textContent=simple?"تنظیمات پیشرفته":"نمای ساده";
- if(!simple)$("assistant-panel").open=true;
+ if(!simple)$("assistant-panel").open=true;requestAnimationFrame(refreshMetricGrid);
 });
 $("nav-constraints").addEventListener("click",()=>{
  if(simpleView()&&!programMode)$("workspace-view").click();
@@ -17,7 +17,9 @@ let currentInput=null;
 let dwgReaderAvailable=false;
 let siteRef=null, siteMode="manual", submittedDraft=null, resultAvailable=false, inputRevision=0, uploadBusy=false;
 let activeJobId=null, resumePending=false, activeElementOption=null, activeSelectedJob=null;
-let revisionBusy=false, savedRevision=null;
+let revisionBusy=false, savedRevision=null, archiveStatus="UNKNOWN";
+const storageNote="ذخیره دائمی فعال نیست؛ برای ذخیره نسخه‌ها Studio را با --project-store اجرا کنید.";
+document.addEventListener("studio:archive-status",event=>{archiveStatus=event.detail;resultContext();});
 let assistantReady=false,assistantBusy=false,assistantProposal=null,conversation=[],pendingToolApply=null;
 function updateGenerate(){
  document.body.classList.toggle("site-bound",siteMode==="bound");
@@ -48,8 +50,8 @@ async function api(path, options={}) {
  let r;
  try{r=await fetch(path,{cache:"no-store",signal:AbortSignal.timeout(25000),...options});}
  catch(error){throw new Error(error.name==="TimeoutError"?"زمان انتظار پاسخ پایان یافت؛ ممکن است اجرای سرور ادامه داشته باشد.":"ارتباط با سرویس محلی برقرار نیست؛ اتصال را بررسی کنید.");}
- let data;try{data=await r.json();}catch{throw new Error(`${r.status}: پاسخ سرویس قابل خواندن نیست.`);}
- if(!r.ok)throw new Error(`${r.status}: ${data.error||"خطای درخواست"}`);return data;
+ let data;try{data=await r.json();}catch{const error=new Error(`${r.status}: پاسخ سرویس قابل خواندن نیست.`);error.httpStatus=r.status;throw error;}
+ if(!r.ok){const error=new Error(`${r.status}: ${data.error||"خطای درخواست"}`);error.httpStatus=r.status;throw error;}return data;
 }
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
@@ -61,14 +63,16 @@ function resultContext(){
  const same=draftSignature()===submittedDraft;
  const node=$("result-context");node.hidden=programMode;node.dataset.stale=String(!same);
  $("element-edit").disabled=!same||!activeElementOption||!$("element-select").value||polling||resumePending;
- $("save-revision").disabled=!same||!activeSelectedJob||!activeElementOption||polling||resumePending||programBusy||revisionBusy||programMode;
+ $("save-revision").disabled=archiveStatus!=="READY"||!same||!activeSelectedJob||!activeElementOption||polling||resumePending||programBusy||revisionBusy||programMode;
  $("divider-submit").disabled=!same||!activeSelectedJob||!$("divider-select").value||polling||resumePending||programBusy||revisionBusy||programMode;
  $("swap-submit").disabled=!same||!activeSelectedJob||!$("swap-target").value||polling||resumePending||programBusy||revisionBusy||programMode;
+ if(archiveStatus!=="READY"&&!revisionBusy)$("revision-status").textContent=archiveStatus==="DISABLED"?storageNote:"وضعیت ذخیره‌سازی هنوز تأیید نشده است.";
+ else if($("revision-status").textContent===storageNote||$("revision-status").textContent==="وضعیت ذخیره‌سازی هنوز تأیید نشده است.")$("revision-status").textContent="";
  if(activeElementOption)$("element-context").textContent=same?"قیود قابل تغییرند؛ تولید مجدد، نسخه جدید مسئله است.":"این فضا مربوط به نسخه قبلی است؛ ابتدا نتایج را به‌روز کنید.";
  node.textContent=same?"نتایج متعلق به قیود ثبت‌شده همین اجرا هستند.":"قیود یا فایل تغییر کرده‌اند؛ این نتایج مربوط به اجرای قبلی‌اند. برای طرح جدید دوباره تولید کنید.";
 }
 for(const target of [$("plan-form"),$("entry")])for(const event of ["input","change"])target.addEventListener(event,()=>{
- resultContext();assistantControls();
+ $("form-validation").textContent="";resultContext();assistantControls();
  if(assistantProposal?.isTool&&!activeModelAvailable())clearProposal();
 });
 for(const id of ["width","length","entry"])$(id).addEventListener("input",updateGenerate);
@@ -81,7 +85,7 @@ function show(job){
  if(job.publication?.status!=="PASS"||job.publication.accepted_count!==job.options.length){$("job-status").textContent="PUBLICATION_BLOCKED";$("job-error").textContent="پذیرش مستقل خروجی تأیید نشده است؛ نقشه نمایش داده نمی‌شود.";return;}
  $("publication-status").textContent="بازخوانی مستقل سرور موفق؛ فقط کنترل هندسه، DXF، پیش‌نمایش و مقایسه در محدوده موجود."; 
  $("job-downloads").className="downloads";
- link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
+ link($("job-downloads"),job.id,"run.json","گزارش واقعی Job");if(job.site_binding){const source=text("a","شواهد اتصال زمین و تبدیل واحد (JSON)");source.href="/plan/jobs/"+job.id;source.download="site-job-evidence.json";$("job-downloads").append(source);}link($("job-downloads"),job.id,"brief.json","Brief اجراشده");
  if(["DIVIDER-EDIT-01","ROOM-SWAP-01","EDIT-SEQUENCE-01"].includes(job.result.mission)){link($("job-downloads"),job.id,"edit-parent.json","مدل والد");link($("job-downloads"),job.id,"edit-evidence.json","شواهد تغییر هندسه");}
  renderStrategy(job);resultAvailable=true;resultContext();
  if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
@@ -115,9 +119,9 @@ async function followJob(job){
  resumePending=false;activeJobId=null;$("job-error").textContent="";show(job);
 }
 function jobRequestError(error){
- resumePending=Boolean(activeJobId)&&!/^404:/.test(error.message);
+ resumePending=Boolean(activeJobId)&&error.httpStatus!==404;
  if(!resumePending)activeJobId=null;
- markStage(resumePending?"search":"input");$("job-status").textContent=resumePending?"CONNECTION_INTERRUPTED":"REQUEST_ERROR";
+ markStage(resumePending?"search":"input");$("job-status").textContent=resumePending?(error.httpStatus?"JOB_STATUS_ERROR":"CONNECTION_INTERRUPTED"):error.httpStatus===400?"INPUT_ERROR":error.httpStatus?"REQUEST_ERROR":"CONNECTION_ERROR";
  $("job-error").textContent=error.message+(resumePending?" اجرای قبلی را بازخوانی کنید؛ درخواست جدید ارسال نمی‌شود.":"");
 }
 $("resume-job").addEventListener("click",async()=>{
@@ -127,8 +131,28 @@ $("resume-job").addEventListener("click",async()=>{
  catch(error){jobRequestError(error);}
  finally{polling=false;updateGenerate();}
 });
+const fieldLabels={min_area_m2:"حداقل مساحت",target_area_m2:"مساحت هدف",max_area_m2:"حداکثر مساحت",min_side_m:"حداقل ضلع",max_aspect:"حداکثر نسبت"};
+function invalidBrief(){
+ for(const rule of template.spaces){
+  const controls=fields.map(f=>$(`${rule.role}-${f}`));
+  for(let i=0;i<controls.length;i++){
+   const input=controls[i],value=input.valueAsNumber;
+   if(!input.validity.valid||!Number.isFinite(value)){
+    const range=input.max? `؛ بازه مجاز ${input.min} تا ${input.max}`:"";
+    return {input,message:`${labels[rule.role]}: ${fieldLabels[fields[i]]} معتبر نیست${range}.`};
+   }
+  }
+  const [minimum,target,maximum]=controls.map(input=>input.valueAsNumber);
+  if(minimum>target||target>maximum)return {input:controls[1],message:`${labels[rule.role]}: مساحت هدف (${target}) باید بین حداقل (${minimum}) و حداکثر (${maximum}) باشد.`};
+ }
+ for(const id of ["width","length","entry","budget"]){const input=$(id);if(!input.validity.valid)return {input,message:`ورودی ${input.closest("label")?.textContent.trim()||id} نامعتبر است؛ بازه ${input.min} تا ${input.max}.`};}
+ return null;
+}
 $("plan-form").addEventListener("submit",async event=>{
  event.preventDefault();if(polling||resumePending||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>20||Number($("length").value)>20)return;
+ const invalid=invalidBrief();
+ if(invalid){clearResults();$("job-status").textContent="INPUT_ERROR";$("job-error").textContent=invalid.message;$("form-validation").textContent=invalid.message;if(simpleView()&&$("design-controls").contains(invalid.input))$("workspace-view").click();invalid.input.focus();return;}
+ $("form-validation").textContent="";
  clearResults();markStage("search");polling=true;updateGenerate();$("job-status").textContent="ارسال Brief…";
  const brief=currentDraft();submittedDraft=draftSignature();
  try{
@@ -141,7 +165,7 @@ $("plan-form").addEventListener("submit",async event=>{
  try{
   const [session,data]=await Promise.all([api("/session"),api("/plan/brief")]);csrf=session.csrf;template=data.brief;
   $("width").value=template.project.site.width_m;$("length").value=template.project.site.length_m;$("entry").value=template.entry_center.x;$("budget").value=template.solve_seconds_per_family;$("layout-strategy").value=template.layout_strategy||"BASELINE";
-  for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min="0.001";input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
+  for(const rule of template.spaces){const row=document.createElement("tr");row.append(text("th",labels[rule.role]));for(const field of fields){const td=document.createElement("td"),input=document.createElement("input");input.id=`${rule.role}-${field}`;input.type="number";input.step="any";input.min=field==="max_aspect"?"1":"0.001";if(field==="max_aspect")input.max="10";else if(field==="max_area_m2")input.max="400";td.dataset.label=fieldLabels[field];input.required=true;input.value=rule[field];input.setAttribute("aria-label",`${labels[rule.role]} ${field}`);td.append(input);row.append(td);}$("space-inputs").append(row);}
   for(const assumption of template.assumptions)$("assumptions").append(text("li",assumption));
   $("job-status").textContent="آماده؛ هیچ Job اجرا نشده است.";updateGenerate();assistantControls();
  }catch(error){$("job-status").textContent="UNAVAILABLE";$("job-error").textContent=error.message;}
@@ -160,8 +184,12 @@ function refreshCanvas(){
  $("zoom-label").textContent=Math.round(zoom*100)+"%";
  refreshMetricGrid();
 }
-function resetCanvasZoom(){zoom=1;panX=0;panY=0;refreshCanvas();}
-function scaleCanvas(factor){zoom=Math.min(64,Math.max(1,zoom*factor));if(zoom===1){panX=0;panY=0;}refreshCanvas();}
+function resetCanvasZoom(){zoom=1;panX=0;panY=0;refreshCanvas();$("plan-viewport").scrollTo(0,0);}
+function scaleCanvas(factor){
+ const viewport=$("plan-viewport"),old=zoom,cx=viewport.scrollLeft+viewport.clientWidth/2,cy=viewport.scrollTop+viewport.clientHeight/2;
+ zoom=Math.min(64,Math.max(1,zoom*factor));if(zoom===1){resetCanvasZoom();return;}refreshCanvas();
+ if(activeView==="plan")viewport.scrollTo(cx*zoom/old-viewport.clientWidth/2,cy*zoom/old-viewport.clientHeight/2);
+}
 $("zoom-in").addEventListener("click",()=>scaleCanvas(1.25));
 $("zoom-out").addEventListener("click",()=>scaleCanvas(.8));
 $("zoom-fit").addEventListener("click",resetCanvasZoom);
@@ -175,6 +203,30 @@ inputView.addEventListener("pointermove",e=>{
  if(scale>0){panX=drag.px-(e.clientX-drag.x)/scale;panY=drag.py-(e.clientY-drag.y)/scale;refreshCanvas();}
 });
 for(const ev of ["pointerup","pointercancel","lostpointercapture"])inputView.addEventListener(ev,()=>{drag=null;});
+const planViewport=$("plan-viewport");
+let planDrag=null,suppressPlanClick=false;
+planViewport.addEventListener("pointerdown",e=>{
+ suppressPlanClick=false;
+ if(zoom===1||e.button!==0)return;
+ planDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:planViewport.scrollLeft,top:planViewport.scrollTop,moved:false};
+});
+planViewport.addEventListener("pointermove",e=>{
+ if(!planDrag||planDrag.id!==e.pointerId)return;
+ const dx=e.clientX-planDrag.x,dy=e.clientY-planDrag.y;
+ if(!planDrag.moved&&Math.hypot(dx,dy)<4)return;
+ if(!planDrag.moved){planDrag.moved=true;planViewport.setPointerCapture(e.pointerId);}
+ planViewport.scrollTo(planDrag.left-dx,planDrag.top-dy);
+});
+for(const ev of ["pointerup","pointercancel","lostpointercapture","pointerleave"])planViewport.addEventListener(ev,e=>{
+ if(!planDrag)return;
+ if(ev==="pointerleave"&&planDrag.moved)return;
+ suppressPlanClick=planDrag.moved;planDrag=null;
+});
+planViewport.addEventListener("click",e=>{if(suppressPlanClick){e.preventDefault();e.stopImmediatePropagation();suppressPlanClick=false;}},true);
+focusView.draggable=false;
+focusView.addEventListener("load",()=>refreshMetricGrid());
+window.addEventListener("resize",()=>refreshMetricGrid());
+
 $("file").addEventListener("change",()=>{
  uploadBusy=false;
  inputRevision+=1;savedRevision=null;syncRevisionNav();
@@ -201,16 +253,25 @@ function paintGrid(svg,id,ppm,anchor,view){
  svg.querySelectorAll(`[data-metric-grid="${id}"]`).forEach(n=>n.remove());
  const step=Number($("metric-grid").value), pitch=ppm*step;
  if(!(Number.isFinite(pitch)&&pitch>0&&view.every(Number.isFinite)))return false;
+ const matrix=svg.getScreenCTM(),pixelScale=matrix?Math.hypot(matrix.a,matrix.b):0;
+ const px=pixelScale||Math.min(svg.clientWidth/view[2],svg.clientHeight/view[3])||1;
+ // Do not render a sub-pixel pattern; show the next real decimal subdivision.
+ let shown=step;
+ while(ppm*shown*px<8&&shown<100000)shown*=10;
+ const visiblePitch=ppm*shown;
  const defs=gridElement("defs",{"data-metric-grid":id});
- const pattern=gridElement("pattern",{id:`metric-${id}`,patternUnits:"userSpaceOnUse",x:((anchor[0]%pitch)+pitch)%pitch,y:((anchor[1]%pitch)+pitch)%pitch,width:pitch,height:pitch});
- pattern.append(gridElement("path",{d:`M ${pitch} 0 L 0 0 L 0 ${pitch}`,fill:"none",stroke:id==="plan"?"#687d86":"#60808b","stroke-opacity":id==="plan"?".34":".48","stroke-width":Math.min(1,pitch*.12),"vector-effect":"non-scaling-stroke"}));
+ const pattern=gridElement("pattern",{id:`metric-${id}`,patternUnits:"userSpaceOnUse",x:((anchor[0]%visiblePitch)+visiblePitch)%visiblePitch,y:((anchor[1]%visiblePitch)+visiblePitch)%visiblePitch,width:visiblePitch,height:visiblePitch});
+ const d=`M 0 0 H ${visiblePitch} M 0 0 V ${visiblePitch} M 0 ${visiblePitch} H ${visiblePitch} M ${visiblePitch} 0 V ${visiblePitch}`;
+ // Paired dark/light strokes give contrast on light, dark and colored rooms.
+ // Both widths are expressed in world units derived from CSS pixels.
+ pattern.append(gridElement("path",{d,fill:"none",stroke:"#16242c","stroke-opacity":".82","stroke-width":2.4/px}));
+ pattern.append(gridElement("path",{d,fill:"none",stroke:"#dceef2","stroke-opacity":".85","stroke-width":.9/px}));
  defs.append(pattern);
  const grid=gridElement("rect",{x:view[0],y:view[1],width:view[2],height:view[3],fill:`url(#metric-${id})`,"data-metric-grid":id,"pointer-events":"none"});
- // Keep rendered lines and boundary above the grid. A generated source
- // image is under the grid, so grid cells remain visible over it as well.
  const image=svg.querySelector("#source-plan-image");
  if(image){image.after(defs,grid);}else svg.prepend(defs,grid);
  svg.dataset.gridStepM=String(step);svg.dataset.gridPitch=String(pitch);
+ svg.dataset.gridVisibleStepM=String(shown);svg.dataset.gridRequestedPixels=String(pitch*px);
  return true;
 }
 function refreshMetricGrid(){
@@ -228,7 +289,9 @@ function refreshMetricGrid(){
  if(selectedPlan&&w>0&&h>0){const view=[-.7,-.8,w+1.4,h+2.1];grid.setAttribute("viewBox",view.join(" "));paintGrid(grid,"plan",1,[0,h],view);}
  else grid.replaceChildren();
  $("metric-grid").disabled=activeView==="source"?!sourceOK:!selectedPlan;
- $("grid-note").textContent=activeView==="source"&&!sourceOK?"مقیاس نقشه هنوز مشخص نیست":`هر خانه: ${$("metric-grid").selectedOptions[0].textContent} × ${$("metric-grid").selectedOptions[0].textContent}`;
+ const current=activeView==="source"?inputView:grid,shown=Number(current.dataset.gridVisibleStepM),requested=Number($("metric-grid").value),pitchPx=Number(current.dataset.gridRequestedPixels);
+ const label=m=>m>=1?`${Number(m.toPrecision(4))} متر`:`${Number((m*100).toPrecision(4))} سانتی‌متر`;
+ $("grid-note").textContent=activeView==="source"&&!sourceOK?"مقیاس نقشه هنوز مشخص نیست":!(shown>0)?"شبکه پس از نمایش نقشه فعال می‌شود":shown>requested?`گام قابل نمایش: ${label(shown)}؛ گام انتخابی ${label(requested)} ریز است (حدود ${Math.ceil(zoom*800/pitchPx)}٪ بزرگ‌نمایی لازم)`:`هر خانه: ${label(shown)} × ${label(shown)}`;
 }
 function renderSourceEnvelope(){
  inputView.querySelectorAll("#source-envelope").forEach(n=>n.remove());
@@ -1177,7 +1240,7 @@ $("child-form").addEventListener("submit",async event=>{
  finally{programBusy=false;updateGenerate();}
 });
 
-const simpleStates={QUEUED:"در صف طراحی",RUNNING:"در حال طراحی…",COMPLETED:"طرح آماده است؛ گزینه‌ها را بررسی کنید.",NO_SOLUTION:"طرح معتبر در محدوده فعلی پیدا نشد.",FAILED:"طراحی انجام نشد.",PUBLICATION_BLOCKED:"طرح هنوز قابل نمایش نیست.",REQUEST_ERROR:"ارتباط با موتور طراحی قطع شد."};
+const simpleStates={QUEUED:"در صف طراحی",RUNNING:"در حال طراحی…",COMPLETED:"طرح آماده است؛ گزینه‌ها را بررسی کنید.",NO_SOLUTION:"طرح معتبر در محدوده فعلی پیدا نشد.",FAILED:"طراحی انجام نشد.",PUBLICATION_BLOCKED:"طرح هنوز قابل نمایش نیست.",INPUT_ERROR:"قیود طراحی را اصلاح کنید.",REQUEST_ERROR:"درخواست طراحی پذیرفته نشد.",CONNECTION_ERROR:"ارتباط با سرویس محلی برقرار نیست.",CONNECTION_INTERRUPTED:"ارتباط در زمان اجرا قطع شد؛ وضعیت را بازخوانی کنید.",JOB_STATUS_ERROR:"بازخوانی وضعیت اجرا ناموفق بود."};
 function refreshSimpleJob(){
  const raw=$("job-status").textContent;
  const state=raw.split(" · ")[0];
@@ -1186,4 +1249,5 @@ function refreshSimpleJob(){
 }
 const simpleJobObserver=new MutationObserver(refreshSimpleJob);
 for(const id of ["job-status","job-error"])simpleJobObserver.observe($(id),{childList:true,subtree:true,characterData:true});
+
 

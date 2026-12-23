@@ -290,9 +290,15 @@ async function residentialSiteScope(browser) {
   if(process.env.STUDIO_REQUIRE_REVISION_STORE==="1")assert.equal(savedRevisionCheck,"PASS");
 
   await page.locator('#living-target_area_m2').fill('99');
-  const bad=await run();assert.equal(bad.status(),400);
-  await page.locator('#job-status').filter({hasText:'REQUEST_ERROR'}).waitFor();
-  assert.equal(await page.locator('.plan-card').count(),0);assert.match(await page.locator('#job-error').textContent(),/400/);
+  let invalidPosts=0;
+  const observeInvalid=r=>{if(r.url()===base+'/plan/jobs'&&r.method()==='POST')invalidPosts++;};
+  page.on('request',observeInvalid);
+  await page.locator('#generate').click();
+  await page.locator('#job-status').filter({hasText:'INPUT_ERROR'}).waitFor();
+  assert.equal(invalidPosts,0);page.off('request',observeInvalid);
+  assert.equal(await page.locator('.plan-card').count(),0);
+  assert.match(await page.locator('#job-error').textContent(),/پذیرایی/);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'living-target_area_m2');
   assert.equal(await page.locator("#decision-overview").isVisible(),false);
   await page.screenshot({path:path.join(out,'04-invalid-brief.png'),fullPage:true});
   await page.locator('#living-target_area_m2').fill('24');await page.locator('#budget').fill('0.000000001');
@@ -745,4 +751,5 @@ async function residentialSiteScope(browser) {
   await fs.writeFile(path.join(out,'browser.json'),JSON.stringify(evidence,null,2));console.log(JSON.stringify(evidence));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
 
