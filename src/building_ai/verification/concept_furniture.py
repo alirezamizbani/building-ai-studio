@@ -9,9 +9,9 @@ def verify_furniture(plan, furniture):
         if not shape.is_valid or shape.is_empty or not region.covers(shape):
             raise ValueError("Furniture outside clear room")
         for line, kind, _, owner, target in plan["openings"]:
-            if kind != "window" and item["room_id"] in {owner, target}:
-                if shape.intersects(line.buffer(min(1., line.length), cap_style="square")):
-                    raise ValueError("Nominal furniture blocks door approach")
+            if (kind != "window" and item["room_id"] in {owner, target}
+                    and shape.intersects(line.buffer(min(1., line.length), cap_style="square"))):
+                raise ValueError("Nominal furniture blocks door approach")
     for a, b in combinations(furniture, 2):
         if a["geometry"].intersection(b["geometry"]).area > 1e-7:
             raise ValueError("Furniture overlaps")
