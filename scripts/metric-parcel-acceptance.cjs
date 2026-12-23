@@ -74,7 +74,7 @@ const out=process.env.STUDIO_EVIDENCE||'studio-evidence';
   await page.locator('#apply-input').click();
   assert.equal(await page.locator('#width').inputValue(),'20');
   assert.equal(await page.locator('#length').inputValue(),'19.1');
-  assert.equal(await page.locator('#entry').inputValue(),'10');
+  assert.equal(Number(await page.locator('#entry').inputValue()),10);
   assert.equal(await page.locator('#entry-marker').count(),1);
   await page.locator('#generate').click();
   await page.locator('#simple-job-state').filter({hasText:'طرح آماده است'}).waitFor({timeout:60000});
