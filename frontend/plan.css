@@ -102,15 +102,24 @@
 /* Keep the actual map in the first laptop viewport, not below a stack of text. */
 .viewport-controls{display:flex;align-items:center;justify-content:space-between;gap:.45rem;flex-wrap:wrap}
 .viewport-controls .view-tabs,.viewport-controls .canvas-toolbar{margin:.25rem 0}
-#drawing-canvas>.work-mode{align-items:center}
-#drawing-canvas>.work-mode #generate{margin-inline-start:auto}
 .simple-view #drawing-canvas>.panel-heading{display:none}
-.simple-view #drawing-canvas>.work-mode{margin:0 0 .45rem}
+.design-actions,.design-actions .work-mode{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}
+.design-actions .work-mode{margin:0;margin-inline-start:auto}
+.design-actions #generate{min-height:42px}
+.design-actions #center-entry{font-size:.8rem;background:transparent;color:#a6e4da}
+#entry-control{flex-wrap:wrap}
+#entry[aria-invalid=true]{border-color:#ffb1aa}
+#design-gate:empty,#source-file:empty,#status:empty,.simple-view #cad-upload #submit{display:none}
+.simple-view #view-context,.simple-view:has(#input-evidence:not([hidden])) #source-file{display:none}
+.simple-view #cad-upload #dxf-drop{background:#203c40;border-color:#538980;color:#defff7}
+.simple-view #cad-upload #dxf-drop:is(:hover,.dragging){border-color:var(--accent);background:#285c58}
+.simple-view #site-default-note,.simple-view #design-gate{margin:.25rem 0;font-size:.81rem}
+.simple-view #simple-job-error{margin-bottom:.35rem}
+.simple-view #review-constraints{font-size:.83rem;margin-bottom:.3rem}
 .simple-view #input-evidence{display:flex;align-items:center;flex-wrap:wrap;gap:.15rem .8rem;padding:.45rem .65rem;margin:.25rem 0}
 .simple-view #input-evidence p{margin:0}
 .simple-view #input-evidence details{margin:0}
 .simple-view #input-evidence details[open]{flex-basis:100%}
-.simple-view.site-bound:not(.program-mode) #design-gate,
 .simple-view.site-bound:not(.program-mode) #input-confirmation{display:none}
 .simple-view #entry-control{margin:.15rem 0}
 .simple-view #entry-control label{display:flex;flex-flow:row wrap;gap:.5rem;align-items:center}
@@ -121,9 +130,41 @@
 .simple-view #cad-upload label[for="file"]{display:none}
 .simple-view #dxf-drop{min-height:52px;padding:.65rem .5rem;margin:.15rem 0}
 .simple-view #source-file{overflow-wrap:anywhere;font-size:.82rem;margin:.25rem 0}
-@media(max-width:700px){.simple-view #drawing-canvas>.work-mode #generate{margin:0;flex-basis:100%}.simple-view .viewport-controls{gap:.15rem}.simple-view #entry-control label{font-size:.82rem}}
-#unit-calibration{min-width:0;max-width:100%}#unit-calibration .source-summary{margin:.35rem 0}#site-unit{min-width:0;max-width:100%;font:inherit;background:#111c26;color:inherit;border:1px solid #526977;border-radius:4px;padding:.45rem}
-
+#unit-calibration{min-width:0;max-width:100%}
+#unit-summary{color:#a6e4da}
+#site-unit{display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0}
+#site-unit button{display:grid;gap:.08rem;flex:0 1 auto;padding:.4rem .8rem;text-align:right;background:#14222d;border:1px solid #536e7b;font-size:.85rem}
+#site-unit button:is(:hover,:focus-visible,[aria-pressed=true]){border-color:var(--accent);background:#234546}
+#site-unit span,#site-unit small{color:#bbced8;font-size:.76rem;font-variant-numeric:tabular-nums}
+.simple-view #input-evidence:has(#unit-calibration[open]) #input-review-details{display:none}
+.simple-view #input-evidence #site-size{color:#ffda95}
+.simple-view #input-evidence>.source-summary{gap:.65rem}
+.simple-view #input-evidence p:empty{display:none}
+.simple-view .canvas-toolbar{padding:.15rem 0}
+.simple-view #preview{height:clamp(280px,52vh,650px)}
+.simple-view #drawing-surface.source-mode{padding:.35rem}
+.simple-view #results,.simple-view #results p:empty{margin:0}
+.simple-view #preview:has(#entry-marker){cursor:crosshair}
+#entry-marker{filter:drop-shadow(0 1px 2px #111)}
+@media(max-width:700px){
+ .simple-view .design-actions .work-mode,.simple-view .design-actions #generate{width:100%}
+ .simple-view .viewport-controls{gap:.15rem}
+ .simple-view #entry-control label{font-size:.82rem}
+ #site-unit button{flex:1 1 115px}
+}
+@media(min-width:1250px){
+ body:not(.program-mode) #plan-form .scroll table{min-width:0}
+ #plan-form .scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #space-inputs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;border-bottom:1px solid var(--line);padding:.4rem 0}
+ #space-inputs th{grid-column:1/-1}
+ #space-inputs td{display:flex;flex-direction:column;min-width:0;border:0}
+ #space-inputs td::before{font-size:.75rem;color:var(--muted)}
+ #space-inputs td:nth-child(2)::before{content:"حداقل m²"}
+ #space-inputs td:nth-child(3)::before{content:"هدف m²"}
+ #space-inputs td:nth-child(4)::before{content:"حداکثر m²"}
+ #space-inputs td:nth-child(5)::before{content:"حداقل ضلع m"}
+ #space-inputs td:nth-child(6)::before{content:"حداکثر نسبت"}
+}
 
 /* Metric grid lives inside the coordinate system of each SVG, not CSS pixels. */
 .drawing-surface{background-image:none}.grid-picker{display:flex;flex-direction:row;align-items:center;gap:.3rem;font-size:.8rem}.grid-picker select{width:auto;padding:.35rem}#grid-note{font-size:.77rem;color:var(--muted)}#plan-grid{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.simple-view #mode-detail,.simple-view .advanced-mode,.simple-view #view-plan:disabled,.simple-view #view-source[aria-pressed=true]:not(:has(+button:not(:disabled))),.simple-view #manual-design,.simple-view #study-history{display:none!important}.simple-view #assistant-panel{border:1px solid var(--line);border-radius:5px;padding:.65rem}.simple-view #assistant-panel summary{cursor:pointer}.simple-view:not(.site-bound) #entry-control{display:none}.simple-view #input-review-details:not([open]) summary{font-size:.75rem}.simple-view #generate:not([hidden]){min-width:170px}.simple-view #preview{background:#14222d}.simple-view #site-size{line-height:1.55}.simple-view #focused-plan #save-revision{display:none}.simple-view #site-overlay-toggle{display:none}.simple-view .topbar nav{width:auto}
@@ -131,3 +172,21 @@
 .simple-view:not(.site-bound) #entry-control:has(#entry:focus){display:block}
 
 .simple-view.program-mode #mode-detail,.simple-view.program-mode #mode-program{display:inline-flex!important}.simple-view #nav-constraints{display:inline-flex}.simple-view #plan-grid{z-index:1}.simple-view #space-overlay,.simple-view #tool-preview-overlay,.simple-view #site-overlay{z-index:2}
+
+.simple-view .plan-card .downloads a[download$="plan-source-xy.dxf"]{
+ display:block;width:100%;padding:.55rem .35rem;background:#245954;
+ color:#f0fffa;text-align:center;border:1px solid #55918b;border-radius:5px;
+}
+.simple-view .plan-card .downloads a[download$="plan-source-xy.dxf"]:is(:hover,:focus-visible){background:#316e68}
+.simple-view #acceptance-note{font-size:.86rem;color:var(--muted)}
+.bevel-active :is(.design-actions,#input-review-details,#design-controls,#nav-constraints,#manual-design,#assistant-panel,#design-progress,#study-history,#source-recovery,#input-confirmation,#simple-job,#design-gate,#engine-status){display:none!important}
+#footprint-toggle,.bevel-row button[aria-pressed=false]{background:transparent;color:#a6e4da;font-size:.81rem;padding:.38rem .55rem}
+.bevel-row,.bevel-row label{display:flex;flex-direction:row;align-items:center;gap:.55rem;flex-wrap:wrap}
+.bevel-row input{width:5.2rem;background:#111c26;color:inherit;border:1px solid #506576;border-radius:4px;padding:.42rem}
+#bevel-panel{padding:.3rem 0;font-size:.84rem}
+#bevel-panel p{margin:.35rem 0}
+#bevel-options:empty{display:none}
+#bevel-options button,#bevel-dxf{padding:.4rem .65rem;font-size:.85rem}
+#bevel-dxf{color:#c3fff1;border:1px solid #539589;border-radius:5px;margin-inline-start:auto}
+#bevel-plan text{font-family:Tahoma,Arial,sans-serif}
+.bevel-active #preview{cursor:crosshair}

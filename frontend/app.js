@@ -89,6 +89,7 @@ async function analyzeFile(event, unitOverride = null) {
   const file = get("file").files[0];
   if (!file) return;
   const current = resetAnalysis();
+  if (get("source-file")) get("source-file").textContent = file.name;
   get("submit").disabled = true;
   if (get("input-evidence")) document.dispatchEvent(new CustomEvent("studio-upload-state",{detail:{busy:true}}));
   get("status").textContent = "در حال تحلیل…";
@@ -162,7 +163,7 @@ async function analyzeFile(event, unitOverride = null) {
     analyzed = converted ? null : {file, digest: source.sha256_hex, csrf, filename};
     get("review").hidden = converted;
     get("results").hidden = false;
-    get("status").textContent = "نقشه باز شد.";
+    get("status").textContent = universal ? "" : "نقشه باز شد.";
   } catch (error) {
     if (current !== generation) return;
     get("status").textContent = error instanceof TypeError ? "ارتباط با سرویس محلی برقرار نشد." : error.message;
@@ -174,7 +175,10 @@ async function analyzeFile(event, unitOverride = null) {
   }
 }
 get("form").addEventListener("submit", analyzeFile);
-get("apply-unit")?.addEventListener("click", event => analyzeFile(event, get("site-unit").value));
+get("site-unit")?.addEventListener("click", event => {
+  const button = event.target.closest("button[data-unit]");
+  if (button && !button.disabled) analyzeFile(event, button.dataset.unit);
+});
 
 const labels = {
   CANDIDATE_CONSISTENT: "نامزد سازگار",
@@ -214,6 +218,9 @@ get("file").addEventListener("change", () => {
   resetAnalysis();
   get("submit").disabled = false;
   get("status").textContent = "";
+  if (get("input-evidence") && document.body.classList.contains("simple-view") && get("file").files.length) {
+    get("form").requestSubmit();
+  }
 });
 
 function showFindings(report) {

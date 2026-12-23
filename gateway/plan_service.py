@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import logging
 import os
 import re
 import shutil
@@ -14,7 +15,8 @@ import threading
 import time
 from contextlib import nullcontext
 from datetime import UTC, datetime
-from decimal import Decimal, DecimalException
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, DecimalException
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import uuid4
 
@@ -26,18 +28,23 @@ from building_ai.building_model.spatial_snapshot import (
     project_zoning,
 )
 from building_ai.contracts.jobs import JobRecord, JobStatus, can_transition
+from building_ai.design.bevel_plan import generate as generate_bevel
+from building_ai.design.bevel_plan import profile as bevel_profile
 from building_ai.design.edit_sequence import EditSequence
 from building_ai.design.room_swap import RoomSwap, swappable_rooms
 from building_ai.design.wall_edit import DividerMove, editable_dividers
 from building_ai.design.wall_edit_job import run_divider_edit
 from building_ai.drawing.universal_input import witness_matches_source
+from building_ai.exporters.bevel_dxf import export as export_bevel
 from building_ai.exporters.plan_files import render_share_svg, render_source_frame_dxf
+from building_ai.verification.bevel_check import verify as verify_bevel
 from gateway.plan_archive import pack, unpack
 from gateway.plan_process import ConfinementError, PlanProcess
 from gateway.plan_publication import check_plan_publication
 from gateway.program_execution import StudyExecutionError, admit_study, execute_study
 from gateway.study_archive import ArchiveError, StudyArchive
 
+LOGGER = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BODY = 65536
 MAX_JOBS = 8
@@ -77,6 +84,33 @@ def default_brief():
     return json.loads((ROOT / "fixtures/plan_mvp/brief.json").read_text(encoding="utf-8"))
 
 
+def site_defaults(candidate):
+    """Suggest editable starting values for the built-in six-room example only."""
+    width, length = (Decimal(candidate[k]) for k in ("width_m", "length_m"))
+    if max(width, length) > 20:
+        return None
+    grid = Decimal("0.1")
+    entry = (width / 2).quantize(grid, rounding=ROUND_HALF_UP)
+    proposal = {"entry_m": str(entry)}
+    example = default_brief()
+    example_site = example["project"]["site"]
+    ratio = width * length / (Decimal(example_site["width_m"]) * Decimal(example_site["length_m"]))
+    if ratio <= 1:
+        return proposal
+    # A full-span corridor must respect the same aspect ceiling as the rooms.
+    clear_span = max(width, length) - 2 * Decimal(example["exterior_wall_m"])
+    corridor = max(Decimal(example["corridor_clear_width_m"]),
+                   (clear_span / 10).quantize(grid, rounding=ROUND_CEILING))
+    for rule in example["spaces"]:
+        target = Decimal(rule["target_area_m2"]) * ratio
+        limit = Decimal(rule["max_area_m2"]) * ratio * Decimal("1.5")
+        rule.update(target_area_m2=str(target.quantize(grid)),
+                    max_area_m2=str(limit.to_integral_value(rounding=ROUND_CEILING)),
+                    max_aspect="10" if rule["role"] == "circulation" else "4")
+    proposal.update(spaces=example["spaces"], corridor_clear_width_m=str(corridor))
+    return proposal
+
+
 def validate(data):
     try:
         brief = PlanBrief.model_validate(data)
@@ -110,7 +144,20 @@ def validate(data):
 
 
 class PlanService:
-    def __init__(self, project_store=None):
+    def __init__(self, project_store=None, diagnostics_dir=None):
+        # Detailed worker diagnostics are opt-in and never exposed by the HTTP API.
+        self.diagnostic_logger = None
+        self.diagnostic_handler = None
+        if diagnostics_dir is not None:
+            directory = Path(diagnostics_dir)
+            directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+            handler = RotatingFileHandler(directory / "plan-errors.log", maxBytes=1024**2,
+                                          backupCount=2, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+            self.diagnostic_logger = logging.getLogger(f"building_ai.local_diagnostics.{id(self)}")
+            self.diagnostic_logger.propagate = False
+            self.diagnostic_logger.addHandler(handler)
+            self.diagnostic_handler = handler
         self.archive = StudyArchive(project_store) if project_store is not None else None
         self.temp = tempfile.TemporaryDirectory(prefix="building-ai-plan-")
         self.root = Path(self.temp.name)
@@ -118,6 +165,7 @@ class PlanService:
         self.jobs = {}
         self.tool_proposals = {}
         self.site_refs = {}
+        self.bevel_slot = threading.Lock()
         self.program_studies = {}
         self.zoning_studies = {}
         self.process = None
@@ -136,9 +184,45 @@ class PlanService:
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
                 self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
+                report["site_defaults"] = site_defaults(candidate)
+                if site := bevel_profile(witness):
+                    report["bevel_site"] = site
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
+
+    def bevel_concept(self, data):
+        """A separate bounded concept. Never pass it off as an accepted rectangle job."""
+        if (not isinstance(data, dict) or set(data) != {"site_ref", "entry_m"}
+                or not isinstance(data["site_ref"], str)
+                or type(data["entry_m"]) not in (int, float)):
+            raise PlanError(400, "فقط شناسه زمین و محل ورود مجاز است.")
+        with self.lock:
+            stored = self.site_refs.get(data["site_ref"])
+        if not stored:
+            raise PlanError(400, "زمین پیدا نشد. دوباره نقشه را انتخاب کنید.")
+        binding, witness = stored
+        site = bevel_profile(witness)
+        if not site or not witness_matches_source(witness, binding["source_sha256"]):
+            raise PlanError(400, "این زمین دو پخ شمالی معتبر ندارد.")
+        if not self.bevel_slot.acquire(blocking=False):
+            raise PlanError(409, "طرح قبلی هنوز در حال بررسی است.")
+        try:
+            options = []
+            for option in generate_bevel(site, data["entry_m"]):
+                content = export_bevel(site, option, witness["insunits"])
+                areas = verify_bevel(witness, site, option, data["entry_m"], content)
+                options.append({**option, "areas": areas, "dxf": content})
+            if not options:
+                raise PlanError(422, "برای این زمین و محل در، طرح شش‌ضلعی پیدا نشد.")
+            return {"scope": "SIX_EDGE_CONCEPT", "source_sha256": binding["source_sha256"],
+                    "site_ref": data["site_ref"], "options": options}
+        except PlanError:
+            raise
+        except (ValueError, ArithmeticError, OverflowError) as error:
+            raise PlanError(422, "طرح شش‌ضلعی یا فایل آن تأیید نشد. محل ورودی را بررسی کنید.") from error
+        finally:
+            self.bevel_slot.release()
 
     def _archive_study(self, kind, result, provenance):
         if self.archive is None:
@@ -803,6 +887,21 @@ class PlanService:
         job["state"] = value
         job["transitions"].append(value)
 
+    def _record_job_failure(self, ident, folder):
+        LOGGER.exception("Plan Job %s failed", ident)
+        if self.diagnostic_logger is None:
+            return
+        # Keep a bounded tail, not the uploaded drawing, brief or stdout.
+        tail = ""
+        try:
+            with (folder / "stderr.log").open("rb") as stream:
+                stream.seek(0, os.SEEK_END)
+                stream.seek(max(0, stream.tell() - 65536))
+                tail = stream.read(65536).decode("utf-8", errors="replace")
+        except OSError:
+            pass
+        self.diagnostic_logger.exception("Plan Job %s failed; worker stderr tail: %r", ident, tail)
+
     def _execute(self, ident):
         folder = self.root / ident
         env = {
@@ -891,6 +990,11 @@ class PlanService:
                     job, "COMPLETED" if result["accepted_plan_count"] else "NO_SOLUTION"
                 )
         except Exception as error:  # noqa: BLE001 - every child/IO failure must leave a terminal Job state
+            # Diagnostic IO must not prevent the terminal-state transition.
+            try:
+                self._record_job_failure(ident, folder)
+            except Exception:  # noqa: BLE001
+                LOGGER.warning("Diagnostic capture failed for Job %s", ident)
             with self.lock:
                 job = self.jobs[ident]
                 job["error"] = (
@@ -1055,4 +1159,8 @@ class PlanService:
             if worker.is_alive():
                 return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()
+        if self.diagnostic_handler is not None:
+            self.diagnostic_logger.removeHandler(self.diagnostic_handler)
+            self.diagnostic_handler.close()
+            self.diagnostic_handler = None
 

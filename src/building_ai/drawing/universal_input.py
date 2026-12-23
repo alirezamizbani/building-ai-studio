@@ -265,6 +265,22 @@ def _solver_eligible(candidate):
     )
 
 
+def _detail_frame(measured):
+    """Retain the source rectangle; fit only a proposed design frame to the grid."""
+    if measured is None or _solver_eligible(measured):
+        return measured, False
+    width, length = (Decimal(measured[k]) for k in ("width_m", "length_m"))
+    if min(width, length) < 4 or max(width, length) > 200:
+        return None, False
+    # Keep the south edge and centre the frame along it. Do not round out.
+    w, h = (min(Decimal(20), v.quantize(Decimal("0.1"), rounding=ROUND_FLOOR))
+            for v in (width, length))
+    x, y = map(Decimal, measured["origin_raw"])
+    x += (width - w) / (2 * Decimal(measured["scale_to_m"]))
+    return {**measured, "width_m": str(w), "length_m": str(h),
+            "origin_raw": [str(x), str(y)]}, True
+
+
 def _site_candidate(analysis, unit_override=None):
     unit = unit_override if unit_override is not None else analysis.get("drawing_units", {}).get("insunits_code")
     proposal = _proposal(_rectangle(analysis), unit)
@@ -297,27 +313,38 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
             report["evidence"] = {"modelspace_entity_count": analysis["modelspace_entity_count"],
                                   "drawing_units": analysis["drawing_units"]}
             rectangle = _rectangle(analysis)
-            # Let the user resolve incorrect/missing CAD metadata without touching
-            # coordinates. Each displayed option is independently read from raw tags.
+            # Measurement and design admission are independent. Never infer units
+            # from whichever dimensions happen to fit the planning grid.
             options = []
+            effective = unit_override if unit_override is not None else analysis["drawing_units"].get("insunits_code")
+            candidate, interior = None, False
             if rectangle is not None or len(analysis.get("polylines", [])) == 1 or (
                     3 <= analysis.get("modelspace_entity_count", 0) == analysis.get("line_count") <= 128):
                 for unit in UNIT_SCALES:
-                    proposal = _proposal(rectangle, unit) if rectangle is not None else _interior_proposal(analysis, unit)
-                    check = inspect_scale_witness(decoded, proposal, unit_override=unit, interior=rectangle is None)
-                    if check["status"] == "PASS":
-                        options.append({"unit": unit, "width_m": proposal["width_m"],
-                                        "length_m": proposal["length_m"],
-                                        "eligible": _solver_eligible(proposal)})
+                    if rectangle is not None:
+                        measured = _proposal(rectangle, unit)
+                        frame, inside = _detail_frame(measured)
+                    else:
+                        measured = frame = _interior_proposal(analysis, unit)
+                        inside = True
+                    check = inspect_scale_witness(decoded, measured, unit_override=unit, interior=rectangle is None)
+                    if check["status"] != "PASS":
+                        continue
+                    eligible = _solver_eligible(frame)
+                    if eligible and rectangle is not None and inside:
+                        eligible = inspect_scale_witness(
+                            decoded, frame, unit_override=unit, interior=True
+                        )["status"] == "PASS"
+                    options.append({"unit": unit, "width_m": measured["width_m"],
+                                    "length_m": measured["length_m"], "eligible": eligible,
+                                    "interior": inside, "parcel": rectangle is not None})
+                    if unit == effective:
+                        report["evidence"]["measured_unit"] = unit
+                        if eligible:
+                            candidate, interior = frame, inside
                 if options:
                     report["evidence"]["site_unit_options"] = options
-            candidate = _site_candidate(analysis, unit_override)
-            if rectangle is None:
-                unit = unit_override if unit_override is not None else analysis.get("drawing_units", {}).get("insunits_code")
-                candidate = _interior_proposal(analysis, unit)
-                if not _solver_eligible(candidate):
-                    candidate = None
-            witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override, interior=rectangle is None)
+            witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override, interior=interior)
             if ext == ".dwg":
                 # The raw-tag witness measures the decoded DXF, NOT original
                 # binary DWG. Preserve both identities; never relabel the hash.

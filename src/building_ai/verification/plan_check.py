@@ -133,7 +133,11 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
     for a, b in combinations(spaces, 2):
         if spaces[a].intersection(spaces[b]).area > TOL:
             reject("SPACES_OVERLAP", f"Rooms overlap: {roles[a]} / {roles[b]}", element_ids=[a, b], roles=[roles[a], roles[b]])
-    raw_walls = unary_union([shape(w) for w in model.floor.walls])
+    wall_shapes = [shape(w) for w in model.floor.walls]
+    raw_walls = unary_union(wall_shapes)
+    # Union alone hides overlapping/duplicate material strips with unique IDs.
+    if sum(w.area for w in wall_shapes) - raw_walls.area > TOL:
+        reject("WALLS_OVERLAP", "Declared wall strips overlap in area")
     # Scoped orthogonal wall-strip profile: verify declared thickness against
     # the confirmed brief rather than treating solver construction as evidence.
     for wall in model.floor.walls:
@@ -203,7 +207,9 @@ def verify_plan(model: BuildingPlan, brief: PlanBrief):
                 exterior_count += 1
                 boundary_contact = opening.boundary.intersection(site.boundary).length
                 center = brief.entry_center
-                if not opening.covers(Point(float(center.x), float(center.y))):
+                if (bounds is None or bounds[1] != center.y
+                        or Fraction(bounds[0]) + Fraction(bounds[2]) != 2 * Fraction(center.x)):
+                    # Covering the requested point is insufficient: it must be the centre.
                     reject("ENTRY_POSITION_MISMATCH", "Entrance is not at the brief's entry point", relation_id=access.relation.relation_id, opening_id=access.opening.element.element_id)
             elif node in spaces:
                 boundary_contact = opening.boundary.intersection(

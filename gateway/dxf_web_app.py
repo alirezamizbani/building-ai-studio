@@ -23,7 +23,25 @@ _ASSETS = {
 }
 
 
-def create_server(port: int, *, plan_studio: bool = False, project_store=None) -> ThreadingHTTPServer:
+_PLAN_JSON_ROUTES = {
+    "/plan/bevel": (200, "bevel_concept"),
+    "/plan/jobs": (202, "submit"),
+    "/plan/assistant": (200, "propose"),
+    "/plan/program": (200, "allocate_program"),
+    "/plan/program/zoning": (200, "zone_program"),
+    "/plan/program/subdivide": (200, "subdivide_zone"),
+    "/plan/program/assistant": (200, "propose_program"),
+    "/plan/revisions/save": (201, "save_plan"),
+    "/plan/revisions/restore": (200, "restore_plan"),
+    "/plan/revisions/release": (200, "release_saved_plan"),
+    "/plan/edit/divider": (200, "edit_divider"),
+    "/plan/edit/room-swap": (200, "edit_room_swap"),
+    "/plan/assistant/tools/propose": (200, "propose_design_tool"),
+    "/plan/assistant/tools/apply": (200, "apply_design_tool"),
+}
+
+
+def create_server(port: int, *, plan_studio: bool = False, project_store=None, diagnostics_dir=None) -> ThreadingHTTPServer:
     """Create a loopback-only server with a token unique to this instance."""
     token = secrets.token_urlsafe(32)
     plans = None
@@ -31,7 +49,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
     if plan_studio:
         from .plan_service import PlanService
 
-        plans = PlanService(project_store=project_store)
+        plans = PlanService(project_store=project_store, diagnostics_dir=diagnostics_dir)
         assets.update(
             {
                 "/plan/": ("plan.html", "text/html"),
@@ -136,21 +154,9 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
         def do_POST(self) -> None:
             if not self._valid_host():
                 return
-            is_plan = plans is not None and self.path == "/plan/jobs"
+            route = _PLAN_JSON_ROUTES.get(self.path) if plans is not None else None
             is_input = plans is not None and self.path == "/plan/inputs"
-            is_assistant = plans is not None and self.path == "/plan/assistant"
-            is_program = plans is not None and self.path == "/plan/program"
-            is_zoning = plans is not None and self.path == "/plan/program/zoning"
-            is_child = plans is not None and self.path == "/plan/program/subdivide"
-            is_program_assistant = plans is not None and self.path == "/plan/program/assistant"
-            is_save = plans is not None and self.path == "/plan/revisions/save"
-            is_restore = plans is not None and self.path == "/plan/revisions/restore"
-            is_release = plans is not None and self.path == "/plan/revisions/release"
-            is_edit = plans is not None and self.path == "/plan/edit/divider"
-            is_swap = plans is not None and self.path == "/plan/edit/room-swap"
-            is_tool_proposal = plans is not None and self.path == "/plan/assistant/tools/propose"
-            is_tool_apply = plans is not None and self.path == "/plan/assistant/tools/apply"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore and not is_release and not is_edit and not is_swap and not is_tool_proposal and not is_tool_apply:
+            if self.path not in {"/analyze", "/crosscheck"} and route is None and not is_input:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -175,7 +181,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore or is_release or is_edit or is_swap or is_tool_proposal or is_tool_apply:
+            if route is not None:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -189,36 +195,14 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    if is_assistant:
-                        from .architect_assistant import propose
+                    response_status, method = route
+                    if method in {"propose", "propose_program"}:
+                        from . import architect_assistant
 
-                        self._json(200, propose(payload))
-                    elif is_program_assistant:
-                        from .architect_assistant import propose_program
-
-                        self._json(200, propose_program(payload))
-                    elif is_program:
-                        self._json(200, plans.allocate_program(payload))
-                    elif is_zoning:
-                        self._json(200, plans.zone_program(payload))
-                    elif is_child:
-                        self._json(200, plans.subdivide_zone(payload))
-                    elif is_save:
-                        self._json(201, plans.save_plan(payload))
-                    elif is_restore:
-                        self._json(200, plans.restore_plan(payload))
-                    elif is_release:
-                        self._json(200, plans.release_saved_plan(payload))
-                    elif is_edit:
-                        self._json(200, plans.edit_divider(payload))
-                    elif is_swap:
-                        self._json(200, plans.edit_room_swap(payload))
-                    elif is_tool_proposal:
-                        self._json(200, plans.propose_design_tool(payload))
-                    elif is_tool_apply:
-                        self._json(200, plans.apply_design_tool(payload))
+                        handler = getattr(architect_assistant, method)
                     else:
-                        self._json(202, plans.submit(payload))
+                        handler = getattr(plans, method)
+                    self._json(response_status, handler(payload))
                 except PlanError as error:
                     self._error(error.status, str(error))
                 except (ValueError, UnicodeError, RecursionError, OSError, ArithmeticError):
@@ -325,15 +309,20 @@ def main() -> None:
         help="Enable the bounded local plan page at /plan/",
     )
     parser.add_argument("--project-store", type=Path, help="Optional local SQLite study history file")
+    parser.add_argument("--diagnostics-dir", type=Path, help="Optional local rotating failure log; may contain worker diagnostic text")
     args = parser.parse_args()
     if args.project_store is not None and not args.plan_studio:
         parser.error("--project-store requires --plan-studio")
+
+    if args.diagnostics_dir is not None and not args.plan_studio:
+        parser.error("--diagnostics-dir requires --plan-studio")
 
     def stop(signum, frame):
         raise KeyboardInterrupt
 
     signal.signal(signal.SIGTERM, stop)
-    with create_server(args.port, plan_studio=args.plan_studio, project_store=args.project_store) as server:
+    with create_server(args.port, plan_studio=args.plan_studio, project_store=args.project_store,
+                       diagnostics_dir=args.diagnostics_dir) as server:
         suffix = "/plan/" if args.plan_studio else ""
         print(f"http://127.0.0.1:{server.server_port}{suffix}", flush=True)
         try:

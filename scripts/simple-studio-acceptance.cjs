@@ -15,27 +15,26 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.equal(await page.locator("#design-controls").isVisible(),false);
   const raw=["0","SECTION","2","HEADER","9","$ACADVER","1","AC1015","9","$INSUNITS","70","1","0","ENDSEC","0","SECTION","2","ENTITIES","0","LWPOLYLINE","100","AcDbEntity","8","SITE","100","AcDbPolyline","90","4","70","1","10","0","20","0","10","10","20","0","10","10","20","8","10","0","20","8","0","ENDSEC","0","EOF",""].join("\n");
   const file=process.env.STUDIO_TEST_DWG;
-  await page.locator("#file").setInputFiles(file||{name:"land.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(raw)});
-  assert.equal(await page.locator("#generate").isDisabled(),true);
   // Observe the report the real app consumes rather than asking Chrome's
   // DevTools network cache to retain a potentially large DWG response body.
   await page.evaluate(()=>document.addEventListener("studio-input",event=>{
    window.__studioAcceptanceReport=event.detail;
   },{once:true}));
   const response=page.waitForResponse(r=>r.url()===base+"/plan/inputs");
-  await page.locator("#submit").click();
+  await page.locator("#file").setInputFiles(file||{name:"land.dxf",mimeType:"application/octet-stream",buffer:Buffer.from(raw)});
+  assert.equal(await page.locator("#generate").isDisabled(),true);
   const http=await response;assert.equal(http.status(),200);
   await page.waitForFunction(()=>Boolean(window.__studioAcceptanceReport));
   let report=await page.evaluate(()=>window.__studioAcceptanceReport);
   assert.equal(report.site_candidate,null);
   assert.equal(report.evidence.drawing_units.insunits_code,1);
   assert.equal(await page.locator("#generate").isDisabled(),true);
-  await page.locator("#site-unit").selectOption("6");
+  assert.equal(await page.locator('#site-unit button[data-unit="6"]').isEnabled(),true);
   await page.evaluate(()=>document.addEventListener("studio-input",event=>{
    window.__studioAcceptanceReport=event.detail;
   },{once:true}));
   const scaled=page.waitForResponse(r=>r.url()===base+"/plan/inputs"&&r.request().headers()["x-site-units"]==="6");
-  await page.locator("#apply-unit").click();
+  await page.locator('#site-unit button[data-unit="6"]').click();
   assert.equal((await scaled).status(),200);
   await page.waitForFunction(()=>Boolean(window.__studioAcceptanceReport.site_candidate?.site_ref));
   report=await page.evaluate(()=>window.__studioAcceptanceReport);
@@ -63,7 +62,13 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.equal(await page.locator("#design-controls").isVisible(),false);
   await page.locator("#apply-input").click();
   assert.equal(await page.locator("#entry").isVisible(),true);
-  await page.locator("#entry").fill("5");
+  assert.equal(Number(await page.locator("#entry").inputValue()),5);
+  await page.locator("#entry").fill("0.6");
+  assert.equal(await page.locator("#generate").isDisabled(),true);
+  assert.match(await page.locator("#design-gate").innerText(),/0\.7/);
+  await page.locator("#center-entry").click();
+  assert.equal(Number(await page.locator("#entry").inputValue()),5);
+  await page.locator("#entry-marker").waitFor({state:"attached"});
   await page.locator("#generate:not([disabled])").waitFor();
   const placement=await page.locator("#drawing-surface").evaluate(el=>{
    const box=el.getBoundingClientRect();

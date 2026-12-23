@@ -1731,3 +1731,119 @@ def test_chamfered_site_interior_envelope_and_native_export(server, line_cycle):
         drawing.write(stream)
         status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
         assert status == 200 and json.loads(raw)["site_candidate"] is None
+
+
+@pytest.mark.parametrize(("width", "length", "expected"), [
+    (49.59509, 19.14714, (20, 19.1)),
+    (12.35, 8.47, (12.3, 8.4)),
+    (19.2, 9.9, (19.2, 9.9)),
+])
+def test_measured_site_to_proposed_plan_and_export(server, width, length, expected):
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon
+
+    drawing = ezdxf.new()
+    drawing.units = 1
+    points = [(0, 0), (width, 0), (width, length), (0, length)]
+    drawing.modelspace().add_lwpolyline(points, close=True)
+    stream = io.StringIO()
+    drawing.write(stream)
+    h = {**headers(server), "Content-Type": "application/octet-stream",
+         "X-Input-Filename": b"off-grid.dxf".hex()}
+    data = stream.getvalue().encode()
+    _, _, raw = request(server, "POST", "/plan/inputs", data, h)
+    first = json.loads(raw)
+    assert first["site_candidate"] is None
+    assert first["evidence"]["measured_unit"] == 1
+    assert len(first["evidence"]["site_unit_options"]) == 5
+    status, _, raw = request(server, "POST", "/plan/inputs", data, {**h, "X-Site-Units": "6"})
+    assert status == 200
+    report = json.loads(raw)
+    measurement = next(i for i in report["evidence"]["site_unit_options"] if i["unit"] == 6)
+    assert (float(measurement["width_m"]), float(measurement["length_m"])) == (width, length)
+    candidate = report["site_candidate"]
+    assert tuple(float(candidate[k]) for k in ("width_m", "length_m")) == expected
+    witness = report["evidence"]["site_scale_witness"]
+    assert witness["status"] == "PASS" and witness["unit_basis"] == "USER_CONFIRMED"
+    if expected != (width, length):
+        assert witness["scope"] == "INTERIOR_RECTANGLE_ONLY"
+        assert float(witness["parcel_area_m2"]) == pytest.approx(width * length)
+    draft = payload(server)
+    defaults = report["site_defaults"]
+    draft["site_ref"] = candidate["site_ref"]
+    draft["project"]["site"].update(width_m=candidate["width_m"], length_m=candidate["length_m"])
+    draft["entry_center"]["x"] = defaults["entry_m"]
+    for field in ("spaces", "corridor_clear_width_m"):
+        draft[field] = defaults[field]
+    status, start = submit(server, draft)
+    assert status == 202
+    job = terminal(server, start["id"])
+    assert job["state"] == "COMPLETED" and job["publication"]["status"] == "PASS"
+    assert job["site_binding"]["source_sha256"] == first["source"]["sha256"]
+    native = f"/plan/jobs/{job['id']}/files/option-{job['options'][0]['option']}/plan-source-xy.dxf"
+    status, _, exported = request(server, "GET", native)
+    assert status == 200
+    readback = ezdxf.read(io.StringIO(exported.decode()))
+    site, = readback.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    actual = Polygon(site.get_points("xy"))
+    assert Polygon(points).covers(actual)
+    assert actual.area == pytest.approx(expected[0] * expected[1])
+
+
+@pytest.mark.parametrize("lines", [True, False])
+def test_six_edge_concept_uses_original_bevels_and_rejects_replaced_geometry(server, lines):
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon
+
+    from building_ai.verification.bevel_check import verify
+
+    drawing = ezdxf.new()
+    drawing.units = 4
+    points = [(100000, 200000), (120000, 200033), (120000, 210000),
+              (115000, 214000), (105000, 214000), (100000, 210100)]
+    if lines:
+        for i, p in enumerate(points):
+            drawing.modelspace().add_line(p, points[i-1])
+    else:
+        drawing.modelspace().add_lwpolyline(points[::-1], close=True)
+    stream = io.StringIO()
+    drawing.write(stream)
+    h = {**headers(server), "Content-Type": "application/octet-stream",
+         "X-Input-Filename": b"bevel.dxf".hex()}
+    status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
+    assert status == 200
+    report = json.loads(raw)
+    site = report["bevel_site"]
+    data = {"site_ref": report["site_candidate"]["site_ref"], "entry_m": site["entry_m"]}
+
+    def run(body):
+        return request(server, "POST", "/plan/bevel", json.dumps(body), headers(server))
+
+    assert run({**data, "ring": points})[0] == 400
+    assert run({**data, "site_ref": "bad"})[0] == 400
+    assert run({**data, "entry_m": .1})[0] == 422
+    status, _, raw = run(data)
+    assert status == 200
+    result = json.loads(raw)
+    assert result["scope"] == "SIX_EDGE_CONCEPT"
+    assert result["source_sha256"] == report["source"]["sha256"]
+    assert {o["kitchen_side"] for o in result["options"]} == {"west", "east"}
+    for option in result["options"]:
+        doc = ezdxf.read(io.StringIO(option["dxf"]))
+        assert doc.units == 4
+        layers = {e.dxf.layer: Polygon(e.get_points("xy")) for e in doc.modelspace()}
+        assert layers["SITE"].equals(Polygon(points))
+        for bedroom in ("SPACE_BEDROOM_A", "SPACE_BEDROOM_B"):
+            assert layers[bedroom].bounds[3] > 213000
+            assert len(layers[bedroom].exterior.coords) > 5
+        assert option["areas"]["circulation"] < 10
+        next(iter(doc.modelspace())).translate(50, 0, 0)
+        changed = io.StringIO()
+        doc.write(changed)
+        with pytest.raises(ValueError):
+            verify(report["evidence"]["site_scale_witness"], site, option,
+                   site["entry_m"], changed.getvalue())
