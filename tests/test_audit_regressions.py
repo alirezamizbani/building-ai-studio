@@ -6,7 +6,7 @@ import pytest
 
 from building_ai.building_model.brief import PlanBrief
 from building_ai.building_model.plan import rectangle, stable_id
-from building_ai.design.plan_solver import _assemble, FAMILIES
+from building_ai.design.plan_solver import FAMILIES, _assemble
 from building_ai.verification.plan_check import verify_plan
 
 

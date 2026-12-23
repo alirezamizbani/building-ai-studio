@@ -15,9 +15,9 @@ import threading
 import time
 from contextlib import nullcontext
 from datetime import UTC, datetime
-from decimal import Decimal, DecimalException
-from pathlib import Path
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, DecimalException
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from uuid import uuid4
 
 from building_ai.building_model.brief import PlanBrief, SiteBinding
@@ -80,6 +80,33 @@ def default_brief():
     return json.loads((ROOT / "fixtures/plan_mvp/brief.json").read_text(encoding="utf-8"))
 
 
+def site_defaults(candidate):
+    """Suggest editable starting values for the built-in six-room example only."""
+    width, length = (Decimal(candidate[k]) for k in ("width_m", "length_m"))
+    if max(width, length) > 20:
+        return None
+    grid = Decimal("0.1")
+    entry = (width / 2).quantize(grid, rounding=ROUND_HALF_UP)
+    proposal = {"entry_m": str(entry)}
+    example = default_brief()
+    example_site = example["project"]["site"]
+    ratio = width * length / (Decimal(example_site["width_m"]) * Decimal(example_site["length_m"]))
+    if ratio <= 1:
+        return proposal
+    # A full-span corridor must respect the same aspect ceiling as the rooms.
+    clear_span = max(width, length) - 2 * Decimal(example["exterior_wall_m"])
+    corridor = max(Decimal(example["corridor_clear_width_m"]),
+                   (clear_span / 10).quantize(grid, rounding=ROUND_CEILING))
+    for rule in example["spaces"]:
+        target = Decimal(rule["target_area_m2"]) * ratio
+        limit = Decimal(rule["max_area_m2"]) * ratio * Decimal("1.5")
+        rule.update(target_area_m2=str(target.quantize(grid)),
+                    max_area_m2=str(limit.to_integral_value(rounding=ROUND_CEILING)),
+                    max_aspect="10" if rule["role"] == "circulation" else "4")
+    proposal.update(spaces=example["spaces"], corridor_clear_width_m=str(corridor))
+    return proposal
+
+
 def validate(data):
     try:
         brief = PlanBrief.model_validate(data)
@@ -123,7 +150,8 @@ class PlanService:
             handler = RotatingFileHandler(directory / "plan-errors.log", maxBytes=1024**2,
                                           backupCount=2, encoding="utf-8")
             handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-            self.diagnostic_logger = logging.Logger("building_ai.local_diagnostics")
+            self.diagnostic_logger = logging.getLogger(f"building_ai.local_diagnostics.{id(self)}")
+            self.diagnostic_logger.propagate = False
             self.diagnostic_logger.addHandler(handler)
             self.diagnostic_handler = handler
         self.archive = StudyArchive(project_store) if project_store is not None else None
@@ -151,6 +179,7 @@ class PlanService:
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
                 self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
+                report["site_defaults"] = site_defaults(candidate)
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report

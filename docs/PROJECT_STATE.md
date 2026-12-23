@@ -98,3 +98,5 @@ STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خوانن�
 
 
 LOCAL-CODE-REVIEW-2026-12-23: local review candidate on user-supplied ZIP; [scope, limitations and next work](architecture/LOCAL-CODE-REVIEW-2026-12-23.md). Not merged or accepted in pinned runtime.
+
+2026-12-23 · STUDIO-UPLOAD-UX-02 — [PR #74 laptop follow-up](https://github.com/alirezamizbani/building-ai-studio/pull/74) · [scope and evidence](MASTER_ROADMAP.md#studio-upload-ux-02--in_review--2026-12-23). Draft branch only. Earlier review notes describe the pre-follow-up snapshot.

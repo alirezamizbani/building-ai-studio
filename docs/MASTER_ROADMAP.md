@@ -270,3 +270,9 @@ Owner 02 / 03 / 08 / 10. Base main `b595a16e`, [PR #66](https://github.com/alire
 ## LOCAL-CODE-REVIEW-2026-12-23 — local candidate, not merged
 
 Owners 02/03/04/10: failed-job diagnostics, JSON route allowlist, unit recalibration and display safety, planar dimension and independent plan checks. [Review evidence and future work](architecture/LOCAL-CODE-REVIEW-2026-12-23.md). Locked runtime and Windows/browser acceptance remain required before promotion; no new solver scope or foundational contract changes.
+
+## STUDIO-UPLOAD-UX-02 — IN_REVIEW — 2026-12-23
+
+Follow-up to [PR #74](https://github.com/alirezamizbani/building-ai-studio/pull/74) on its laptop branch, base b8765dd. Owners 02/03/04/10. [Checks and browser evidence](https://github.com/alirezamizbani/building-ai-studio/pull/74/checks). Separate raw unit measurement from frame admission. Simple view opens the file on selection, offers one-click unit correction, marks the door, validates corner clearance and shows editable scaled example defaults. For decimal rectangles within 4–200 m, propose an explicit south-centred inner frame rounded down and capped at 20 m per side. Retain the source boundary and check containment independently before binding. Existing grid-aligned large rectangles retain capacity mode. Six-room concept only. No polygon-native design or code approval.
+
+Local Python 3.12 with planner dependencies: 694 passed, Ruff and schema checks passed. Synthetic decimal-frame HTTP → solver → source-XY DXF readback, grid and door browser scenarios in scripts/metric-parcel-acceptance.cjs and scripts/simple-studio-acceptance.cjs. Local Chromium unavailable; browser and native Windows acceptance tracked in CI. Original user DWGs and physical scale remain laptop checks. No change to public schemas or dependencies.
