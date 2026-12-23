@@ -558,3 +558,36 @@ def test_exact_hard_bounds_do_not_use_float_tolerance(brief, models):
     changed = PlanBrief.model_validate(payload)
     candidate = model.model_copy(update={"brief_sha256": hashlib.sha256(changed.model_dump_json().encode()).hexdigest()})
     assert any(i["code"] == "SPACE_AREA_INVALID" for i in verify_plan(candidate, changed)["issues"])
+
+
+
+def test_compact_footprint_respects_confirmed_region_and_targets(brief, tmp_path):
+    """Synthetic wide parcel: no compulsory full-site fill or relaxed room bounds."""
+    from shapely.geometry import Polygon
+
+    data = brief.model_dump(mode="json")
+    data["project"]["site"].update(width_m="18", length_m="11")
+    data["entry_center"]["x"] = "0.8"
+    data["layout_strategy"] = "COMPACT_SEARCH"
+    for rule in data["spaces"]:
+        rule["max_aspect"] = "10"
+    problem = PlanBrief.model_validate(data)
+    report, model = solve(problem, FAMILIES[0])
+    assert report["status"] in {"OPTIMAL", "FEASIBLE"}
+    assert verify_plan(model, problem)["status"] == "GEOMETRY_PASS"
+    assert model.floor.boundary.area_m2() < Decimal(120)
+    assert model.site_boundary.area_m2() == Decimal(198)
+    assert Decimal(report["objective_area_deviation_m2"]) < Decimal(20)
+    site = Polygon([(float(p.x), float(p.y)) for p in model.site_boundary.polygon.vertices])
+    floor = Polygon([(float(p.x), float(p.y)) for p in model.floor.boundary.polygon.vertices])
+    assert site.covers(floor)
+    invalid_floor = model.floor.model_copy(update={"boundary": model.floor.boundary.model_copy(update={"polygon": rectangle(0, 0, 19, 11)})})
+    assert verify_plan(model.model_copy(update={"floor": invalid_floor}), problem)["status"] == "INVALID"
+    target = tmp_path / "compact.dxf"
+    write_dxf(model, target)
+    assert verify_dxf(model, target)["status"] == "DXF_PASS"
+    import ezdxf
+
+    doc = ezdxf.readfile(target)
+    assert len(doc.modelspace().query('TEXT[layer=="DIMENSIONS"]')) == 2
+    assert len(doc.modelspace().query('ARC[layer=="DOOR_SYMBOLS"]')) >= 1

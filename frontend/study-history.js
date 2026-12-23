@@ -10,9 +10,10 @@
    const response=await fetch("/plan/studies",{cache:"no-store",signal:AbortSignal.timeout(10000)});
    if(!response.ok)throw new Error("خواندن تاریخچه ناموفق بود.");
    const result=await response.json();items.replaceChildren();
+   document.dispatchEvent(new CustomEvent("studio:archive-status",{detail:result.status}));
    if(result.status==="DISABLED"){
     status.textContent="ذخیره دائمی فعال نیست. برای نگهداری تاریخچه، Studio را با گزینه --project-store اجرا کنید.";
-    return;
+    dirty=false;return;
    }
    if(result.status!=="READY"||!Array.isArray(result.studies))throw new Error("پاسخ تاریخچه معتبر نیست.");
    status.textContent=result.studies.length?"آخرین "+result.studies.length+" مطالعه ذخیره‌شده":"هنوز مطالعه‌ای ذخیره نشده است.";
@@ -31,10 +32,12 @@
      items.append(row);
    }
    dirty=false;
-  }catch(error){status.textContent=error.message;dirty=true;}
+  }catch(error){document.dispatchEvent(new CustomEvent("studio:archive-status",{detail:"UNKNOWN"}));status.textContent=error.message;dirty=true;}
   finally{busy=false;refresh.disabled=false;}
  }
+ load();
  refresh.addEventListener("click",load);
  byId("study-history").addEventListener("toggle",()=>{if(byId("study-history").open&&dirty)load();});
  document.addEventListener("studio:study-completed",()=>{dirty=true;if(byId("study-history").open)load();});
 })();
+

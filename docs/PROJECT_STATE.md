@@ -4,6 +4,15 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## Unified laptop test candidate (2026-12-23, IN_REVIEW)
+[STUDIO-UNIFIED-ACCEPTANCE-01](MASTER_ROADMAP.md#studio-unified-acceptance-01--in_review--2026-12-23) integrates the exact learned/parcel and ResPlan review branches, adds explicit engine selection and witnessed polygon reference search, and fixes the optional-dependency test failure. See the roadmap for acceptance, CI and limitations. Main remains unchanged until separately authorized; actual user-laptop inference and upstream reference-data installation remain unverified.
+
+## Site-native design candidate (2026-12-23, IN_REVIEW)
+[SITE-NATIVE-DESIGN-01](MASTER_ROADMAP.md#site-native-design-01--in_review--2026-12-23) is the screenshot-driven correction: builds independently checked room geometry from the witnessed parcel instead of placing a text-generated vector. Existing model paths remain explicit. Nominal program/area, circulation, exterior window and furniture-fit metrics are concept evidence only. See roadmap for acceptance and deferred capabilities.
+
+## Laptop UX follow-up (2026-12-19, IN_REVIEW)
+Main `191f536443e5e8268818d4a0dfbc308659f3e6f0` contains #66. User's local audit established one feasible published source-bound interior-rectangle plan with unit interpretation conditional; reported nine UX defects. [STUDIO-LAPTOP-UX-FIX-01](MASTER_ROADMAP.md#studio-laptop-ux-fix-01--in_review) tracks scoped fixes and CI. Private CAD and screenshots are not included. Direct polygon-native solving, verified physical scale, design quality, shared Coordinator/Repair and live assistant are unproven.
+
 ## Metric parcel Studio correction (2026-12-19, IN_REVIEW)
 Latest main at mission start: `b595a16edf6382e023c9280a3f7310f567274fcb` includes merged audit/Studio #65. The new [metric parcel mission](MASTER_ROADMAP.md#studio-metric-parcel-01--in_review--2026-12-19) is an isolated review branch. It does not expand public contracts or claim polygon-native planning. User laptop/Drawing2.dwg and official H25 remain untested.
 
@@ -96,3 +105,16 @@ STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-archite
 STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خواننده محلی DWG و نمای ساده با دسترسی به ابزارهای قبلی. [نقشه راه](MASTER_ROADMAP.md#studio-dwg-simple-01--in_review)؛ PR64: نمایش DWG در لپ‌تاپ تأیید شد؛ اصلاح واحد و اتصال مرز به حل‌گر در پیگیری جدید، ۶۸۳ آزمون محلی موفق، CI اصلاح جدید و آزمون Drawing1.dwg کاربر هنوز لازم‌اند. بدون ادغام main.
 
 
+
+
+MFEB-RUNTIME-RECOVERY-01 slice A — IN_REVIEW on `feature/mfeb-runtime-recovery-01`; variable building footprint inside witnessed envelope, preserved raw parcel CAD layer, technical drafting annotations and entry diagnostics. Derived from user's tested PR67; [roadmap](MASTER_ROADMAP.md#mfeb-runtime-recovery-01--slice-a--in_review). Exact CI and personal laptop acceptance pending; direct irregular-room solving, general Coordinator, trained ML and professional review unproven.
+
+MFEB-POLYGON-SIMPLE-01 — IN_REVIEW on `feature/mfeb-polygon-simple-01` (dependent PR #68). Full parcel geometry in detailed-plan solver, including slightly sloped southern boundaries, independently checked native CAD, auto-admission and reduced UI on witnessed polygon sites. Private archived geometry produced three accepted concept plans; 93 targeted tests passed, live browser/Windows acceptance pending. See [roadmap](MASTER_ROADMAP.md#mfeb-polygon-simple-01--in_review). Not arbitrary polygonal room generation or professional/regulatory approval.
+
+## Learned CAD follow-up (2026-12-19, IN_REVIEW)
+[MFEB-LEARNED-CAD-01](MASTER_ROADMAP.md#mfeb-learned-cad-01--in_review) is a dependent revision of [PR #69](https://github.com/alirezamizbani/building-ai-studio/pull/69), not main. The derived metric CAD screen and local Text2Floorplan provider adapter have focused tests and a readback using an upstream example on archived site evidence. Live weight inference, furniture, site-conditioned generation, code compliance and MFEB Coordinator/Repair remain unverified. See [research and acceptance plan](learned-provider-evaluation.md).
+
+2026-12-20 laptop follow-up: actual Text2Floorplan invocation failed before generation because the allowlisted child environment lacked username variables required by PyTorch's Inductor import. [PR #69](https://github.com/alirezamizbani/building-ai-studio/pull/69) corrects process environment and technical vs geometry failure reporting, with targeted subprocess and Windows CI regression coverage. Downloaded model assets remain unchanged; laptop retest required.
+
+## MFEB repair increment — request and comparison (2026-12-20, IN_REVIEW)
+[MFEB-RECOVERY-R01-R02](MASTER_ROADMAP.md#mfeb-recovery-r01-r02--request-driven-learned-comparison-2026-12-20-in_review) extends PR #69 only, not merged into main. Variable supported prompt conditions and optional measurable minimum/target areas, all-attempt comparison, duplicate removal, actual polygon/site-entrance checks, per-option native CAD, indicative door swings and UI choice are implemented. The available local snapshot passed 117 tests including five learned-route tests using authored vectors; this is not proof of pretrained inference. [Current CI](https://github.com/alirezamizbani/building-ai-studio/pull/69/checks). New live inference on Drawing2.dwg, a truly boundary-conditioned model, furniture, complete Coordinator and professional/code acceptance remain outstanding. H25 frozen, not run; no new model weights or dependencies.
