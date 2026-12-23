@@ -172,3 +172,10 @@
 .simple-view:not(.site-bound) #entry-control:has(#entry:focus){display:block}
 
 .simple-view.program-mode #mode-detail,.simple-view.program-mode #mode-program{display:inline-flex!important}.simple-view #nav-constraints{display:inline-flex}.simple-view #plan-grid{z-index:1}.simple-view #space-overlay,.simple-view #tool-preview-overlay,.simple-view #site-overlay{z-index:2}
+
+.simple-view .plan-card .downloads a[download$="plan-source-xy.dxf"]{
+ display:block;width:100%;padding:.55rem .35rem;background:#245954;
+ color:#f0fffa;text-align:center;border:1px solid #55918b;border-radius:5px;
+}
+.simple-view .plan-card .downloads a[download$="plan-source-xy.dxf"]:is(:hover,:focus-visible){background:#316e68}
+.simple-view #acceptance-note{font-size:.86rem;color:var(--muted)}

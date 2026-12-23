@@ -7,6 +7,7 @@ $("workspace-view").addEventListener("click",()=>{
  $("workspace-view").setAttribute("aria-pressed",String(!simple));
  $("workspace-view").textContent=simple?"تنظیمات پیشرفته":"نمای ساده";
  if(!simple)$("assistant-panel").open=true;
+ resultContext();
 });
 $("nav-constraints").addEventListener("click",()=>{
  if(simpleView()&&!programMode)$("workspace-view").click();
@@ -70,7 +71,7 @@ function updateGenerate(){
  $("generate").textContent=siteMode==="bound"?(currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY"?"تولید پلان در محدوده داخلی":"تولید پلان روی زمین"):"تولید پلان آزمایشی";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"||programMode?"":!entryOK?
-  `مرکز در باید بین ${lo} و ${hi} متر باشد. روی ضلع پایین کلیک کنید یا «وسط ضلع» را بزنید.`:
+  `مرکز در باید بین ${lo} و ${hi} متر و با گام ۱۰ سانتی‌متر باشد. برای تنظیم خودکار «وسط ضلع» را بزنید.`:
   siteMode==="bound"?"":"برای طراحی روی زمین خودتان، نقشه را انتخاب کنید.";
  $("entry-control").hidden=programMode||siteMode==="pending";
  resultContext();assistantControls();
@@ -85,13 +86,19 @@ async function api(path, options={}) {
 }
 function fileURL(id,name){return `/plan/jobs/${id}/files/${name}`;}
 function link(parent,id,name,label){const a=text("a",label);a.href=fileURL(id,name);a.download=name.replaceAll("/","-");parent.append(a);}
-function clearResults(){ $("job-status").textContent=""; clearElementSelection();$("publication-status").textContent=""; resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
+function clearResults(){ $("simple-job-state").hidden=false;$("job-status").textContent=""; clearElementSelection();$("publication-status").textContent=""; resultAvailable=false;submittedDraft=null;$("result-context").hidden=true;$("diagnostics").hidden=true;$("diagnostic-content").replaceChildren(); $("decision-overview").hidden=true;$("decision-counts").replaceChildren();$("decision-message").textContent="";$("diagnostics").open=false; markStage("input"); $("strategy-evidence").hidden=true;$("strategy-attempts").replaceChildren();$("diversity-pairs").replaceChildren(); selectedPlan=false;setSiteOverlay(null); $("focused-plan").hidden=true;$("focused-image").removeAttribute("src");switchView("source");resetCanvasZoom();  $("plan-results").hidden=true;$("plan-cards").replaceChildren();$("versions").hidden=true;$("version-image").removeAttribute("src");$("version-diff").textContent="";$("version-downloads").replaceChildren();$("job-downloads").replaceChildren();$("job-meta").textContent="";$("job-error").textContent=""; }
 function markStage(stage){for(const node of $("design-progress").children){if(node.dataset.stage===stage)node.setAttribute("aria-current","step");else node.removeAttribute("aria-current");}}
-function draftSignature(){return JSON.stringify({brief:currentDraft(),siteMode,inputRevision});}
+function draftSignature(){
+ const brief=currentDraft();
+ // Typing 10 and restoring a suggested 10.0 refer to the same door.
+ if(entryValid())brief.entry_center.x=Number(brief.entry_center.x);
+ return JSON.stringify({brief,siteMode,inputRevision});
+}
 function resultContext(){
  if(!resultAvailable||!submittedDraft||!template)return;
  const same=draftSignature()===submittedDraft;
  const node=$("result-context");node.hidden=programMode||(simpleView()&&same);node.dataset.stale=String(!same);
+ $("simple-job-state").hidden=!same;
  $("element-edit").disabled=!same||!activeElementOption||!$("element-select").value||polling||resumePending;
  $("save-revision").disabled=!same||!activeSelectedJob||!activeElementOption||polling||resumePending||programBusy||revisionBusy||programMode;
  $("divider-submit").disabled=!same||!activeSelectedJob||!$("divider-select").value||polling||resumePending||programBusy||revisionBusy||programMode;
@@ -118,10 +125,14 @@ function show(job){
  renderStrategy(job);resultAvailable=job.options.length>0;resultContext();
  if(!job.options.length){$("job-error").textContent=noPlanMessage(job.result);return;}
  $("plan-results").hidden=false;
- $("acceptance-note").textContent=`${job.options.length} گزینهٔ پذیرفته‌شدهٔ هندسی · سه گزینه: ${job.result.three_options_acceptance} · کیفیت معماری NEEDS_DESIGN_REVIEW؛ نورگیری و مبلمان UNVERIFIED`;
+ const count=job.options.length.toLocaleString("fa-IR");
+ $("acceptance-note").textContent=`${count} گزینه با هندسه و فایل DXF بررسی‌شده. کیفیت معماری، نورگیری، مبلمان و ضوابط هنوز نیاز به بررسی دارند.`;
+ const details=text("span"," · نتیجهٔ آزمون سه گزینه "+job.result.three_options_acceptance);
+ details.className="advanced-mode";
+ $("acceptance-note").append(details);
  for(const option of job.options){
   const card=document.createElement("article");card.className="plan-card";card.dataset.option=option.option;
-  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);const select=text("button","نمایش در محیط مرکزی");select.type="button";select.dataset.focusOption=option.option;select.setAttribute("aria-pressed","false");select.addEventListener("click",()=>focusOption(job,option));card.append(select);
+  card.append(text("h3",`گزینه ${option.option}`));const img=document.createElement("img");img.alt=`پلان واقعی گزینه ${option.option}`;img.src=fileURL(job.id,`option-${option.option}/plan.svg`);card.append(img);const select=text("button","نمایش این گزینه");select.type="button";select.dataset.focusOption=option.option;select.setAttribute("aria-pressed","false");select.addEventListener("click",()=>focusOption(job,option));card.append(select);
   renderQuality(card,job,option);
   const table=document.createElement("table");const head=document.createElement("tr");for(const h of ["فضا","ابعاد خالص m","مساحت m²"])head.append(text("th",h));table.append(head);
   for(const room of option.rooms){const row=document.createElement("tr");for(const value of [labels[room.role]||room.label,`${room.width_m} × ${room.length_m}`,room.area_m2])row.append(text("td",value));table.append(row);}card.append(table);
@@ -582,7 +593,7 @@ $("apply-input").addEventListener("click",()=>{
    suggestedRules=defaults.spaces||null;
   }
   $("site-default-note").hidden=!defaults;
-  $("site-default-note").textContent=customBrief?"نیازهای ویرایش‌شده حفظ شد.":`پیشنهاد اولیه دوخوابه · راهرو ${template.corridor_clear_width_m} متر · جای در را روی ضلع پایین تغییر دهید.`;
+  $("site-default-note").textContent=customBrief?"نیازهای ویرایش‌شده حفظ شد.":`پیشنهاد اولیه دوخوابه · راهرو ${template.corridor_clear_width_m} متر · برای تغییر جای در روی ضلع پایین کلیک کنید.`;
   $("design-source").textContent="منبع طراحی: ابعاد تأییدشده از "+report.source.filename+"؛ سایر قیود از فرم فعال.";
   $("input-confirmation").textContent="مرکز در قابل تغییر است. برای جابه‌جایی، روی ضلع پایین کلیک کنید.";
  }
@@ -808,7 +819,9 @@ function renderQuality(card,job,option){
   ["تعداد گذر تا خواب‌ها",`${q.access_depth_by_role.bedroom_a??"نامشخص"} / ${q.access_depth_by_role.bedroom_b??"نامشخص"}`],
   ["مقایسه چندمعیاره",q.nondominated?"غیرمغلوب در شاخص‌های فعلی":"گزینه دیگری در شاخص‌های فعلی بهتر است"]
  ])panel.append(text("dt",label),text("dd",value));
- card.append(panel,text("p","تماس با نما به معنی وجود پنجره یا نورگیری تأییدشده نیست."));
+ const note=text("p","تماس با نما به معنی وجود پنجره یا نورگیری تأییدشده نیست.");
+ note.className="advanced-mode";
+ card.append(panel,note);
 }
 
 $("manual-design").addEventListener("click",()=>{if(polling||resumePending||uploadBusy||siteMode!=="pending")return;siteRef=null;siteMode="manual";$("design-source").textContent="منبع طراحی: قیود دستی؛ نقشه فایل به طراحی متصل نیست.";$("manual-design").hidden=true;updateGenerate();});
