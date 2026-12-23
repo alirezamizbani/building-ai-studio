@@ -240,6 +240,7 @@ def _raw_vector(rooms, entry):
     """
     from itertools import pairwise
 
+    from shapely import set_precision
     from shapely.geometry import LineString
     from shapely.ops import unary_union
 
@@ -250,14 +251,18 @@ def _raw_vector(rooms, entry):
                for i, (role, p) in enumerate(rooms)]
     walls, railings, openings = [], [], []
     host_lines = []
-    bounds = unary_union([p.boundary for _, p in rooms])
+    # Drop the fixed millimetre precision model before narrow boundary
+    # buffers: on a fixed grid sub-grid buffers collapse to empty geometry.
+    boundaries = [set_precision(p.boundary, 0) for _, p in rooms]
+    bounds = unary_union(boundaries)
+    owner_zones = [b.buffer(.0015) for b in boundaries]
     lines = list(bounds.geoms) if hasattr(bounds, "geoms") else [bounds]
     for line in lines:
         for a, b in pairwise(line.coords):
             part = LineString([a, b])
             if part.length < .03:
                 raise ValueError("Sub-centimetric wall fragment")
-            owners = [n for n, (_, p) in enumerate(rooms) if p.boundary.buffer(.0001).covers(part)]
+            owners = [n for n, zone in enumerate(owner_zones) if zone.covers(part)]
             if not 1 <= len(owners) <= 2:
                 raise ValueError("Invalid generated shared wall")
             if len(owners) == 1 and rooms[owners[0]][0] == "balcony":

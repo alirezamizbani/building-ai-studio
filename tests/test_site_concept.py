@@ -17,7 +17,7 @@ def test_native_parcel_geometry_program_and_furniture():
     site = Polygon([(0, 0), (20, 0), (20, 10), (15, 14), (5, 14), (0, 10)])
     brief = LearnedBrief.parse({"target_clear_m2": 135, "min_kitchen_m2": 8, "min_bedroom_m2": 10})
     options, search = generate_site_concepts(site, (10, 0), brief)
-    assert options, search
+    assert options, repr(search)
     assert search["layouts_considered"] > 10
     assert search["valid_layouts"] >= len(options)
     for raw, plan, gate, review, design in options:

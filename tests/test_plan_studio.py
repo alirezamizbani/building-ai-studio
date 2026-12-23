@@ -1845,7 +1845,7 @@ def test_site_first_real_upload_native_download(server, monkeypatch):
         if job["state"] != "RUNNING":
             break
         time.sleep(.04)
-    assert job["state"] == "COMPLETED", job
+    assert job["state"] == "COMPLETED", repr({"search": job.get("search"), "error": job.get("error")})
     report = job["report"]
     assert report["engine"] == "SITE_NATIVE" and report["model"] is None
     assert report["source_sha256"] == hashlib.sha256(source).hexdigest()
