@@ -244,9 +244,8 @@ function paintGrid(svg,id,ppm,anchor,view){
  const defs=gridElement("defs",{"data-metric-grid":id});
  const phase=n=>((n%visiblePitch)+visiblePitch)%visiblePitch;
  const pattern=gridElement("pattern",{id:`metric-${id}`,patternUnits:"userSpaceOnUse",width:visiblePitch,height:visiblePitch});
- const mid=visiblePitch/2;
- pattern.setAttribute("x",phase(anchor[0]-mid));pattern.setAttribute("y",phase(anchor[1]-mid));
- pattern.append(gridElement("path",{d:`M ${mid} 0 V ${visiblePitch} M 0 ${mid} H ${visiblePitch}`,fill:"none",stroke:id==="plan"?"#344654":"#86aaba","stroke-opacity":id==="plan"?".44":".36","stroke-width":lineWidth,"vector-effect":"non-scaling-stroke"}));
+ pattern.setAttribute("x",phase(anchor[0]));pattern.setAttribute("y",phase(anchor[1]));
+ pattern.append(gridElement("path",{d:`M 0 0 H ${visiblePitch} V ${visiblePitch} H 0 Z`,fill:"none",stroke:id==="plan"?"#344654":"#86aaba","stroke-opacity":id==="plan"?".44":".36","stroke-width":lineWidth,"vector-effect":"non-scaling-stroke"}));
  defs.append(pattern);
  const grid=gridElement("rect",{x:view[0],y:view[1],width:view[2],height:view[3],fill:`url(#metric-${id})`,"data-metric-grid":id,"pointer-events":"none"});
  // Keep rendered lines and boundary above the grid. A generated source

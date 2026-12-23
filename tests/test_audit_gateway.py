@@ -2,17 +2,22 @@
 import json
 import threading
 from http.client import HTTPConnection
+from pathlib import Path
 
 import pytest
 
-from gateway import architect_assistant, plan_service
-from gateway.dxf_web_app import _PLAN_JSON_ROUTES, create_server
+
+@pytest.fixture(autouse=True)
+def gateway_path(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
 
 
 def test_failed_job_diagnostics_survive_shutdown(tmp_path, monkeypatch, caplog):
+    from gateway import plan_service
+
     real_find = plan_service.importlib.util.find_spec
     monkeypatch.setattr(plan_service.importlib.util, "find_spec",
-                        lambda name: object() if name == "ortools" else real_find(name))
+                        lambda name: object() if name in {"ortools", "shapely"} else real_find(name))
 
     class FailedWorker:
         def __init__(self, command, *, cwd, env, stdout, stderr):
@@ -47,9 +52,11 @@ def test_failed_job_diagnostics_survive_shutdown(tmp_path, monkeypatch, caplog):
 
 
 def test_diagnostic_failure_cannot_mask_job_failure(tmp_path, monkeypatch):
+    from gateway import plan_service
+
     real_find = plan_service.importlib.util.find_spec
     monkeypatch.setattr(plan_service.importlib.util, "find_spec",
-                        lambda name: object() if name == "ortools" else real_find(name))
+                        lambda name: object() if name in {"ortools", "shapely"} else real_find(name))
 
     def fail(*args, **kwargs):
         raise OSError("controlled failure")
@@ -69,6 +76,9 @@ def test_diagnostic_failure_cannot_mask_job_failure(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("enabled", [False, True])
 def test_json_route_dispatch_and_security(enabled, monkeypatch):
+    from gateway import architect_assistant
+    from gateway.dxf_web_app import _PLAN_JSON_ROUTES, create_server
+
     with create_server(0, plan_studio=enabled) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
