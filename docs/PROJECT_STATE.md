@@ -1,5 +1,7 @@
 # Project state — operational index
 
+[STUDIO-UNIT-CALIBRATION-01](MASTER_ROADMAP.md#studio-unit-calibration-01--in_review--2026-12-23): separate confirmed CAD measurement from planner grid/admission. Exact off-grid validated parcel domain can be routed to SITE_NATIVE; unsupported sizes remain measured preview only. Review branch and evidence in roadmap.
+
 Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a second roadmap or a machine authorization policy. Mission status belongs only to [MASTER_ROADMAP](MASTER_ROADMAP.md). Physical/target ownership: [SYSTEM_ARCHITECTURE](SYSTEM_ARCHITECTURE.md); audit and provenance: [ARCH-TREE-01](architecture/ARCH-TREE-01.md).
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.

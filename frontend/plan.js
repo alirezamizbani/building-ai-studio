@@ -54,12 +54,13 @@ function updateGenerate(){
  $("mode-program").disabled ||= ["INTERIOR_RECTANGLE_ONLY","POLYGON_DOMAIN"].includes(currentInput?.evidence?.site_scale_witness?.scope);
  $("resume-job").hidden=!resumePending;$("resume-job").disabled=polling||programBusy;
  syncRevisionNav();
- $("source-recovery").hidden=siteMode!=="pending"||Boolean(currentInput?.site_candidate?.site_ref||currentInput?.brief||currentInput?.evidence?.site_unit_options?.length);
+ const measuredOnly=currentInput?.evidence?.site_scale_witness?.scope==="PARCEL_MEASUREMENT_ONLY";
+ $("source-recovery").hidden=siteMode!=="pending"||Boolean(currentInput?.site_candidate?.site_ref||currentInput?.brief||(!measuredOnly&&currentInput?.evidence?.site_unit_options?.length));
  $("manual-design").hidden=siteMode!=="pending";
  $("manual-design").disabled=polling||resumePending||uploadBusy;
  $("reselect-file").disabled=polling||uploadBusy;
  $("apply-unit").disabled=polling||resumePending||uploadBusy||!$("site-unit").value;
- $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
+ $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":measuredOnly?"ابعاد واقعی خوانده شده‌اند؛ این مرز هنوز به موتور طراحی فعلی قابل انتقال نیست. برای طراحی، زمین دیگری انتخاب کنید یا واحد را دوباره بررسی کنید.":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
  $("generate").textContent=useSiteNative()?"طراحی پلان روی هندسه زمین":useReference()?"تولید با نمونه‌های واقعی ResPlan":useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
@@ -683,7 +684,11 @@ document.addEventListener("studio-input",event=>{
  siteMode="pending";siteRef=null;$("design-source").textContent="منبع طراحی: فایل هنوز تأیید نشده است.";updateGenerate();
  if(report.site_candidate){const c=report.site_candidate,w=report.evidence.site_scale_witness,inside=w.scope==="INTERIOR_RECTANGLE_ONLY";$("site-size").textContent=inside?`مساحت قطعه ${Number(w.parcel_area_m2).toFixed(2)} مترمربع؛ محدوده پیشنهادی داخل مرز ${c.width_m} × ${c.length_m} متر (خط زرد). طراحی در محدوده مجاز داخلی، با سطح اشغال متغیر و حفظ مرز اصلی قطعه.`:polygonMode()?`مساحت واقعی قطعه ${Number(w.parcel_area_m2).toFixed(2)} مترمربع؛ جست‌وجو در مرز کامل زمین.`:`زمین ${c.width_m} × ${c.length_m} متر · ${Number(c.width_m)*Number(c.length_m)} متر مربع`;$("apply-input").textContent=inside?"تأیید محدوده داخل زمین":"تأیید زمین";}
  if(report.dxf_outputs&&!report.site_candidate?.site_ref){
-  $("input-confirmation").textContent=report.evidence?.site_unit_options?.length?"واحد واقعی نقشه را انتخاب کنید تا ابعاد زمین همان فایل محاسبه شود.":"مرز بسته یا محدوده مستطیلی قابل طراحی داخل زمین پیدا نشد. واحد واقعی یا مرز فایل را بررسی کنید.";
+  const w=report.evidence?.site_scale_witness;
+  if(w?.scope==="PARCEL_MEASUREMENT_ONLY"&&w.status==="PASS"){
+   $("site-size").textContent=`ابعاد واقعی: ${Number(w.width_m)} × ${Number(w.length_m)} متر · مساحت ${Number(w.parcel_area_m2).toFixed(2)} مترمربع`;
+   $("input-confirmation").textContent=(w.unit_basis==="USER_CONFIRMED"?"واحد تأیید شد. ":"واحد اعلام‌شده در فایل خوانده شد؛ می‌توانید آن را اصلاح کنید. ")+"محدوده فعلی موتور طراحی تک‌طبقه ۴ تا ۳۰ متر با ورودی قابل‌دسترسی است؛ پیش‌نمایش با مقیاس واقعی باقی می‌ماند و پلان جعلی تولید نمی‌شود.";
+  }else $("input-confirmation").textContent=report.evidence?.site_unit_options?.length?"واحد واقعی نقشه را انتخاب کنید تا ابعاد زمین همان فایل محاسبه شود.":"مرز بسته یا محدوده مستطیلی قابل طراحی داخل زمین پیدا نشد. واحد واقعی یا مرز فایل را بررسی کنید.";
  }
  if(report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")$("input-confirmation").textContent="این شکل هنوز در موتور کامل زمین پشتیبانی نمی‌شود. محدوده مستطیلی آزمایشی فقط در تنظیمات پیشرفته قابل انتخاب است.";
  renderInputChecks(report);renderDocument(report);switchView("source");admitSimpleSite();
@@ -769,14 +774,14 @@ function renderUnitOptions(report){
  node.replaceChildren();
  const placeholder=text("option","انتخاب کنید");placeholder.value="";node.append(placeholder);
  for(const item of options){
-  const option=text("option",simpleView()?`${unitLabels[item.unit]}${item.eligible?"":" (خارج از محدوده)"}`:`${unitLabels[item.unit]} • ${Number(item.width_m)} × ${Number(item.length_m)} متر${item.eligible?"":" (خارج از محدوده طراحی فعلی)"}`);
-  option.value=String(item.unit);option.disabled=!item.eligible;node.append(option);
+  const option=text("option",`${unitLabels[item.unit]} · ${Number(item.width_m)} × ${Number(item.length_m)} متر${item.eligible?"":" (فقط پیش‌نمایش)"}`);
+  option.value=String(item.unit);node.append(option);
  }
- if(report.site_candidate?.site_ref)node.value=String(witness.insunits);
+ if(witness?.status==="PASS")node.value=String(witness.insunits);
  else if(simpleView()&&options.filter(item=>item.eligible).length===1)node.value=String(options.find(item=>item.eligible).unit);
  $("apply-unit").textContent="تأیید واحد و ادامه";
  const declared=report.evidence?.drawing_units?.insunits_code;
- $("unit-note").textContent=options.length?(!options.some(item=>item.eligible)?"هیچ واحد پشتیبانی‌شده‌ای ابعاد دقیق ۴ تا ۲۰۰ متر روی شبکه ۱۰ سانتی‌متر ایجاد نمی‌کند؛ طراحی خودکار ممکن نیست.":`واحد ثبت‌شده: ${unitLabels[declared]||"نامشخص"}؛ واحد واقعی را تأیید کنید.`):"";
+ $("unit-note").textContent=options.length?`واحد اعلام‌شده: ${unitLabels[declared]||"نامشخص"}. واحد واقعی را حتی اگر فقط پیش‌نمایش باشد انتخاب کنید. ابعاد نمایش‌داده‌شده از مرز واقعی‌اند، نه شبکه حل‌گر.`:"";
 }
 $("site-unit").addEventListener("change",updateGenerate);
 function renderInputChecks(report){

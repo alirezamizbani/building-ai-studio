@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'src/building_ai/design/**'
+      - 'src/building_ai/drawing/**'
       - 'src/building_ai/verification/**'
       - 'src/building_ai/exporters/**'
       - 'gateway/**'
@@ -33,4 +34,4 @@ jobs:
           uv python install 3.12
           uv sync --locked --extra plan
           uv run --extra plan ruff check .
-          uv run --extra plan pytest -q tests/test_site_concept.py tests/test_plan_studio.py::test_site_first_real_upload_native_download
+          uv run --extra plan pytest -q tests/test_site_concept.py tests/test_plan_studio.py::test_site_first_real_upload_native_download tests/test_plan_studio.py::test_off_grid_unit_confirmation_preserves_source_and_native_generation

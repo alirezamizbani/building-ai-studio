@@ -304,11 +304,18 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
                     3 <= analysis.get("modelspace_entity_count", 0) == analysis.get("line_count") <= 128):
                 for unit in UNIT_SCALES:
                     proposal = _proposal(rectangle, unit) if rectangle is not None else _interior_proposal(analysis, unit)
-                    check = inspect_scale_witness(decoded, proposal, unit_override=unit, interior=rectangle is None)
-                    if check["status"] == "PASS":
-                        options.append({"unit": unit, "width_m": proposal["width_m"],
-                                        "length_m": proposal["length_m"],
-                                        "eligible": _solver_eligible(proposal)})
+                    measurement = inspect_scale_witness(decoded, None, unit_override=unit,
+                                                        interior=rectangle is None, measurement_only=True)
+                    if measurement["status"] == "PASS":
+                        # The displayed scale is a real measurement, even when
+                        # the current planner cannot admit this size or shape.
+                        native_size = all(4 <= Decimal(measurement[k]) <= 30
+                                          for k in ("width_m", "length_m"))
+                        options.append({"unit": unit, "width_m": measurement["width_m"],
+                                        "length_m": measurement["length_m"],
+                                        "eligible": _solver_eligible(proposal) or native_size,
+                                        "grid_eligible": _solver_eligible(proposal),
+                                        "native_size": native_size})
                 if options:
                     report["evidence"]["site_unit_options"] = options
             candidate = _site_candidate(analysis, unit_override)
@@ -318,6 +325,15 @@ def inspect_input(data, filename, *, dxf_reader, brief_validator, dwg_reader=Non
                 if not _solver_eligible(candidate):
                     candidate = None
             witness = inspect_scale_witness(decoded, candidate, unit_override=unit_override, interior=rectangle is None)
+            if witness["status"] != "PASS":
+                candidate = None
+                # Preserve scale even if a 10-cm grid / solver envelope is not
+                # available. No fabricated or snapped source boundary.
+                if options:
+                    measurement = inspect_scale_witness(decoded, None, unit_override=unit_override,
+                                                        interior=rectangle is None, measurement_only=True)
+                    if measurement["status"] == "PASS":
+                        witness = measurement
             if ext == ".dwg":
                 # The raw-tag witness measures the decoded DXF, NOT original
                 # binary DWG. Preserve both identities; never relabel the hash.

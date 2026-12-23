@@ -1864,3 +1864,66 @@ def test_site_first_real_upload_native_download(server, monkeypatch):
         assert entities
         assert all(original.covers(Polygon(e.get_points("xy"))) for e in entities)
     assert not server.plan_service.jobs  # no old-engine fallback
+
+
+def test_off_grid_unit_confirmation_preserves_source_and_native_generation(server):
+    """Unit selection is not a solver-grid test; confirmed CAD stays exact."""
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon
+
+    points = [(100123, 200456), (120154, 200456), (120154, 214493), (100123, 214493)]
+    drawing = ezdxf.new()
+    drawing.units = 0  # user must establish actual units
+    drawing.modelspace().add_lwpolyline(points, close=True)
+    stream = io.StringIO()
+    drawing.write(stream)
+    source = stream.getvalue().encode()
+    h = {**headers(server), "Content-Type": "application/octet-stream",
+         "X-Input-Filename": b"off-grid.dxf".hex()}
+    status, _, data = request(server, "POST", "/plan/inputs", source, h)
+    assert status == 200
+    report = json.loads(data)
+    assert report["site_candidate"] is None and not report.get("polygon_candidate")
+    millimetres = next(o for o in report["evidence"]["site_unit_options"] if o["unit"] == 4)
+    assert Decimal(millimetres["width_m"]) == Decimal("20.031")
+    assert millimetres["native_size"] and not millimetres["grid_eligible"]
+    # Even genuinely unsupported dimensions admit explicit measurement,
+    # but not a design reference or an unrelated fallback plan.
+    status, _, data = request(server, "POST", "/plan/inputs", source, {**h, "X-Site-Units": "6"})
+    assert status == 200
+    report = json.loads(data)
+    witness = report["evidence"]["site_scale_witness"]
+    assert witness["scope"] == "PARCEL_MEASUREMENT_ONLY" and witness["unit_basis"] == "USER_CONFIRMED"
+    assert witness["status"] == "PASS" and Decimal(witness["width_m"]) == 20031
+    assert report["site_candidate"] is None and not report.get("polygon_candidate")
+    assert not server.plan_service.site_refs
+    status, _, data = request(server, "POST", "/plan/inputs", source, {**h, "X-Site-Units": "4"})
+    assert status == 200
+    report = json.loads(data)
+    site = report["polygon_candidate"]
+    witness = report["polygon_site_witness"]
+    assert witness["unit_basis"] == "USER_CONFIRMED" and witness["scope"] == "POLYGON_DOMAIN"
+    assert Decimal(site["width_m"]) == Decimal("20.1")  # computation frame only
+    assert max(Decimal(p[0]) for p in site["parcel_vertices_m"]) == Decimal("20.031")
+    assert max(Decimal(p[1]) for p in site["parcel_vertices_m"]) == Decimal("14.037")
+    body = {"site_ref": site["site_ref"], "entry_x_m": site["suggested_entry_m"],
+            "entry_y_m": site["suggested_entry_y_m"], "engine": "SITE_NATIVE",
+            "program": {"target_clear_m2": 135}}
+    status, _, data = request(server, "POST", "/plan/learned", json.dumps(body), headers(server))
+    assert status == 202, data
+    ident = json.loads(data)["id"]
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        _, _, data = request(server, "GET", f"/plan/learned/{ident}")
+        job = json.loads(data)
+        if job["state"] != "RUNNING":
+            break
+        time.sleep(.04)
+    assert job["state"] == "COMPLETED", repr({"error": job.get("error"), "search": job.get("search")})
+    status, _, native = request(server, "GET", f"/plan/learned/{ident}/files/plan-source-xy.dxf")
+    assert status == 200
+    doc = ezdxf.read(io.StringIO(native.decode()))
+    (boundary,) = doc.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert doc.units == 4 and Polygon(boundary.get_points("xy")).equals(Polygon(points))

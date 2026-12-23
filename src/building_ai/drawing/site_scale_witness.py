@@ -12,11 +12,11 @@ UNIT_SCALES = {
 }
 
 
-def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False):
+def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False, measurement_only=False):
     digest = sha256(data).hexdigest()
     result = {"source_sha256": digest, "method": "raw_ascii_group_tags_v1",
               "status": "BLOCKED"}
-    if candidate is None:
+    if candidate is None and not measurement_only:
         return {**result, "reason": "No eligible normalized site proposal"}
     try:
         lines = data.decode("utf-8-sig").splitlines()
@@ -120,6 +120,34 @@ def inspect_scale_witness(data, candidate, *, unit_override=None, interior=False
                     raise ValueError("Boundary lines do not form a closed rectangle")
         else:
             raise ValueError("Source boundary is not unambiguous")
+        if measurement_only:
+            # Unit calibration is independent of the planner's size, grid,
+            # rectangular envelope and entrance restrictions. Re-read the
+            # exact source boundary; never round its coordinates to a grid.
+            scale = UNIT_SCALES[effective]
+            origin = min(x for x, _ in points), min(y for _, y in points)
+            width, length = ((max(p[i] for p in points)-origin[i])*scale for i in (0, 1))
+            if min(width, length) <= 0:
+                raise ValueError("Degenerate source boundary")
+            if interior:
+                from shapely.geometry import Polygon
+
+                parcel = Polygon([(float((x-origin[0])*scale), float((y-origin[1])*scale)) for x, y in points])
+                if not parcel.is_valid or parcel.area <= 0:
+                    raise ValueError("Invalid closed source parcel")
+                area = str(parcel.area)
+            else:
+                if (len({x for x, _ in points}) != 2 or len({y for _, y in points}) != 2
+                        or len(set(points)) != 4 or any((a[0] == b[0]) == (a[1] == b[1])
+                        for a, b in pairwise(points + points[:1]))):
+                    raise ValueError("Source rectangle geometry invalid")
+                area = str(width*length)
+            return {**result, "status": "PASS", "scope": "PARCEL_MEASUREMENT_ONLY",
+                    "parcel_vertices_raw": [list(map(str, point)) for point in points],
+                    "parcel_area_m2": area, "insunits": effective, "declared_insunits": declared,
+                    "unit_basis": "USER_CONFIRMED" if unit_override is not None else "DECLARED",
+                    "origin_raw": list(map(str, origin)), "scale_to_m": str(scale),
+                    "width_m": str(width), "length_m": str(length), "layer": layer}
         if interior:
             from shapely.geometry import Polygon, box
 

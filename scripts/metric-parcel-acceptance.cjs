@@ -88,6 +88,29 @@ const out=process.env.STUDIO_EVIDENCE||'studio-evidence';
   assert.match(await page.locator('#form-validation').textContent(),/پذیرایی.*۱۰|پذیرایی.*10/);
   assert.equal(await page.locator('#job-status').textContent(),'INPUT_ERROR');
 
+  // Real UI calibration of an unknown-unit, off-grid rectangle.
+  await page.reload();
+  const offGrid=[[100123,200456],[120154,200456],[120154,214493],[100123,214493]];
+  const undecided=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1015','9','$INSUNITS','70','0','0','ENDSEC','0','SECTION','2','ENTITIES','0','LWPOLYLINE','100','AcDbEntity','8','SITE','100','AcDbPolyline','90','4','70','1',...offGrid.flatMap(([x,y])=>['10',String(x),'20',String(y)]),'0','ENDSEC','0','EOF',''].join('\n');
+  await page.locator('#file').setInputFiles({name:'off-grid-unknown.dxf',mimeType:'application/octet-stream',buffer:Buffer.from(undecided)});
+  await page.locator('#submit').click();
+  await page.locator('#site-unit option[value="4"]').waitFor({state:'attached'});
+  assert.equal(await page.locator('#site-unit option[value="6"]').isDisabled(),false);
+  assert.match(await page.locator('#site-unit option[value="4"]').textContent(),/20\.031.*14\.037/);
+  await page.locator('#site-unit').selectOption('6');
+  await page.locator('#apply-unit:not([disabled])').click();
+  await page.waitForFunction(()=>document.querySelector('#input-confirmation').textContent.includes('واحد تأیید شد'));
+  assert.ok(await page.locator('#generate').isHidden());
+  await page.locator('#site-unit').selectOption('4');
+  await page.locator('#apply-unit:not([disabled])').click();
+  await page.locator('#generate:not([disabled])').waitFor({state:'visible',timeout:30000});
+  assert.equal(await page.locator('#generation-engine').inputValue(),'SITE_NATIVE');
+  await page.locator('#learned-target-area').fill('135');
+  await page.locator('#generate').click();
+  await page.locator('#source-plan-image').waitFor({state:'attached',timeout:45000});
+  assert.equal(await page.locator('#learned-downloads a[href$="plan-source-xy.dxf"]').count(),1);
+  await page.screenshot({path:path.join(out,'off-grid-unit-native.png'),fullPage:true});
+
   assert.deepEqual(errors,[]);
   console.log('METRIC_PARCEL_PASS');
  }finally{await browser.close()}

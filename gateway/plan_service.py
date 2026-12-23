@@ -170,6 +170,31 @@ class PlanService:
                         report["polygon_site_witness"] = evidence
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
+        elif (witness.get("scope") == "PARCEL_MEASUREMENT_ONLY"
+              and witness_matches_source(witness, report["source"]["sha256"])
+              and all(4 <= Decimal(witness[k]) <= 30 for k in ("width_m", "length_m"))):
+            # A real, off-grid parcel can be designed in its exact polygon
+            # domain. Only the computational frame is rounded outward; the
+            # independently verified source ring is preserved unchanged.
+            from importlib.util import find_spec
+
+            if find_spec("shapely") is not None:
+                from building_ai.drawing.parcel_domain import polygon_binding
+
+                binding = {k: witness[k] for k in ("width_m", "length_m", "origin_raw", "scale_to_m", "layer")}
+                binding.update(orientation="NORTH_POSITIVE_Y", source_sha256=report["source"]["sha256"],
+                               filename=report["source"]["filename"])
+                domain = polygon_binding(binding, witness)
+                if domain is not None:
+                    polygon, evidence, entry = domain
+                    with self.lock:
+                        ref = uuid4().hex
+                        self.site_refs[ref] = (polygon, evidence)
+                        report["polygon_candidate"] = {**polygon, "site_ref": ref,
+                            "suggested_entry_m": entry[0], "suggested_entry_y_m": entry[1]}
+                        report["polygon_site_witness"] = evidence
+                        while len(self.site_refs) > 128:
+                            del self.site_refs[next(iter(self.site_refs))]
         return report
 
     def _archive_study(self, kind, result, provenance):
