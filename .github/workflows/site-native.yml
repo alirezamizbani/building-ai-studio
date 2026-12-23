@@ -1,0 +1,36 @@
+name: Site-native concept acceptance
+on:
+  pull_request:
+    paths:
+      - 'src/building_ai/design/**'
+      - 'src/building_ai/verification/**'
+      - 'src/building_ai/exporters/**'
+      - 'gateway/**'
+      - 'frontend/**'
+      - 'tests/test_site_concept.py'
+      - 'tests/test_plan_studio.py'
+      - '.github/workflows/site-native.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-native-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  site-concept:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Locked environment and independent acceptance
+        run: |
+          uv python install 3.12
+          uv sync --locked --extra plan
+          uv run --extra plan ruff check .
+          uv run --extra plan pytest -q tests/test_site_concept.py tests/test_plan_studio.py::test_site_first_real_upload_native_download

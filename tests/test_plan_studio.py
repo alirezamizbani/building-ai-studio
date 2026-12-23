@@ -1807,3 +1807,60 @@ def test_reference_status_and_missing_index_block_submission(server, tmp_path, m
     status, _ = submit(server, brief)
     assert status == 503
     assert not server.plan_service.jobs
+
+
+def test_site_first_real_upload_native_download(server, monkeypatch):
+    """Actual HTTP parcel -> native room search -> checked CAD, without ML."""
+    import hashlib
+    import io
+
+    import ezdxf
+    from shapely.geometry import Polygon
+
+    from building_ai.providers import text2floorplan
+
+    monkeypatch.setattr(text2floorplan, "configuration", lambda: None)
+    points = [(100000, 200000), (120000, 200000), (120000, 210000),
+              (115000, 214000), (105000, 214000), (100000, 210000)]
+    drawing = ezdxf.new()
+    drawing.units = 4
+    drawing.modelspace().add_lwpolyline(points, close=True)
+    stream = io.StringIO()
+    drawing.write(stream)
+    source = stream.getvalue().encode()
+    status, _, data = request(server, "POST", "/plan/inputs", source, {
+        **headers(server), "Content-Type": "application/octet-stream", "X-Input-Filename": b"site.dxf".hex()})
+    assert status == 200
+    site = json.loads(data)["polygon_candidate"]
+    body = {"site_ref": site["site_ref"], "entry_x_m": site["suggested_entry_m"],
+            "entry_y_m": site["suggested_entry_y_m"], "engine": "SITE_NATIVE",
+            "program": {"target_clear_m2": 135, "bedrooms": 2, "bathrooms": 1, "balconies": 1}}
+    status, _, data = request(server, "POST", "/plan/learned", json.dumps(body), headers(server))
+    assert status == 202, data
+    ident = json.loads(data)["id"]
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        _, _, data = request(server, "GET", f"/plan/learned/{ident}")
+        job = json.loads(data)
+        if job["state"] != "RUNNING":
+            break
+        time.sleep(.04)
+    assert job["state"] == "COMPLETED", job
+    report = job["report"]
+    assert report["engine"] == "SITE_NATIVE" and report["model"] is None
+    assert report["source_sha256"] == hashlib.sha256(source).hexdigest()
+    assert report["site_design"]["parcel_geometry_used_before_room_generation"]
+    assert report["furniture"]["placed_count"] >= 5
+    assert not report["concept_review"]["rooms_requiring_bedroom_transit"]
+    status, _, native = request(server, "GET", f"/plan/learned/{ident}/files/plan-source-xy.dxf")
+    assert status == 200
+    doc = ezdxf.read(io.StringIO(native.decode()))
+    assert doc.units == 4 and not doc.audit().errors
+    original = Polygon(points)
+    (boundary,) = doc.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert Polygon(boundary.get_points("xy")).equals(original)
+    for layer in ("A-ROOM", "A-WALL", "A-FURN"):
+        entities = doc.modelspace().query(f'LWPOLYLINE[layer=="{layer}"]')
+        assert entities
+        assert all(original.covers(Polygon(e.get_points("xy"))) for e in entities)
+    assert not server.plan_service.jobs  # no old-engine fallback

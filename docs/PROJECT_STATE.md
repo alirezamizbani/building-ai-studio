@@ -7,6 +7,9 @@ Product target: see the [single official vision](MASTER_ROADMAP.md#چشماند�
 ## Unified laptop test candidate (2026-12-23, IN_REVIEW)
 [STUDIO-UNIFIED-ACCEPTANCE-01](MASTER_ROADMAP.md#studio-unified-acceptance-01--in_review--2026-12-23) integrates the exact learned/parcel and ResPlan review branches, adds explicit engine selection and witnessed polygon reference search, and fixes the optional-dependency test failure. See the roadmap for acceptance, CI and limitations. Main remains unchanged until separately authorized; actual user-laptop inference and upstream reference-data installation remain unverified.
 
+## Site-native design candidate (2026-12-23, IN_REVIEW)
+[SITE-NATIVE-DESIGN-01](MASTER_ROADMAP.md#site-native-design-01--in_review--2026-12-23) is the screenshot-driven correction: builds independently checked room geometry from the witnessed parcel instead of placing a text-generated vector. Existing model paths remain explicit. Nominal program/area, circulation, exterior window and furniture-fit metrics are concept evidence only. See roadmap for acceptance and deferred capabilities.
+
 ## Laptop UX follow-up (2026-12-19, IN_REVIEW)
 Main `191f536443e5e8268818d4a0dfbc308659f3e6f0` contains #66. User's local audit established one feasible published source-bound interior-rectangle plan with unit interpretation conditional; reported nine UX defects. [STUDIO-LAPTOP-UX-FIX-01](MASTER_ROADMAP.md#studio-laptop-ux-fix-01--in_review) tracks scoped fixes and CI. Private CAD and screenshots are not included. Direct polygon-native solving, verified physical scale, design quality, shared Coordinator/Repair and live assistant are unproven.
 

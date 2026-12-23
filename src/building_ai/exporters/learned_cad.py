@@ -51,7 +51,8 @@ def learned_svg(parcel, plan, width, height):
               if kind != "window" and (swing := _door_swing(plan, line, thick, owner, target))]
     return draw_screen(parcel, plan["walls"], list(_labels(plan)),
                        [(line, kind) for line, kind, *_ in plan["openings"]],
-                       width, height, railings=plan["railings"], swings=swings)
+                       width, height, railings=plan["railings"], swings=swings,
+                       furniture=plan.get("furniture", ()))
 
 
 def export_learned_dxf(parcel, plan, binding, units):
@@ -68,7 +69,8 @@ def export_learned_dxf(parcel, plan, binding, units):
 
     layers = {"SITE": (3, 25), "A-WALL": (7, 35), "A-WALL-HOLE": (7, 25),
               "A-ROOM": (8, 9), "A-DOOR": (7, 18), "A-GLAZ": (4, 18),
-              "A-OPEN": (2, 9), "A-RAIL": (7, 18), "A-TEXT": (7, 18), "A-DIM": (8, 13)}
+              "A-OPEN": (2, 9), "A-RAIL": (7, 18), "A-TEXT": (7, 18), "A-DIM": (8, 13),
+              "A-FURN": (4, 13)}
     for layer, (colour, weight) in layers.items():
         doc.layers.new(layer, dxfattribs={"color": colour, "lineweight": weight,
                                         "plot": 0 if layer in {"A-ROOM", "A-OPEN"} else 1})
@@ -120,6 +122,10 @@ def export_learned_dxf(parcel, plan, binding, units):
                 segment(a, b, "A-DOOR")
     for line in plan["railings"]:
         segment(*list(line.coords), "A-RAIL")
+    for item in plan.get("furniture", ()):
+        ring(item["geometry"], "A-FURN")
+        center = item["geometry"].centroid
+        label(item["kind"], (center.x, center.y), "A-FURN", .12)
     xmin, ymin, xmax, ymax = plan["footprint"].bounds
     for a, b, c, d, length in [
         ((xmin,ymin),(xmax,ymin),(xmin,ymin-.55),(xmax,ymin-.55),xmax-xmin),

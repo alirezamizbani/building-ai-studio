@@ -17,6 +17,8 @@ let currentInput=null;
 let learnedConfigured=false, referenceConfigured=false, learnedJob=null, learnedRunning=false;
 const useLearned=()=>learnedConfigured&&simpleView()&&siteMode==="bound"&&$("generation-engine").value==="LEARNED";
 const useReference=()=>simpleView()&&siteMode==="bound"&&$("generation-engine").value==="REFERENCE";
+const useSiteNative=()=>simpleView()&&siteMode==="bound"&&$("generation-engine").value==="SITE_NATIVE"&&currentInput?.evidence?.site_scale_witness?.scope!=="INTERIOR_RECTANGLE_ONLY";
+const useConcept=()=>useSiteNative()||useLearned();
 const polygonMode=()=>currentInput?.evidence?.site_scale_witness?.scope==="POLYGON_DOMAIN";
 const designCap=()=>polygonMode()?30:20;
 let dwgReaderAvailable=false;
@@ -33,13 +35,15 @@ function updateGenerate(){
  $("width").max=$("length").max=String(designCap());
  $("engine-choice").hidden=siteMode!=="bound"||programMode;
  $("generation-engine").disabled=polling||resumePending||uploadBusy||programBusy;
+ $("generation-engine").querySelector('[value="SITE_NATIVE"]').disabled=currentInput?.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY";
  $("generation-engine").querySelector('[value="LEARNED"]').disabled=!learnedConfigured;
  $("generation-engine").querySelector('[value="REFERENCE"]').disabled=!referenceConfigured;
  $("generation-engine").querySelector('[value="LEARNED"]').textContent=learnedConfigured?"مدل آموزش‌دیده Text2Floorplan":"مدل Text2Floorplan (پیکربندی نشده)";
  $("generation-engine").querySelector('[value="REFERENCE"]').textContent=referenceConfigured?"نمونه‌های واقعی ResPlan":"ResPlan (بانک محلی نصب نشده)";
  $("layout-strategy").querySelector('[value="RESPLAN_SEARCH"]').disabled=!referenceConfigured||polygonMode();
  $("layout-strategy").querySelector('[value="POLYGON_RESPLAN_SEARCH"]').disabled=!referenceConfigured||!polygonMode();
- $("learned-program").hidden=!useLearned()||programMode;
+ $("learned-program").hidden=!useConcept()||programMode;
+ $("site-target-hint").hidden=!useSiteNative();
  for(const field of $("learned-program").querySelectorAll("input,select"))field.disabled=polling||uploadBusy;
  const entry=Number($("entry").value),width=Number($("width").value),half=Number(template?.entry_clear_width_m||1)/2;
  const margin=Number(template?.exterior_wall_m||.2)+half;
@@ -58,8 +62,8 @@ function updateGenerate(){
  $("recovery-note").textContent=uploadBusy?"در حال باز کردن نقشه…":currentInput?.evidence?.site_scale_witness?.reason?"مرز قابل طراحی تأیید نشد؛ برای طراحی روی همین نقشه، یک مرز بسته و واحد معتبر لازم است.":"ابتدا نقشه و واحد واقعی ترسیم را مشخص کنید.";
  $("width").readOnly=$("length").readOnly=siteMode==="bound";
  $("generate").title=currentInput?.site_candidate?.suggested_entry_m?"ورودی پیشنهادی روی ضلع جنوبی؛ برنامه فضایی فعلی. قابل تغییر در تنظیمات پیشرفته.":"";
- $("generate").textContent=useReference()?"تولید با نمونه‌های واقعی ResPlan":useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
- $("learned-status").textContent=siteMode==="bound"?(useReference()?"رتبه‌بندی گراف‌ها بر اساس نمونه‌های محلی؛ حل هندسی با کنترل مستقل مرز، نه مدل مولد عصبی.":useLearned()?"مدل Flow Matching · تولید و مقایسه دو پیشنهاد در محدوده زمین (طراحی مشروط به مرز هنوز فعال نیست)":learnedConfigured?"موتور هندسی؛ از روش تولید می‌توانید مدل آموزش‌دیده را انتخاب کنید.":"مدل آموزش‌دیده پیکربندی نشده؛ تولید هندسی مستقل است."):"";
+ $("generate").textContent=useSiteNative()?"طراحی پلان روی هندسه زمین":useReference()?"تولید با نمونه‌های واقعی ResPlan":useLearned()?"تولید پلان با مدل آموزش‌دیده":siteMode==="bound"?"تولید هندسی آزمایشی":"تولید پلان آزمایشی";
+ $("learned-status").textContent=siteMode==="bound"?(useSiteNative()?"اول زمین، سپس هندسه فضاها و هسته خدماتی؛ مقایسه گزینه‌های کنترل‌شده.":useReference()?"رتبه‌بندی گراف‌ها بر اساس نمونه‌های محلی؛ حل هندسی با کنترل مستقل مرز، نه مدل مولد عصبی.":useLearned()?"مدل Flow Matching · تولید و مقایسه دو پیشنهاد در محدوده زمین (طراحی مشروط به مرز هنوز فعال نیست)":learnedConfigured?"موتور هندسی؛ از روش تولید می‌توانید مدل آموزش‌دیده را انتخاب کنید.":"مدل آموزش‌دیده پیکربندی نشده؛ تولید هندسی مستقل است."):"";
  $("generate").hidden=programMode||siteMode==="pending";
  $("design-gate").textContent=siteMode==="pending"?"":siteMode==="bound"?(entryOK?"طراحی روی محدوده تأییدشده انجام می‌شود.":`محل ورودی را روی ضلع پایین، حداقل ${margin.toFixed(2)} متر از گوشه‌ها مشخص کنید.`):"نمونه مستقل؛ برای طراحی روی زمین، نقشه را باز کنید.";
  $("entry-control").hidden=programMode||siteMode==="pending";
@@ -173,7 +177,7 @@ function invalidBrief(){
 }
 $("plan-form").addEventListener("submit",async event=>{
  event.preventDefault();if(polling||resumePending||programBusy||uploadBusy||!template||siteMode==="pending"||Number($("width").value)>designCap()||Number($("length").value)>designCap())return;
- if(useLearned()){await runLearned();return;}
+ if(useConcept()){await runLearned();return;}
  const invalid=invalidBrief();
  if(invalid){clearResults();$("job-status").textContent="INPUT_ERROR";$("job-error").textContent=invalid.message;$("form-validation").textContent=invalid.message;if(simpleView()&&$("design-controls").contains(invalid.input))$("workspace-view").click();invalid.input.focus();return;}
  $("form-validation").textContent="";
@@ -343,11 +347,12 @@ function showLearned(job, optionNumber=1){
  learnedJob=job;
  const chosen=job.options?.find(o=>o.option===optionNumber);
  const report=chosen?.report||job.report;
+ const siteNative=report.engine==="SITE_NATIVE";
  const file=name=>learnedFileURL(job,chosen?.files?.[name]||name);
  const c=job.site_binding,p=window.StudioSourceProjection;
  canvasFrame={x:0,y:0,w:Number(c.width_m),h:Number(c.length_m)};
  selectedPlan=true;focusView.src=file("plan-cad.svg");
- $("focused-title").textContent="پلان مفهومی مدل آموزش‌دیده";
+ $("focused-title").textContent=siteNative?"طرح تطبیقی زمین":"طرح مفهومی مدل آموزش‌دیده";
  $("focused-plan").hidden=false;
  if(p&&job.source_sha256===sourceReport?.source.sha256){
   const scale=Number(c.scale_to_m),origin=c.origin_raw.map(Number),ppm=p.rawToView/scale;
@@ -359,9 +364,9 @@ function showLearned(job, optionNumber=1){
  switchView(inputView.querySelector("#source-plan-image")?"source":"plan");
  const links=$("learned-downloads");links.replaceChildren();links.hidden=false;
  if(job.options?.length>1){
-  const label=text("label","گزینه‌های مدل ");
+  const label=text("label","گزینه‌های طراحی ");
   const select=document.createElement("select");
-  select.setAttribute("aria-label","انتخاب پلان آموزش‌دیده");
+  select.setAttribute("aria-label","انتخاب گزینه طراحی");
   for(const candidate of job.options){
    const item=text("option",`گزینه ${candidate.option} · ${Number(candidate.report.clear_area_m2).toFixed(1)} م²`+(candidate.option===1?" · پیشنهادی":""));
    item.value=String(candidate.option);item.selected=candidate.option===optionNumber;select.append(item);
@@ -373,6 +378,12 @@ function showLearned(job, optionNumber=1){
  }
  if(job.files["comparison.json"]){const a=text("a","مقایسه گزینه‌ها");a.href=learnedFileURL(job,"comparison.json");a.download="comparison.json";links.append(a);}
  const review=report.concept_review;
+ if(siteNative){
+  $("simple-job-state").textContent="گزینه "+optionNumber+" از "+(job.options?.length||1)+" · مساحت مفید "+Number(report.clear_area_m2).toFixed(1)+" م² · سطح اشغال "+(100*review.footprint_fraction_of_parcel).toFixed(0)+"٪ · هدف "+report.site_design.effective_target_clear_m2+" م²";
+  const furniture=report.furniture;
+  $("simple-job-error").textContent="هندسه از زمین و برنامه فضاها تولید شد؛ "+report.search.valid_layouts+" چیدمان معتبر. "+furniture.placed_count+" مبلمان اسمی کنترل‌شده"+(furniture.missing.length?"؛ "+furniture.missing.length+" مورد جانمایی نشده":"")+". ضوابط، نورگیری واقعی و کیفیت نهایی معماری تأیید نشده‌اند.";
+  return;
+ }
  $("simple-job-state").textContent=`گزینه ${optionNumber} از ${job.options?.length||1} · مساحت مفید ${Number(report.clear_area_m2).toFixed(1)} م²`+
   (review?.target_clear_m2!=null?` (هدف: ${review.target_clear_m2} م²)`:"");
  $("simple-job-error").textContent="کنترل هندسی و بازخوانی DXF موفق؛ جانمایی داخل زمین است، نه طراحی مشروط به مرز. مبلمان و ضوابط تأیید نشده‌اند."+
@@ -391,18 +402,18 @@ $("learned-program").addEventListener("change",()=>{
 });
 async function runLearned(){
  if([...$("learned-program").querySelectorAll("input")].some(field=>!field.reportValidity()))return;
- const program=learnedProgram();
+ const program=learnedProgram(),siteNative=useSiteNative();
  clearResults();learnedRunning=true;polling=true;updateGenerate();
- $("simple-job-state").textContent="اجرای مدل آموزش‌دیده روی CPU… (ممکن است چند دقیقه طول بکشد)";
+ $("simple-job-state").textContent=siteNative?"در حال طراحی و مقایسه چیدمان‌های منطبق با زمین…":"اجرای مدل آموزش‌دیده روی CPU… (ممکن است چند دقیقه طول بکشد)";
  $("simple-job-error").textContent="";
  const revision=inputRevision;
  try{
   let job=await api("/plan/learned",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
-   body:JSON.stringify({site_ref:siteRef,entry_x_m:$("entry").value,entry_y_m:currentInput?.site_candidate?.suggested_entry_y_m||"0",program})});
+   body:JSON.stringify({site_ref:siteRef,entry_x_m:$("entry").value,entry_y_m:currentInput?.site_candidate?.suggested_entry_y_m||"0",program,engine:siteNative?"SITE_NATIVE":"TEXT2FLOORPLAN"})});
   while(job.state==="RUNNING"){
    await new Promise(resolve=>setTimeout(resolve,1500));
    job=await api(`/plan/learned/${job.id}`);
-   if(job.state==="RUNNING")$("simple-job-state").textContent=`در حال تولید و مقایسه · ${job.attempts.length} از ۲ تلاش پایان یافته`;
+   if(job.state==="RUNNING")$("simple-job-state").textContent=siteNative?"در حال ساخت و کنترل گزینه‌های زمین…":`در حال تولید و مقایسه · ${job.attempts.length} از ۲ تلاش پایان یافته`;
   }
   if(revision!==inputRevision)return;
   learnedJob=job;
@@ -411,7 +422,7 @@ async function runLearned(){
    $("simple-job-state").textContent=job.state==="NO_SOLUTION"?"پیشنهادهای مدل از کنترل زمین، برنامه و هندسه عبور نکردند؛ موتور هندسی جایگزین نشد.":"اجرای مدل یا ساخت خروجی کامل نشد؛ موتور هندسی جایگزین نشد.";
    $("simple-job-error").textContent=[job.error,...job.attempts.map(a=>a.reason)].filter(Boolean).join(" | ");
    const links=$("learned-downloads");links.hidden=false;
-   for(let i=1;i<=job.attempts.length;i++){
+   for(let i=1;!siteNative&&i<=job.attempts.length;i++){
     const a=text("a",`لاگ تلاش ${i}`);a.href=learnedFileURL(job,`attempt-${i}-stderr.log`);a.download=`attempt-${i}-stderr.log`;links.append(a);
    }
   }
@@ -691,8 +702,8 @@ $("apply-input").addEventListener("click",()=>{
   $("input-confirmation").textContent="Brief به فرم واقعی حل‌گر منتقل شد. قیود را مرور و تولید پلان را انتخاب کنید.";
  }else if(report.site_candidate?.site_ref){
   siteRef=report.site_candidate.site_ref;siteMode="bound";
-  if(polygonMode())$("layout-strategy").value="POLYGON_SEARCH";
-  else if(report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")$("layout-strategy").value="COMPACT_SEARCH";
+  if(polygonMode()){$("layout-strategy").value="POLYGON_SEARCH";$("generation-engine").value="SITE_NATIVE";}
+  else if(report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY"){$("layout-strategy").value="COMPACT_SEARCH";$("generation-engine").value="GEOMETRY";}
   else if(["POLYGON_SEARCH","POLYGON_RESPLAN_SEARCH"].includes($("layout-strategy").value))$("layout-strategy").value="BASELINE";
   if((polygonMode()||report.evidence?.site_scale_witness?.scope==="INTERIOR_RECTANGLE_ONLY")&&programMode)setProgramMode(false);
   $("width").value=report.site_candidate.width_m;$("length").value=report.site_candidate.length_m;$("entry").value=report.site_candidate.suggested_entry_m||"";

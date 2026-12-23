@@ -5,7 +5,7 @@ from math import cos, radians, sin
 from .plan_files import _svg_path, components, shape, wall_material
 
 
-def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=(), swings=()):
+def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=(), swings=(), furniture=()):
     """Transparent metric SVG; matching world frame for every layer."""
     w, h = float(width), float(height)
     parts = [
@@ -31,11 +31,16 @@ def draw_screen(parcel, walls, rooms, openings, width, height, *, railings=(), s
     for line in railings:
         coords = " ".join(f"{x},{y}" for x, y in line.coords)
         parts.append(f'<polyline points="{coords}" fill="none" stroke="#c6d3db" stroke-width=".035" stroke-dasharray=".1 .08"/>')
+    for item in furniture:
+        parts.append(f'<path d="{_svg_path(item["geometry"])}" fill="#6ba2b512" stroke="#91b8c5" stroke-width=".035"/>')
     parts.append("</g>")
+    for item in furniture:
+        p = item["geometry"].centroid
+        parts.append(f'<text x="{p.x}" y="{h-p.y+.07}" fill="#91b8c5" text-anchor="middle" font-family="sans-serif" font-size=".18">{escape(item["kind"])}</text>')
     for label, polygon in rooms:
         p = polygon.representative_point()
-        parts.append(f'<text x="{p.x}" y="{h-p.y-.10}" fill="#f3f5f8" text-anchor="middle" font-family="sans-serif" font-size=".24">{escape(label)}</text>')
-        parts.append(f'<text x="{p.x}" y="{h-p.y+.20}" fill="#aebec8" text-anchor="middle" font-family="sans-serif" font-size=".20">{polygon.area:.1f} m²</text>')
+        parts.append(f'<text x="{p.x}" y="{h-p.y-.12}" fill="#f3f5f8" text-anchor="middle" font-family="sans-serif" font-size=".32" paint-order="stroke" stroke="#16232d" stroke-width=".065">{escape(label)}</text>')
+        parts.append(f'<text x="{p.x}" y="{h-p.y+.23}" fill="#d0dce3" text-anchor="middle" font-family="sans-serif" font-size=".25" paint-order="stroke" stroke="#16232d" stroke-width=".055">{polygon.area:.1f} m²</text>')
     parts.append("</svg>")
     return ("\n".join(parts)+"\n").encode()
 

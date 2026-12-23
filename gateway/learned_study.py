@@ -38,14 +38,17 @@ def submit_learned(service, payload):
 
     if (not isinstance(payload, dict)
             or not {"site_ref", "entry_x_m", "entry_y_m"} <= set(payload)
-            or set(payload) - {"site_ref", "entry_x_m", "entry_y_m", "program"}):
+            or set(payload) - {"site_ref", "entry_x_m", "entry_y_m", "program", "engine"}):
         raise PlanError(400, "زمین و ورودی معتبر لازم است.")
+    engine = payload.get("engine", "TEXT2FLOORPLAN")
+    if engine not in ("TEXT2FLOORPLAN", "SITE_NATIVE"):
+        raise PlanError(400, "Unsupported concept engine")
     try:
         brief = LearnedBrief.parse(payload.get("program", {}))
     except (ValueError, TypeError, OverflowError) as error:
         raise PlanError(400, str(error)) from error
-    config = configuration()
-    if config is None or any(find_spec(pkg) is None for pkg in ("shapely", "ezdxf")):
+    config = configuration() if engine == "TEXT2FLOORPLAN" else None
+    if (engine == "TEXT2FLOORPLAN" and config is None) or any(find_spec(pkg) is None for pkg in ("shapely", "ezdxf")):
         raise PlanError(503, "مدل آموزش‌دیده نصب یا پیکربندی نشده است؛ جایگزین هندسی اجرا نمی‌شود.")
     with service.lock:
         if service.closed or service.active is not None:
@@ -70,15 +73,45 @@ def submit_learned(service, payload):
             raise PlanError(429, "سقف اجرای این نشست پر شده است.")
         ident = uuid4().hex
         service.learned_jobs[ident] = {"id": ident, "state": "RUNNING", "site_binding": binding,
-                                       "attempts": [], "scope": "LEARNED_CONCEPT",
+                                       "attempts": [], "scope": "SITE_NATIVE_CONCEPT" if engine == "SITE_NATIVE" else "LEARNED_CONCEPT",
+                                       "engine": engine,
                                        "program": brief.record(),
                                        "source_sha256": binding["source_sha256"]}
         service.active = "learned:" + ident
-        worker = threading.Thread(target=_worker, args=(service, ident, config, binding, witness, entry, brief),
-                                  daemon=True)
+        if engine == "SITE_NATIVE":
+            from gateway.site_concept_study import site_worker
+
+            worker = threading.Thread(target=site_worker, args=(service, ident, binding, witness, entry, brief),
+                                      daemon=True)
+        else:
+            worker = threading.Thread(target=_worker, args=(service, ident, config, binding, witness, entry, brief),
+                                      daemon=True)
         service.study_thread = worker
         worker.start()
         return copy.deepcopy(service.learned_jobs[ident])
+
+
+def publish_concepts(folder, candidates, summary):
+    """Same bounded, hash-checked publication path for both concept engines."""
+    digests, options = {}, []
+
+    def publish(name, body):
+        (folder/name).write_bytes(body)
+        digests[name] = hashlib.sha256(body).hexdigest()
+
+    for number, (report, contents) in enumerate(candidates, 1):
+        prefix = f"option-{number}-"
+        names = {}
+        for name, body in contents.items():
+            names[name] = prefix + name
+            publish(names[name], body)
+            if number == 1:
+                publish(name, body)
+        options.append({"option": number, "report": report, "files": names})
+    summary = {**summary, "options": options}
+    publish("comparison.json", json.dumps(summary, ensure_ascii=False, indent=2).encode())
+    return {"state": "COMPLETED", "report": options[0]["report"],
+            "files": digests, "options": options}
 
 
 def _worker(service, ident, config, binding, witness, entry, brief):
@@ -188,32 +221,14 @@ def _worker(service, ident, config, binding, witness, entry, brief):
             # Compare all bounded attempts. Publish only verified candidates.
             # The existing file names remain aliases for the recommended option.
             candidates.sort(key=lambda item: selection_key(item[0]))
-            digests, options = {}, []
-
-            def publish(name, body):
-                (folder/name).write_bytes(body)
-                digests[name] = hashlib.sha256(body).hexdigest()
-
-            for number, (report, contents) in enumerate(candidates, 1):
-                prefix = f"option-{number}-"
-                names = {}
-                for name, body in contents.items():
-                    names[name] = prefix + name
-                    publish(names[name], body)
-                    if number == 1:
-                        publish(name, body)
-                options.append({"option": number, "report": report, "files": names})
             summary = {
                 "program": brief.record(),
                 "selection_policy": ["bedroom transit proxy", "direct exterior window proxy",
                                      "absolute target clear area error", "entry shift", "seed"],
                 "scope": "text-conditioned proposals; parcel used for rigid placement and selection, not inference",
                 "attempts": service.learned_jobs[ident]["attempts"],
-                "options": options,
             }
-            publish("comparison.json", json.dumps(summary, ensure_ascii=False, indent=2).encode())
-            result = {"state": "COMPLETED", "report": options[0]["report"],
-                      "files": digests, "options": options}
+            result = publish_concepts(folder, candidates, summary)
         if result["state"] != "COMPLETED" and any(
             a["status"] == "ERROR" for a in service.learned_jobs[ident]["attempts"]
         ):
