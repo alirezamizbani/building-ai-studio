@@ -1793,7 +1793,7 @@ def test_measured_site_to_proposed_plan_and_export(server, width, length, expect
 
 
 @pytest.mark.parametrize("lines", [True, False])
-def test_six_edge_concept_uses_original_bevels_and_rejects_replaced_geometry(server, lines):
+def test_six_edge_concept_uses_original_bevels_and_rejects_replaced_geometry(server, lines, monkeypatch):
     import io
 
     import ezdxf
@@ -1847,3 +1847,40 @@ def test_six_edge_concept_uses_original_bevels_and_rejects_replaced_geometry(ser
         with pytest.raises(ValueError):
             verify(report["evidence"]["site_scale_witness"], site, option,
                    site["entry_m"], changed.getvalue())
+
+    if not lines:
+        from gateway import architect_assistant, plan_service
+
+        calls = []
+
+        def local_model(path, payload, timeout):
+            calls.append((path, payload, timeout))
+            return {"model": architect_assistant.MODEL, "done": True,
+                    "response": json.dumps({"targets_m2": {"living": 45},
+                                            "kitchen_side": "east", "unsupported": False})}
+
+        monkeypatch.setattr(architect_assistant, "ollama", local_model)
+        status, _, raw = run({**data, "request": "پذیرایی ۴۵ متر و آشپزخانه شرقی"})
+        assert status == 200
+        directed = json.loads(raw)
+        assert len(calls) == directed["model_calls"] == 1
+        assert directed["preferences"]["targets_m2"] == {"living": 45}
+        assert [o["kitchen_side"] for o in directed["options"]] == ["east"]
+        assert directed["review"]["accepted"] == 1
+
+        original = plan_service.verify_bevel
+
+        def reject_west(witness, site, option, entry, content):
+            if option["kitchen_side"] == "west":
+                raise ValueError("Simulated independent rejection")
+            return original(witness, site, option, entry, content)
+
+        monkeypatch.setattr(plan_service, "verify_bevel", reject_west)
+        status, _, raw = run(data)
+        assert status == 200
+        reviewed = json.loads(raw)
+        assert reviewed["model_calls"] == 0 and len(calls) == 1
+        assert reviewed["review"]["rejected"] > 0
+        assert [o["kitchen_side"] for o in reviewed["options"]] == ["east"]
+        assert run({**data, "request": ["invalid"]})[0] == 400
+
