@@ -1867,6 +1867,10 @@ def test_six_edge_concept_uses_original_bevels_and_rejects_replaced_geometry(ser
         assert directed["preferences"]["targets_m2"] == {"living": 45}
         assert [o["kitchen_side"] for o in directed["options"]] == ["east"]
         assert directed["review"]["accepted"] == 1
+        baseline_east = next(o for o in result["options"] if o["kitchen_side"] == "east")
+        assert directed["options"][0]["areas"]["living"] < baseline_east["areas"]["living"]
+        assert directed["options"][0]["rooms"] != baseline_east["rooms"]
+
 
         original = plan_service.verify_bevel
 
