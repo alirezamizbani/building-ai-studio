@@ -4,6 +4,9 @@ Snapshot: **2026-11-16 UTC**. Recheck GitHub before acting; this index is not a 
 
 Product target: see the [single official vision](MASTER_ROADMAP.md#چشمانداز-نهایی-محصول--الزام-هدف-نه-قابلیت-موجود) for Drag & Drop, shared chat/Coordinator, Software Dock, user-approved real Windows application control, canonical model/readback/Undo and reuse-first low-cost delivery. This index records implementation separately from that target.
 
+## Laptop UX follow-up (2026-12-19, IN_REVIEW)
+Main `191f536443e5e8268818d4a0dfbc308659f3e6f0` contains #66. User's local audit established one feasible published source-bound interior-rectangle plan with unit interpretation conditional; reported nine UX defects. [STUDIO-LAPTOP-UX-FIX-01](MASTER_ROADMAP.md#studio-laptop-ux-fix-01--in_review) tracks scoped fixes and CI. Private CAD and screenshots are not included. Direct polygon-native solving, verified physical scale, design quality, shared Coordinator/Repair and live assistant are unproven.
+
 ## Metric parcel Studio correction (2026-12-19, IN_REVIEW)
 Latest main at mission start: `b595a16edf6382e023c9280a3f7310f567274fcb` includes merged audit/Studio #65. The new [metric parcel mission](MASTER_ROADMAP.md#studio-metric-parcel-01--in_review--2026-12-19) is an isolated review branch. It does not expand public contracts or claim polygon-native planning. User laptop/Drawing2.dwg and official H25 remain untested.
 
@@ -96,3 +99,6 @@ STUDIO-INTERACTIVE-ARCHITECT-01 IN_REVIEW on `feature/studio-interactive-archite
 STUDIO-DWG-SIMPLE-01 IN_REVIEW — شاخهٔ مستقل از PR63؛ خواننده محلی DWG و نمای ساده با دسترسی به ابزارهای قبلی. [نقشه راه](MASTER_ROADMAP.md#studio-dwg-simple-01--in_review)؛ PR64: نمایش DWG در لپ‌تاپ تأیید شد؛ اصلاح واحد و اتصال مرز به حل‌گر در پیگیری جدید، ۶۸۳ آزمون محلی موفق، CI اصلاح جدید و آزمون Drawing1.dwg کاربر هنوز لازم‌اند. بدون ادغام main.
 
 
+
+
+MFEB-RUNTIME-RECOVERY-01 slice A — IN_REVIEW on `feature/mfeb-runtime-recovery-01`; variable building footprint inside witnessed envelope, preserved raw parcel CAD layer, technical drafting annotations and entry diagnostics. Derived from user's tested PR67; [roadmap](MASTER_ROADMAP.md#mfeb-runtime-recovery-01--slice-a--in_review). Exact CI and personal laptop acceptance pending; direct irregular-room solving, general Coordinator, trained ML and professional review unproven.

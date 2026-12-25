@@ -131,3 +131,27 @@
 .simple-view:not(.site-bound) #entry-control:has(#entry:focus){display:block}
 
 .simple-view.program-mode #mode-detail,.simple-view.program-mode #mode-program{display:inline-flex!important}.simple-view #nav-constraints{display:inline-flex}.simple-view #plan-grid{z-index:1}.simple-view #space-overlay,.simple-view #tool-preview-overlay,.simple-view #site-overlay{z-index:2}
+
+
+/* Laptop audit: one file chooser, readable adaptive grid and bounded pan viewport. */
+#cad-upload #file{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;padding:0;border:0}
+#cad-upload .file-label{display:none}
+#plan-viewport{width:100%;max-height:clamp(240px,55vh,700px);overflow:auto;direction:ltr;touch-action:none;cursor:grab;overscroll-behavior:contain}
+#plan-viewport:active{cursor:grabbing}
+#plan-layer{user-select:none;touch-action:none}
+#plan-grid{z-index:1}
+#space-overlay,#tool-preview-overlay,#site-overlay{z-index:2}
+#form-validation:not(:empty){border-inline-start:3px solid #ee9b87;padding:.5rem;color:#ffc5b9;background:#392923}
+#form-validation:empty{display:none}
+#design-controls{container-type:inline-size}
+@container(max-width:520px){
+ #plan-form .scroll{overflow:visible}
+ #plan-form .scroll table{min-width:0;width:100%;display:block}
+ #plan-form .scroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #space-inputs{display:block;width:100%}
+ #space-inputs tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem;padding:.45rem 0;border-bottom:1px solid var(--line)}
+ #space-inputs th{grid-column:1/-1}
+ #space-inputs td{min-width:0;padding:0;border:0}
+ #space-inputs td::before{content:attr(data-label);display:block;color:var(--muted);font-size:.77rem}
+ #space-inputs td input{width:100%;min-width:0}
+}

@@ -16,9 +16,9 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException
 from pathlib import Path
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from building_ai.building_model.brief import PlanBrief, SiteBinding
+from building_ai.building_model.brief import PlanBrief, SiteBinding, SpaceRule
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.building_model.spatial_snapshot import (
     bind_child_placement,
@@ -78,6 +78,22 @@ def default_brief():
 
 
 def validate(data):
+    names = {"living": "پذیرایی", "bedroom_a": "خواب A", "bedroom_b": "خواب B",
+             "kitchen": "آشپزخانه", "bathroom": "سرویس", "circulation": "گردش"}
+    if isinstance(data, dict) and isinstance(data.get("spaces"), (list, tuple)):
+        for row in data["spaces"]:
+            if not isinstance(row, dict):
+                continue
+            role = row.get("role")
+            name = names.get(role, "فضای نامشخص") if isinstance(role, str) else "فضای نامشخص"
+            try:
+                rule = SpaceRule.model_validate(row)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, f"{name}: حداقل، هدف، حداکثر و نسبت ابعاد را بررسی کنید.") from error
+            if rule.max_aspect > 10:
+                raise PlanError(400, f"{name}: حداکثر نسبت ابعاد باید بین ۱ و ۱۰ باشد.")
+            if rule.max_area_m2 > 400:
+                raise PlanError(400, f"{name}: حداکثر مساحت از سقف ۴۰۰ مترمربع بیشتر است.")
     try:
         brief = PlanBrief.model_validate(data)
     except (ValueError, TypeError, DecimalException, OverflowError) as error:
@@ -88,6 +104,10 @@ def validate(data):
     site = brief.project.site
     if not (4 <= site.width_m <= 20 and 4 <= site.length_m <= 20):
         raise PlanError(400, "ابعاد این مسیر محدود باید بین ۴ و ۲۰ متر باشند.")
+    if brief.layout_strategy == "COMPACT_SEARCH":
+        margin = brief.exterior_wall_m + brief.entry_clear_width_m / 2
+        if not margin <= brief.entry_center.x <= site.width_m - margin:
+            raise PlanError(400, f"مرکز ورودی باید دست‌کم {margin} متر از گوشه محدوده فاصله داشته باشد؛ ورودی را تأیید یا جابه‌جا کنید.")
     if brief.grid_m != Decimal("0.1"):
         raise PlanError(400, "این مسیر فقط شبکهٔ ۰٫۱ متر را پشتیبانی می‌کند.")
     if brief.solve_seconds_per_family > 5:
@@ -733,6 +753,20 @@ class PlanService:
                     raise PlanError(400, "زمین پیدا نشد؛ فایل را دوباره بررسی کنید.")
                 binding, site_witness = copy.deepcopy(stored)
                 data["site_binding"] = binding
+                # A fixture-derived brief must not retain the public sample identity
+                # when it is attached to a real source. Explicit project metadata
+                # supplied by the user is preserved; no fake boundary artifact ID.
+                project = data.get("project")
+                sample = default_brief()["project"]
+                if isinstance(project, dict) and project.get("project_id") == sample["project_id"]:
+                    project["project_id"] = str(uuid5(NAMESPACE_URL, "building-ai:source:" + binding["source_sha256"]))
+                    if project.get("name") == sample["name"]:
+                        project["name"] = "Design from " + binding["filename"]
+                    site = project.get("site")
+                    if isinstance(site, dict):
+                        frame_key = json.dumps(binding, sort_keys=True, ensure_ascii=True)
+                        site["site_id"] = str(uuid5(NAMESPACE_URL, "building-ai:site:" + frame_key))
+                        site["frame_id"] = str(uuid5(NAMESPACE_URL, "building-ai:frame:" + frame_key))
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -1016,7 +1050,7 @@ class PlanService:
                         or model.project.site.length_m != binding.length_m
                     ):
                         raise ValueError("Source DXF witness and accepted binding disagree")
-                    return render_source_frame_dxf(model, binding, units), "application/octet-stream"
+                    return render_source_frame_dxf(model, binding, units, parcel_vertices_raw=witness.get("parcel_vertices_raw")), "application/octet-stream"
                 except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     raise PlanError(409, "مختصات فایل ورودی برای خروجی معتبر نیست.") from error
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
@@ -1055,4 +1089,5 @@ class PlanService:
             if worker.is_alive():
                 return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()
+
 
