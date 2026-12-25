@@ -193,10 +193,14 @@ class PlanService:
 
     def bevel_concept(self, data):
         """A separate bounded concept. Never pass it off as an accepted rectangle job."""
-        if (not isinstance(data, dict) or set(data) != {"site_ref", "entry_m"}
+        if (not isinstance(data, dict)
+                or not {"site_ref", "entry_m"} <= data.keys()
+                or set(data) - {"site_ref", "entry_m", "request"}
                 or not isinstance(data["site_ref"], str)
-                or type(data["entry_m"]) not in (int, float)):
-            raise PlanError(400, "فقط شناسه زمین و محل ورود مجاز است.")
+                or type(data["entry_m"]) not in (int, float)
+                or not isinstance(data.get("request", ""), str)
+                or len(data.get("request", "")) > 1000):
+            raise PlanError(400, "شناسه زمین، محل ورود و درخواست معماری اختیاری معتبر لازم است.")
         with self.lock:
             stored = self.site_refs.get(data["site_ref"])
         if not stored:
@@ -208,15 +212,37 @@ class PlanService:
         if not self.bevel_slot.acquire(blocking=False):
             raise PlanError(409, "طرح قبلی هنوز در حال بررسی است.")
         try:
-            options = []
-            for option in generate_bevel(site, data["entry_m"]):
-                content = export_bevel(site, option, witness["insunits"])
-                areas = verify_bevel(witness, site, option, data["entry_m"], content)
+            if not 0.8 <= data["entry_m"] <= site["width_m"] - 0.8:
+                raise PlanError(422, "محل ورودی خارج از محدوده است.")
+            preferences = {"targets_m2": {}, "kitchen_side": None}
+            request = data.get("request", "").strip()
+            if request:
+                from gateway.bevel_assistant import interpret
+
+                preferences = interpret(request, site, float(witness["parcel_area_m2"]))
+            options, accepted_sides = [], set()
+            checked, rejected = 0, 0
+            for option in generate_bevel(site, data["entry_m"],
+                                         **preferences, all_candidates=True):
+                side = option["kitchen_side"]
+                if side in accepted_sides:
+                    continue
+                checked += 1
+                try:
+                    content = export_bevel(site, option, witness["insunits"])
+                    areas = verify_bevel(witness, site, option, data["entry_m"], content)
+                except (ValueError, ArithmeticError):
+                    rejected += 1
+                    continue
+                accepted_sides.add(side)
                 options.append({**option, "areas": areas, "dxf": content})
             if not options:
-                raise PlanError(422, "برای این زمین و محل در، طرح شش‌ضلعی پیدا نشد.")
+                raise PlanError(422, "هیچ گزینه شش‌ضلعی از بررسی مستقل هندسه و DXF عبور نکرد.")
             return {"scope": "SIX_EDGE_CONCEPT", "source_sha256": binding["source_sha256"],
-                    "site_ref": data["site_ref"], "options": options}
+                    "site_ref": data["site_ref"], "options": options,
+                    "preferences": preferences, "model_calls": int(bool(request)),
+                    "review": {"checked": checked, "rejected": rejected,
+                               "accepted": len(options)}}
         except PlanError:
             raise
         except (ValueError, ArithmeticError, OverflowError) as error:
