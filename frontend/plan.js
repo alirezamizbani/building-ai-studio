@@ -48,6 +48,7 @@ function updateGenerate(){
  $("footprint-toggle").disabled=polling||uploadBusy||programBusy||resumePending;
  $("bevel-generate").disabled=!csrf||polling||uploadBusy||programBusy;
  $("bevel-entry").readOnly=polling;
+ $("bevel-request").readOnly=polling;
  document.body.classList.toggle("site-bound",siteMode==="bound");
  const width=Number($("width").value),entryOK=entryValid();
  const [lo,hi]=entryLimits();
@@ -536,6 +537,7 @@ function resetBevel(){
  inputView.querySelector("#bevel-plan")?.remove();
  $("bevel-options").replaceChildren();
  $("bevel-state").textContent="";
+ $("bevel-review").textContent="";
  if(bevelURL)URL.revokeObjectURL(bevelURL);
  bevelURL=null;
 }
@@ -575,6 +577,7 @@ function chooseFootprint(on){
 }
 $("footprint-toggle").addEventListener("click",()=>chooseFootprint(!bevelActive()));
 $("bevel-entry").addEventListener("input",()=>{resetBevel();drawBevelEntry();});
+ $("bevel-request").addEventListener("input",resetBevel);
 function drawBevel(option){
  const group=gridElement("g",{id:"bevel-plan","pointer-events":"none"});
  const polygon=(points,attrs)=>group.append(gridElement("polygon",{points:points.map(p=>bevelPoint(p).join(",")).join(" "),...attrs}));
@@ -602,7 +605,7 @@ $("bevel-generate").addEventListener("click",async()=>{
  $("bevel-state").textContent="در حال بررسی هندسه و فایل اتوکد…";
  try{
   const result=await api("/plan/bevel",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},
-   body:JSON.stringify({site_ref:ref,entry_m:Number($("bevel-entry").value)})});
+   body:JSON.stringify({site_ref:ref,entry_m:Number($("bevel-entry").value),request:$("bevel-request").value.trim()})});
   if(report!==currentInput||!bevelActive())return;
   if(result.site_ref!==ref||result.source_sha256!==report.source.sha256||result.scope!=="SIX_EDGE_CONCEPT")throw new Error("منبع طرح تغییر کرده است.");
   const download=document.createElement("a");
@@ -616,6 +619,9 @@ $("bevel-generate").addEventListener("click",async()=>{
     download.href=bevelURL;download.download="six-edge-"+opt.kitchen_side+".dxf";
     for(const node of $("bevel-options").querySelectorAll("button"))node.setAttribute("aria-pressed",String(node===button));
     drawBevel(opt);
+     const targets=Object.entries(result.preferences?.targets_m2||{}).map(([role,area])=>`${labels[role]||role}: هدف ${area}، حاصل ${opt.areas[role]} مترمربع`);
+     const review=result.review;
+     $("bevel-review").textContent=[review?`بررسی مستقل: ${review.checked} گزینه، ${review.rejected} ردشده، ${review.accepted} پذیرفته‌شده`:"",result.model_calls?"مدل محلی: ۱ فراخوانی (مساحت هدف تضمین نشده)":"",...targets].filter(Boolean).join(" · ");
    });
    $("bevel-options").append(button);
   }
@@ -627,7 +633,7 @@ $("bevel-generate").addEventListener("click",async()=>{
 });
 
 function clearInputEvidence(){
- resetBevel();document.body.classList.remove("bevel-active");
+ resetBevel();$("bevel-request").value="";document.body.classList.remove("bevel-active");
  $("bevel-panel").hidden=true;$("footprint-toggle").hidden=true;
  if(!polling&&(resultAvailable||$("job-error").textContent||assistantProposal)){clearResults();clearProposal();}
  $("site-default-note").hidden=true;
