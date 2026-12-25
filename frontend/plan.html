@@ -25,6 +25,10 @@
 <div class="bevel-row"><button type="button" id="bevel-generate">تولید طرح روی شش ضلع</button>
 <label>محل ورود از چپ ضلع پایین (متر) <input type="number" id="bevel-entry" min="0.8" step="0.1" required></label>
 <span id="bevel-state" role="status"></span></div>
+ <label for="bevel-request">خواسته یا اصلاح طرح (اختیاری، مدل محلی)</label>
+ <textarea id="bevel-request" rows="2" maxlength="1000" placeholder="مثلاً پذیرایی ۴۵ متر و آشپزخانه غربی"></textarea>
+ <p class="muted">فعلاً فقط مساحت هدف فضاها و سمت آشپزخانه قابل تغییر است. برای تولید بدون مدل، این کادر را خالی بگذارید.</p>
+ <p id="bevel-review" role="status"></p>
 <p class="muted">مطالعهٔ دوخوابه با فرض ساخت تا مرز زمین، بدون عقب‌نشینی. مساحت فضاها پیشنهادی است. ضوابط بررسی نشده‌اند.</p>
 <div id="bevel-options" class="bevel-row"></div>
 </section><div class="design-actions">
