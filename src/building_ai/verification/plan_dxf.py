@@ -20,7 +20,9 @@ def verify_dxf(plan, source: Path):
     if doc.units != 6:
         errors.append("DXF units are not metres")
     layers = {name: {} for name in ("ROOMS", "OPENINGS", "SITE", "WALLS")}
-    allowed = {("LWPOLYLINE", layer) for layer in layers} | {("HATCH", "WALLS"), ("TEXT", "LABELS")}
+    allowed = {("LWPOLYLINE", layer) for layer in layers} | {("HATCH", "WALLS"), ("TEXT", "LABELS"),
+        ("LINE", "DIMENSIONS"), ("TEXT", "DIMENSIONS"),
+        ("LINE", "DOOR_SYMBOLS"), ("ARC", "DOOR_SYMBOLS")}
     for entity in doc.modelspace():
         if (entity.dxftype(), entity.dxf.layer) not in allowed:
             errors.append(f"Unexpected CAD entity {entity.dxftype()} on {entity.dxf.layer}")
@@ -143,3 +145,4 @@ def verify_dxf(plan, source: Path):
         "audit_error_count": len(audit.errors),
         "audit_repair_count": len(audit.fixes),
     }
+

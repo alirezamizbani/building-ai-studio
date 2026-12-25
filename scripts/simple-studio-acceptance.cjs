@@ -61,10 +61,10 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.ok(extent.every(n=>n>0));
   assert.equal(await page.locator("#input-review-details").evaluate(el=>el.open),false);
   assert.equal(await page.locator("#design-controls").isVisible(),false);
-  await page.locator("#apply-input").click();
-  assert.equal(await page.locator("#entry").isVisible(),true);
-  await page.locator("#entry").fill("5");
   await page.locator("#generate:not([disabled])").waitFor();
+  assert.equal(await page.locator("#entry").isVisible(),false);
+  assert.equal(await page.locator("#input-evidence").isVisible(),false);
+  assert.equal(await page.locator("#entry").inputValue(),"5");
   const placement=await page.locator("#drawing-surface").evaluate(el=>{
    const box=el.getBoundingClientRect();
    return {top:box.top+window.scrollY,height:box.height,vh:innerHeight};
@@ -84,10 +84,12 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   assert.equal(result.site_binding.source_sha256,report.source.sha256);
   assert.equal(result.publication.status,"PASS");
   assert.equal(result.site_scale_witness.unit_basis,"USER_CONFIRMED");
-  await page.locator("#focused-image").waitFor();
-  await page.locator("#site-overlay").waitFor({state:"visible"});
-  assert.equal(await page.locator("#site-overlay-rect").getAttribute("width"),"10");
-  assert.equal(await page.locator("#site-overlay-rect").getAttribute("height"),"8");
+  await page.locator("#source-plan-image").waitFor({state:"attached"});
+  assert.equal(await page.locator("#view-source").getAttribute("aria-pressed"),"true");
+  await page.locator("#view-plan").click();
+  await page.locator("#focused-image").waitFor({state:"visible"});
+  assert.equal(await page.locator("#site-overlay").isVisible(),false);
+  assert.equal(await page.locator("#space-overlay").isVisible(),false);
   await page.locator("#workspace-view").click();
   assert.equal(await page.locator("#engineering-inspector").isVisible(),true);
   assert.equal(await page.locator("#design-controls").isVisible(),true);
@@ -98,3 +100,4 @@ const out = process.env.STUDIO_EVIDENCE || "studio-evidence";
   console.log("SIMPLE_SITE_PASS");
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});
+

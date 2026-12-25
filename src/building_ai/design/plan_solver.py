@@ -23,6 +23,7 @@ from building_ai.building_model.plan import (
     stable_id,
 )
 from building_ai.contracts.elements import ElementRecord, RelationRecord
+from building_ai.contracts.geometry import Point2D, Polygon2D
 
 from .topology import decode_family
 
@@ -70,7 +71,8 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
         )
     )
     width, height = brief.project.site.width_m, brief.project.site.length_m
-    w, h = int(width / q) - 2 * o, int(height / q) - 2 * o
+    max_w, max_h = int(width / q) - 2 * o, int((height - brief.entry_center.y) / q) - 2 * o
+    w, h = max_w, max_h
     if w <= 0 or h <= 0:
         return {
             "status": "INFEASIBLE",
@@ -91,28 +93,48 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     except ValueError as error:
         return {"status": "MODEL_INVALID", "family": family, "scope": str(error)}, None
     m = cp_model.CpModel()
+    polygon = brief.layout_strategy == "POLYGON_SEARCH"
+    compact = brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}
+    x_offset = 0
+    if compact:
+        # Footprint size is a decision, not a forced fill of the entire site.
+        w = m.NewIntVar(1, max_w, "footprint_width_clear")
+        h = m.NewIntVar(1, max_h, "footprint_length_clear")
+    if polygon:
+        from .parcel_search import footprint_rows
+
+        rows_allowed = footprint_rows(brief)
+        if not rows_allowed:
+            return {"status": "INFEASIBLE", "family": family,
+                    "scope": "No south-accessible footprint on parcel grid"}, None
+        x_offset = m.NewIntVar(0, max_w, "footprint_x")
+        right_edge = m.NewIntVar(1, max_w + 2 * o, "footprint_right")
+        cap = m.NewIntVar(1, max_h + 2 * o, "parcel_height_cap")
+        m.Add(right_edge == x_offset + w + 2 * o)
+        m.AddAllowedAssignments([x_offset, right_edge, cap], rows_allowed)
+        m.Add(h + 2 * o <= cap)
     variables, areas, penalties = {}, {}, []
     rows = []
     vertical = family == "vertical_spine"
     if vertical:
-        lo, hi = m.NewIntVar(0, w, "left"), m.NewIntVar(0, w, "right")
+        lo, hi = m.NewIntVar(0, max_w, "left"), m.NewIntVar(0, max_w, "right")
         m.Add(lo + hi + c + 2 * t == w)
         groups = (("living", "kitchen"), ("bedroom_a", "bedroom_b", "bathroom"))
         for group, band_width, xx in (
-            (groups[0], lo, o),
-            (groups[1], hi, o + lo + 2 * t + c),
+            (groups[0], lo, x_offset + o),
+            (groups[1], hi, x_offset + o + lo + 2 * t + c),
         ):
-            heights = [m.NewIntVar(1, h, role + "_height") for role in group]
+            heights = [m.NewIntVar(1, max_h, role + "_height") for role in group]
             m.Add(sum(heights) + (len(group) - 1) * t == h)
             yy = o
             for role, rh in zip(group, heights, strict=True):
                 variables[role] = (xx, yy, band_width, rh)
                 yy = yy + rh + t
             rows.append((group, heights, xx, band_width))
-        variables["circulation"] = (o + lo + t, o, c, h)
+        variables["circulation"] = (x_offset + o + lo + t, o, c, h)
         entry_role = "circulation"
     else:
-        south, north = m.NewIntVar(1, h, "south"), m.NewIntVar(1, h, "north")
+        south, north = m.NewIntVar(1, max_h, "south"), m.NewIntVar(1, max_h, "north")
         m.Add(south + north + c + 2 * t == h)
         groups = (
             (("living", "kitchen"), ("bedroom_a", "bedroom_b", "bathroom"))
@@ -127,14 +149,14 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
             (groups[0], south, o),
             (groups[1], north, o + south + c + 2 * t),
         ):
-            widths = [m.NewIntVar(1, w, role + "_width") for role in group]
+            widths = [m.NewIntVar(1, max_w, role + "_width") for role in group]
             m.Add(sum(widths) + (len(group) - 1) * t == w)
-            xx = o
+            xx = x_offset + o
             for role, rw in zip(group, widths, strict=True):
                 variables[role] = (xx, yy, rw, band_height)
                 xx = xx + rw + t
             rows.append((group, widths, yy, band_height))
-        variables["circulation"] = (o, o + south + t, w, c)
+        variables["circulation"] = (x_offset + o, o + south + t, w, c)
         entry_role = "living"
     for rule, (low, high), (numerator, denominator, weight, bound) in zip(
         brief.spaces, domains, terms, strict=True
@@ -177,29 +199,34 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     }
     if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return result, None
+    if compact:
+        width = Decimal(solver.Value(w) + 2 * o) * q
+        height = Decimal(solver.Value(h) + 2 * o) * q
+    base_x = Decimal(solver.Value(x_offset)) * q
+    end_x = base_x + width
     rects = {}
     for role, (x, y, rw, rh) in variables.items():
         values = [Decimal(solver.Value(v)) * q for v in (x, y, rw, rh)]
         xx, yy, ww, hh = values
         rects[role] = (xx, yy, xx + ww, yy + hh)
     walls = [
-        ("exterior_w", (Decimal(0), Decimal(0), brief.exterior_wall_m, height)),
-        ("exterior_e", (width - brief.exterior_wall_m, Decimal(0), width, height)),
+        ("exterior_w", (base_x, Decimal(0), base_x + brief.exterior_wall_m, height)),
+        ("exterior_e", (end_x - brief.exterior_wall_m, Decimal(0), end_x, height)),
         (
             "exterior_s",
             (
-                brief.exterior_wall_m,
+                base_x + brief.exterior_wall_m,
                 Decimal(0),
-                width - brief.exterior_wall_m,
+                end_x - brief.exterior_wall_m,
                 brief.exterior_wall_m,
             ),
         ),
         (
             "exterior_n",
             (
-                brief.exterior_wall_m,
+                base_x + brief.exterior_wall_m,
                 height - brief.exterior_wall_m,
-                width - brief.exterior_wall_m,
+                end_x - brief.exterior_wall_m,
                 height,
             ),
         ),
@@ -234,18 +261,18 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
                 (
                     "spine_s",
                     (
-                        brief.exterior_wall_m,
+                        base_x + brief.exterior_wall_m,
                         circ[1] - brief.partition_m,
-                        width - brief.exterior_wall_m,
+                        end_x - brief.exterior_wall_m,
                         circ[1],
                     ),
                 ),
                 (
                     "spine_n",
                     (
-                        brief.exterior_wall_m,
+                        base_x + brief.exterior_wall_m,
                         circ[3],
-                        width - brief.exterior_wall_m,
+                        end_x - brief.exterior_wall_m,
                         circ[3] + brief.partition_m,
                     ),
                 ),
@@ -260,7 +287,11 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
                 else (x1, y0, x1 + brief.partition_m, y1)
             )
             walls.append(("divider_after_" + role, gap))
-    model = _assemble(brief, family, rects, walls, entry_role, parent_version_id)
+    ybase = brief.entry_center.y
+    if ybase:
+        rects = {role: (a, b+ybase, c, d+ybase) for role, (a, b, c, d) in rects.items()}
+        walls = [(role, (a, b+ybase, c, d+ybase)) for role, (a, b, c, d) in walls]
+    model = _assemble(brief, family, rects, walls, entry_role, parent_version_id, footprint=(width, height), footprint_x=base_x)
     result["objective_area_deviation_m2"] = str(sum(
         abs(Decimal(solver.Value(areas[rule.role])) * q * q - rule.target_area_m2)
         for rule in brief.spaces
@@ -268,7 +299,7 @@ def solve(brief: PlanBrief, family: str, *, parent_version_id: str | None = None
     return result, model
 
 
-def _assemble(brief, family, rects, walls, entry_role, parent):
+def _assemble(brief, family, rects, walls, entry_role, parent, *, footprint=None, footprint_x=Decimal(0)):
     pid = brief.project.project_id
 
     def element(kind, key, geometry_ref=None):
@@ -338,9 +369,9 @@ def _assemble(brief, family, rects, walls, entry_role, parent):
     half = brief.entry_clear_width_m / 2
     entry = (
         brief.entry_center.x - half,
-        Decimal(0),
+        brief.entry_center.y,
         brief.entry_center.x + half,
-        brief.exterior_wall_m,
+        brief.entry_center.y + brief.exterior_wall_m,
     )
     accesses.append(
         Access(
@@ -369,13 +400,17 @@ def _assemble(brief, family, rects, walls, entry_role, parent):
     version = stable_id(
         pid, "design_version", family + brief_hash + signature + str(parent)
     )
+    site = boundary("site", whole)
+    if brief.site_binding and brief.site_binding.parcel_vertices_m is not None:
+        site = Boundary(element=site.element, polygon=Polygon2D(vertices=tuple(
+            Point2D(x=x, y=y) for x, y in brief.site_binding.parcel_vertices_m)))
     return BuildingPlan(
         project=brief.project,
-        site_boundary=boundary("site", whole),
+        site_boundary=site,
         floor=Floor(
             element=element("building.floor", "ground"),
             elevation_m=brief.floor_elevation_m,
-            boundary=boundary("floor", whole),
+            boundary=boundary("floor", (footprint_x, brief.entry_center.y, footprint_x + footprint[0], brief.entry_center.y + footprint[1]) if footprint else whole),
             spaces=tuple(spaces),
             walls=tuple(boundary(name, coordinates) for name, coordinates in walls),
             adjacencies=tuple(adjacencies),
@@ -387,3 +422,4 @@ def _assemble(brief, family, rects, walls, entry_role, parent):
         family=family,
         brief_sha256=brief_hash,
     )
+

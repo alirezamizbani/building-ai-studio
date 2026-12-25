@@ -95,6 +95,18 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                         from .architect_assistant import status
 
                         self._json(200, status())
+                    elif self.path == "/plan/learned/status":
+                        from building_ai.providers.text2floorplan import status
+
+                        self._json(200, status())
+                    elif match := fullmatch(r"/plan/learned/([0-9a-f]{32})(?:/files/([a-zA-Z0-9_.-]+))?", self.path):
+                        from .learned_study import learned_file, learned_state
+
+                        if match[2]:
+                            body, media = learned_file(plans, match[1], match[2])
+                            self._send(200, body, media)
+                        else:
+                            self._json(200, learned_state(plans, match[1]))
                     elif self.path == "/plan/inputs/catalog":
                         self._json(200, catalog(dwg_available=converter() is not None))
                     elif self.path == "/plan/studies":
@@ -137,6 +149,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
             if not self._valid_host():
                 return
             is_plan = plans is not None and self.path == "/plan/jobs"
+            is_learned = plans is not None and self.path == "/plan/learned"
             is_input = plans is not None and self.path == "/plan/inputs"
             is_assistant = plans is not None and self.path == "/plan/assistant"
             is_program = plans is not None and self.path == "/plan/program"
@@ -150,7 +163,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
             is_swap = plans is not None and self.path == "/plan/edit/room-swap"
             is_tool_proposal = plans is not None and self.path == "/plan/assistant/tools/propose"
             is_tool_apply = plans is not None and self.path == "/plan/assistant/tools/apply"
-            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore and not is_release and not is_edit and not is_swap and not is_tool_proposal and not is_tool_apply:
+            if self.path not in {"/analyze", "/crosscheck"} and not is_plan and not is_learned and not is_input and not is_assistant and not is_program and not is_zoning and not is_child and not is_program_assistant and not is_save and not is_restore and not is_release and not is_edit and not is_swap and not is_tool_proposal and not is_tool_apply:
                 self._error(404, "مسیر پیدا نشد.")
                 return
             if self.headers.get_all("Origin") != [
@@ -175,7 +188,7 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                 self._error(400, "اندازهٔ درخواست معتبر نیست.")
                 return
             length = int(lengths[0])
-            if is_plan or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore or is_release or is_edit or is_swap or is_tool_proposal or is_tool_apply:
+            if is_plan or is_learned or is_assistant or is_program or is_zoning or is_child or is_program_assistant or is_save or is_restore or is_release or is_edit or is_swap or is_tool_proposal or is_tool_apply:
                 from .plan_service import MAX_BODY, PlanError
 
                 if length > MAX_BODY:
@@ -189,7 +202,11 @@ def create_server(port: int, *, plan_studio: bool = False, project_store=None) -
                     if len(data) != length:
                         raise ValueError
                     payload = json.loads(data)
-                    if is_assistant:
+                    if is_learned:
+                        from .learned_study import submit_learned
+
+                        self._json(202, submit_learned(plans, payload))
+                    elif is_assistant:
                         from .architect_assistant import propose
 
                         self._json(200, propose(payload))
@@ -344,3 +361,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

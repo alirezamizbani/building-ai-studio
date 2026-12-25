@@ -56,6 +56,7 @@ class SiteBinding(FrozenModel):
     scale_to_m: Positive
     width_m: Positive
     length_m: Positive
+    parcel_vertices_m: tuple[tuple[Measure, Measure], ...] | None = Field(default=None, exclude_if=lambda value: value is None)
     orientation: Literal["NORTH_POSITIVE_Y"]
 
 
@@ -79,7 +80,7 @@ class PlanBrief(FrozenModel):
     min_layout_difference_m2: Positive = Decimal(5)
     regulatory_approval: bool = False
     site_binding: SiteBinding | None = None
-    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH"] = "BASELINE"
+    layout_strategy: Literal["BASELINE", "SPLIT_BEDROOMS", "GRAPH_SEARCH", "COMPACT_SEARCH", "POLYGON_SEARCH"] = "BASELINE"
 
     @model_validator(mode="after")
     def scope(self) -> Self:
@@ -103,9 +104,12 @@ class PlanBrief(FrozenModel):
             or self.site_binding.length_m != site.length_m
         ):
             raise ValueError("Source boundary and Brief dimensions differ")
+        polygon = self.site_binding is not None and self.site_binding.parcel_vertices_m is not None
+        if polygon != (self.layout_strategy == "POLYGON_SEARCH"):
+            raise ValueError("Polygon search requires a server-bound parcel ring")
         if site.boundary_kind != "RECTANGLE" or self.project.storey_count != 1:
             raise ValueError("MVP supports one floor in an explicitly rectangular site")
-        if self.entry_center.y != 0 or not 0 < self.entry_center.x < site.width_m:
+        if (not polygon and self.entry_center.y != 0) or not (0 <= self.entry_center.y < site.length_m and 0 < self.entry_center.x < site.width_m):
             raise ValueError(
                 "MVP entrance must be explicitly located on the south site edge"
             )
@@ -132,3 +136,4 @@ class PlanBrief(FrozenModel):
 
     def rule(self, role: str) -> SpaceRule:
         return next(r for r in self.spaces if r.role == role)
+

@@ -16,9 +16,9 @@ from contextlib import nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal, DecimalException
 from pathlib import Path
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from building_ai.building_model.brief import PlanBrief, SiteBinding
+from building_ai.building_model.brief import PlanBrief, SiteBinding, SpaceRule
 from building_ai.building_model.plan import BuildingPlan
 from building_ai.building_model.spatial_snapshot import (
     bind_child_placement,
@@ -78,6 +78,22 @@ def default_brief():
 
 
 def validate(data):
+    names = {"living": "پذیرایی", "bedroom_a": "خواب A", "bedroom_b": "خواب B",
+             "kitchen": "آشپزخانه", "bathroom": "سرویس", "circulation": "گردش"}
+    if isinstance(data, dict) and isinstance(data.get("spaces"), (list, tuple)):
+        for row in data["spaces"]:
+            if not isinstance(row, dict):
+                continue
+            role = row.get("role")
+            name = names.get(role, "فضای نامشخص") if isinstance(role, str) else "فضای نامشخص"
+            try:
+                rule = SpaceRule.model_validate(row)
+            except (ValueError, TypeError, DecimalException, OverflowError) as error:
+                raise PlanError(400, f"{name}: حداقل، هدف، حداکثر و نسبت ابعاد را بررسی کنید.") from error
+            if rule.max_aspect > 10:
+                raise PlanError(400, f"{name}: حداکثر نسبت ابعاد باید بین ۱ و ۱۰ باشد.")
+            if rule.max_area_m2 > 400:
+                raise PlanError(400, f"{name}: حداکثر مساحت از سقف ۴۰۰ مترمربع بیشتر است.")
     try:
         brief = PlanBrief.model_validate(data)
     except (ValueError, TypeError, DecimalException, OverflowError) as error:
@@ -86,8 +102,13 @@ def validate(data):
             "مشخصات Brief معتبر نیست؛ ترتیب حداقل، هدف، حداکثر و واحدها را بررسی کنید.",
         ) from error
     site = brief.project.site
-    if not (4 <= site.width_m <= 20 and 4 <= site.length_m <= 20):
+    cap = 30 if brief.layout_strategy == "POLYGON_SEARCH" else 20
+    if not (4 <= site.width_m <= cap and 4 <= site.length_m <= cap):
         raise PlanError(400, "ابعاد این مسیر محدود باید بین ۴ و ۲۰ متر باشند.")
+    if brief.layout_strategy in {"COMPACT_SEARCH", "POLYGON_SEARCH"}:
+        margin = brief.exterior_wall_m + brief.entry_clear_width_m / 2
+        if not margin <= brief.entry_center.x <= site.width_m - margin:
+            raise PlanError(400, f"مرکز ورودی باید دست‌کم {margin} متر از گوشه محدوده فاصله داشته باشد؛ ورودی را تأیید یا جابه‌جا کنید.")
     if brief.grid_m != Decimal("0.1"):
         raise PlanError(400, "این مسیر فقط شبکهٔ ۰٫۱ متر را پشتیبانی می‌کند.")
     if brief.solve_seconds_per_family > 5:
@@ -116,6 +137,7 @@ class PlanService:
         self.root = Path(self.temp.name)
         self.lock = threading.RLock()
         self.jobs = {}
+        self.learned_jobs = {}
         self.tool_proposals = {}
         self.site_refs = {}
         self.program_studies = {}
@@ -136,6 +158,16 @@ class PlanService:
                 binding.update(source_sha256=report["source"]["sha256"], filename=report["source"]["filename"])
                 self.site_refs[ref] = (binding, copy.deepcopy(witness))
                 candidate["site_ref"] = ref
+                if witness.get("scope") == "INTERIOR_RECTANGLE_ONLY":
+                    from building_ai.drawing.parcel_domain import polygon_binding
+                    domain = polygon_binding(binding, witness)
+                    if domain is not None:
+                        polygon, evidence, entry = domain
+                        polygon_ref = uuid4().hex
+                        self.site_refs[polygon_ref] = (polygon, evidence)
+                        report["polygon_candidate"] = {**polygon, "site_ref": polygon_ref,
+                                                       "suggested_entry_m": entry[0], "suggested_entry_y_m": entry[1]}
+                        report["polygon_site_witness"] = evidence
                 while len(self.site_refs) > 128:
                     del self.site_refs[next(iter(self.site_refs))]
         return report
@@ -309,7 +341,7 @@ class PlanService:
                     return outcome
                 if record["state"] != "PROPOSED" or record["expires"] <= time.monotonic():
                     raise PlanError(409, "پیشنهاد منقضی یا در حال اجرا است.")
-                if len(self.jobs) >= MAX_JOBS:
+                if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                     raise PlanError(429, "ظرفیت نشست پر است؛ ابتدا یک اجرای ذخیره‌شده را آزاد کنید.")
                 proposal = record["proposal"]
                 record["state"] = "EXECUTING"
@@ -378,7 +410,7 @@ class PlanService:
             if data["option"] not in {o["option"] for o in parent_job["options"]}:
                 raise PlanError(400, "گزینه والد معتبر نیست.")
             with self.lock:
-                if len(self.jobs) >= MAX_JOBS:
+                if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                     raise PlanError(429, "سقف اجرای نشست پر شده است؛ یک نسخه ذخیره‌شده غیرفعال را از تاریخچه آزاد کنید.")
             base = self.root / parent_job["id"] / "product"
             try:
@@ -501,7 +533,7 @@ class PlanService:
                         del self.tool_proposals[key]
                 shutil.rmtree(tombstone, ignore_errors=True)
                 return {"status": "RELEASED", "job_id": ident, "archive_id": saved["id"],
-                        "live_jobs": len(self.jobs), "capacity": MAX_JOBS}
+                        "live_jobs": len(self.jobs) + len(self.learned_jobs), "capacity": MAX_JOBS}
 
     @study_errors
     def restore_plan(self, data):
@@ -531,7 +563,7 @@ class PlanService:
                     ident = job["id"]
                     existing = self.jobs.get(ident)
                     if existing is None:
-                        if len(self.jobs) >= MAX_JOBS:
+                        if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                             raise PlanError(429, "سقف اجرای نشست پر شده؛ یک نسخه ذخیره‌شده غیرفعال را آزاد کنید.")
                         destination = self.root / ident
                         if destination.exists():
@@ -581,7 +613,7 @@ class PlanService:
                 binding, witness = stored
                 if witness.get("status") != "PASS":
                     raise PlanError(400, "مقیاس زمین تأیید نشده است.")
-                if witness.get("scope") == "INTERIOR_RECTANGLE_ONLY":
+                if witness.get("scope") in {"INTERIOR_RECTANGLE_ONLY", "POLYGON_DOMAIN"}:
                     raise PlanError(400, "این محدوده تنها برای پلان یک‌طبقه تأیید شده است؛ مساحت قطعه نامنظم برای مطالعه ظرفیت پشتیبانی نمی‌شود.")
                 area = Decimal(binding["width_m"]) * Decimal(binding["length_m"])
                 if Decimal(str(draft.get("site_area_m2"))) != area:
@@ -733,6 +765,20 @@ class PlanService:
                     raise PlanError(400, "زمین پیدا نشد؛ فایل را دوباره بررسی کنید.")
                 binding, site_witness = copy.deepcopy(stored)
                 data["site_binding"] = binding
+                # A fixture-derived brief must not retain the public sample identity
+                # when it is attached to a real source. Explicit project metadata
+                # supplied by the user is preserved; no fake boundary artifact ID.
+                project = data.get("project")
+                sample = default_brief()["project"]
+                if isinstance(project, dict) and project.get("project_id") == sample["project_id"]:
+                    project["project_id"] = str(uuid5(NAMESPACE_URL, "building-ai:source:" + binding["source_sha256"]))
+                    if project.get("name") == sample["name"]:
+                        project["name"] = "Design from " + binding["filename"]
+                    site = project.get("site")
+                    if isinstance(site, dict):
+                        frame_key = json.dumps(binding, sort_keys=True, ensure_ascii=True)
+                        site["site_id"] = str(uuid5(NAMESPACE_URL, "building-ai:site:" + frame_key))
+                        site["frame_id"] = str(uuid5(NAMESPACE_URL, "building-ai:frame:" + frame_key))
         brief = validate(data)
         if any(importlib.util.find_spec(m) is None for m in ("ortools", "shapely")):
             raise PlanError(
@@ -746,7 +792,7 @@ class PlanService:
                 raise PlanError(
                     409, "یک Job در حال اجراست؛ پس از پایان دوباره تلاش کنید."
                 )
-            if len(self.jobs) >= MAX_JOBS:
+            if len(self.jobs) + len(self.learned_jobs) >= MAX_JOBS:
                 raise PlanError(
                     429,
                     "سقف ۸ Job این نشست پر شده؛ خروجی‌ها را دانلود و برنامه را دوباره اجرا کنید.",
@@ -979,7 +1025,7 @@ class PlanService:
             job = self.get(ident)
             if job["state"] not in {"COMPLETED", "NO_SOLUTION"}:
                 raise PlanError(409, "خروجی Job هنوز آماده نیست.")
-            if derived := re.fullmatch(r"(option-[1-6])/(plan-share\.svg|plan-source-xy\.dxf)", name):
+            if derived := re.fullmatch(r"(option-[1-6])/(plan-share\.svg|plan-cad\.svg|plan-source-xy\.dxf)", name):
                 folder, artifact = derived.groups()
                 canonical = "plan.svg" if artifact.endswith(".svg") else "plan.dxf"
                 option = next((o for o in job["options"]
@@ -996,6 +1042,10 @@ class PlanService:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.") from error
                 if model.digest() != option["spatial_snapshot"]["source_digest"]:
                     raise PlanError(409, "مدل پلان با نسخهٔ پذیرفته‌شده تطابق ندارد.")
+                if artifact == "plan-cad.svg":
+                    from building_ai.exporters.cad_preview import render_cad_preview
+
+                    return render_cad_preview(model), "image/svg+xml"
                 if canonical == "plan.svg":
                     return render_share_svg(model), "image/svg+xml"
                 witness = job.get("site_scale_witness")
@@ -1016,7 +1066,7 @@ class PlanService:
                         or model.project.site.length_m != binding.length_m
                     ):
                         raise ValueError("Source DXF witness and accepted binding disagree")
-                    return render_source_frame_dxf(model, binding, units), "application/octet-stream"
+                    return render_source_frame_dxf(model, binding, units, parcel_vertices_raw=witness.get("parcel_vertices_raw")), "application/octet-stream"
                 except (ValueError, KeyError, TypeError, ArithmeticError) as error:
                     raise PlanError(409, "مختصات فایل ورودی برای خروجی معتبر نیست.") from error
             allowed = {"brief.json", "run.json", "comparison.json", "undo.json"}
@@ -1055,4 +1105,5 @@ class PlanService:
             if worker.is_alive():
                 return  # Do not delete files while a worker still owns them.
         self.temp.cleanup()
+
 
