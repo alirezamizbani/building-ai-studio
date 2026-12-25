@@ -43,6 +43,8 @@ def review_layouts(models, brief):
         total = sum(space.area_m2() for space in by_role.values())
         envelope = model.floor.boundary.area_m2()
         floor_vertices = model.floor.boundary.polygon.vertices
+        floor_x = min(p.x for p in floor_vertices)
+        floor_y = min(p.y for p in floor_vertices)
         floor_width = max(p.x for p in floor_vertices)
         floor_length = max(p.y for p in floor_vertices)
         target_error = sum(
@@ -60,8 +62,8 @@ def review_layouts(models, brief):
                 aspects.append(max(dx, dy) / min(dx, dy))
             t = brief.exterior_wall_m
             frontage[role] = (
-                dy * (int(x0 == t) + int(x1 == floor_width - t))
-                + dx * (int(y0 == t) + int(y1 == floor_length - t))
+                dy * (int(x0 == floor_x + t) + int(x1 == floor_width - t))
+                + dx * (int(y0 == floor_y + t) + int(y1 == floor_length - t))
             )
         habitable = ("living", "bedroom_a", "bedroom_b")
         no_frontage = sum(frontage[role] == 0 for role in habitable)
@@ -124,3 +126,4 @@ def review_layouts(models, brief):
             "Furniture, privacy, professional quality and regulations remain unverified.",
         ],
     }
+

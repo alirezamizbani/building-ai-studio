@@ -53,6 +53,11 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           uv run --extra plan python -m building_ai.contracts.schema_export --check | Tee-Object studio-evidence/schema.stdout
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Learned provider subprocess environment and failure classification
+        shell: pwsh
+        run: |
+          uv run --locked --extra plan pytest tests/test_learned_concept.py -q --junitxml=studio-evidence/learned-runtime-tests.xml
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Native Job Objects, real solver, secure HTTP and Chrome
         shell: pwsh
         run: |
@@ -94,3 +99,4 @@ jobs:
           path: studio-evidence/
           retention-days: 7
           if-no-files-found: error
+

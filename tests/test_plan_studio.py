@@ -428,6 +428,8 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
     cad_status, _, cad_raw = request(server, "GET", option_url + "/plan.dxf")
     assert model_status == cad_status == 200
     model = BuildingPlan.model_validate_json(model_raw)
+    assert model.project.name == "Design from site.dxf"
+    assert str(model.project.project_id) != data["project"]["project_id"]
     cad_path = tmp_path / "plan.dxf"
     cad_path.write_bytes(cad_raw)
     assert verify_dxf(model, cad_path)["status"] == "DXF_PASS"
@@ -469,7 +471,7 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
         assert Polygon(native_site.get_points("xy")).equals(source)
         before, after = list(exported.modelspace()), list(msp)
         assert len(after) == len(before)
-        assert {e.dxftype() for e in after} == {"LWPOLYLINE", "TEXT", "HATCH"}
+        assert {e.dxftype() for e in after} == {"LWPOLYLINE", "TEXT", "HATCH", "LINE", "ARC"}
 
         def expected(point):
             return (point[0] * factor + x, point[1] * factor + y)
@@ -477,7 +479,7 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
         for original, native in zip(before, after, strict=True):
             entity = original.dxftype()
             assert (native.dxftype(), native.dxf.layer) == (entity, original.dxf.layer)
-            if entity != "TEXT":
+            if entity in {"LWPOLYLINE", "HATCH"}:
                 appid = "BUILDING_AI_PLAN"
                 assert native.get_xdata(appid) == original.get_xdata(appid)
             if entity == "LWPOLYLINE":
@@ -496,12 +498,20 @@ def test_bound_site_rejects_mismatch_and_keeps_cad_provenance(server, tmp_path, 
                     for point, raw_point in zip(ring.vertices, raw_ring.vertices, strict=True):
                         assert tuple(raw_point[:2]) == pytest.approx(expected(point), abs=1e-6, rel=0)
                         assert raw_point[2] == 0
+            elif entity == "LINE":
+                for name in ("start", "end"):
+                    assert tuple(native.dxf.get(name)) == pytest.approx((*expected(original.dxf.get(name)), 1.25 * factor), abs=1e-6, rel=0)
+            elif entity == "ARC":
+                assert tuple(native.dxf.center) == pytest.approx((*expected(original.dxf.center), 1.25 * factor), abs=1e-6, rel=0)
+                assert native.dxf.radius == pytest.approx(original.dxf.radius * factor)
+                assert (native.dxf.start_angle - original.dxf.start_angle + 180) % 360 - 180 == pytest.approx(0, abs=1e-8)
+                assert (native.dxf.end_angle - original.dxf.end_angle + 180) % 360 - 180 == pytest.approx(0, abs=1e-8)
             else:
                 assert native.dxf.text == original.dxf.text
                 assert tuple(native.dxf.insert) == pytest.approx(
                     (*expected(original.dxf.insert), 1.25 * factor), abs=1e-6, rel=0
                 )
-                assert native.dxf.height == pytest.approx(0.18 * factor)
+                assert native.dxf.height == pytest.approx(original.dxf.height * factor)
 
     assert_native_geometry(derived)
 
@@ -613,8 +623,12 @@ def test_bound_lot_shape_changes_the_downloaded_room_layout(server, tmp_path):
             filename=upload["source"]["filename"],
         )
         assert job["site_binding"] == binding
-        submitted = {key: value for key, value in brief.items() if key != "site_ref"}
-        bound_brief = PlanBrief.model_validate({**submitted, "site_binding": binding})
+        brief_code, _, accepted_raw = request(server, "GET", f"/plan/jobs/{job['id']}/files/brief.json")
+        assert brief_code == 200
+        bound_brief = PlanBrief.model_validate_json(accepted_raw)
+        assert bound_brief.site_binding.model_dump(mode="json") == binding
+        assert bound_brief.project.project_id != validated.project.project_id
+        assert bound_brief.project.name == f"Design from {label}.dxf"
         lot = box(0, 0, width, depth)
         layouts = []
         roles = {space.role for space in validated.spaces}
@@ -1725,9 +1739,71 @@ def test_chamfered_site_interior_envelope_and_native_export(server, line_cycle):
     actual = Polygon(site.get_points("xy"))
     assert Polygon(points).covers(actual)
     assert actual.area == 80_000_000
+    (source_parcel,) = readback.modelspace().query('LWPOLYLINE[layer=="PARCEL_SOURCE"]')
+    assert Polygon(source_parcel.get_points("xy")).equals(Polygon(points))
+    draft["layout_strategy"] = "COMPACT_SEARCH"
+    draft["entry_center"]["x"] = "0.6"
+    assert submit(server, draft)[0] == 400
+    draft["entry_center"]["x"] = "5.5"
+    status, start = submit(server, draft)
+    assert status == 202
+    compact = terminal(server, start["id"])
+    assert compact["state"] == "COMPLETED"
+    assert compact["publication"]["status"] == "PASS"
+    assert compact["result"]["strategy"]["policy"] == "COMPACT_SEARCH"
+    option = compact["options"][0]["option"]
+    status, _, cad = request(server, "GET", f"/plan/jobs/{compact['id']}/files/option-{option}/plan-source-xy.dxf")
+    assert status == 200
+    doc = ezdxf.read(io.StringIO(cad.decode("utf-8")))
+    assert not doc.audit().errors
+    assert len(doc.modelspace().query('TEXT[layer=="DIMENSIONS"]')) == 2
+    assert len(doc.modelspace().query('ARC[layer=="DOOR_SYMBOLS"]')) >= 1
+    for room in doc.modelspace().query('LWPOLYLINE[layer=="ROOMS"]'):
+        assert Polygon(points).covers(Polygon(room.get_points("xy")))
+    candidate = report["polygon_candidate"]
+    assert report["polygon_site_witness"]["scope"] == "POLYGON_DOMAIN"
+    draft["site_ref"] = candidate["site_ref"]
+    draft["layout_strategy"] = "POLYGON_SEARCH"
+    draft["project"]["site"].update(width_m=candidate["width_m"], length_m=candidate["length_m"])
+    draft["entry_center"] = {"x": candidate["suggested_entry_m"], "y": candidate["suggested_entry_y_m"]}
+    status, start = submit(server, draft)
+    assert status == 202
+    polygon_job = terminal(server, start["id"])
+    assert polygon_job["publication"]["status"] == "PASS"
+    assert polygon_job["options"]
+    assert polygon_job["site_scale_witness"]["scope"] == "POLYGON_DOMAIN"
+    option = polygon_job["options"][0]["option"]
+    status, _, cad = request(server, "GET", f"/plan/jobs/{polygon_job['id']}/files/option-{option}/plan-source-xy.dxf")
+    assert status == 200
+    doc = ezdxf.read(io.StringIO(cad.decode("utf-8")))
+    (site,) = doc.modelspace().query('LWPOLYLINE[layer=="SITE"]')
+    assert Polygon(site.get_points("xy")).equals(Polygon(points))
     if line_cycle:
         drawing.modelspace().delete_entity(list(drawing.modelspace())[-1])
         stream = io.StringIO()
         drawing.write(stream)
         status, _, raw = request(server, "POST", "/plan/inputs", stream.getvalue().encode(), h)
         assert status == 200 and json.loads(raw)["site_candidate"] is None
+
+
+def test_learned_endpoint_requires_provider_and_csrf(server, monkeypatch):
+    monkeypatch.delenv("BUILDING_AI_TEXT2FLOORPLAN", raising=False)
+    status, _, data = request(server, "GET", "/plan/learned/status")
+    assert status == 200 and json.loads(data)["status"] == "NOT_CONFIGURED"
+    body = json.dumps({"site_ref": "unregistered", "entry_x_m": 2, "entry_y_m": 0})
+    assert request(server, "POST", "/plan/learned", body, {"Content-Type": "application/json"})[0] == 403
+    assert request(server, "POST", "/plan/learned", body, headers(server))[0] == 503
+    assert not server.plan_service.learned_jobs and not server.plan_service.jobs
+
+
+def test_reference_status_and_missing_index_block_submission(server, tmp_path, monkeypatch):
+    from building_ai.design import resplan_reference
+
+    monkeypatch.setattr(resplan_reference, "INDEX", tmp_path / "missing.json")
+    status, _, data = request(server, "GET", "/plan/resplan/status")
+    assert status == 200 and json.loads(data) == {"status": "NOT_CONFIGURED"}
+    brief = payload(server)
+    brief["layout_strategy"] = "RESPLAN_SEARCH"
+    status, _ = submit(server, brief)
+    assert status == 503
+    assert not server.plan_service.jobs
