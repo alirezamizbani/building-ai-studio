@@ -13,11 +13,18 @@ def select_layout_strategy(brief):
     if brief.layout_strategy == "SPLIT_BEDROOMS":
         families = (*FAMILIES[:2], EXPLORATION_FAMILY)
         reason = "Replace the third family with a bathroom between the two bedrooms."
-    if brief.layout_strategy == "GRAPH_SEARCH":
-        generated_count, selected = propose_topologies(brief)
+    reference = None
+    if brief.layout_strategy in ("GRAPH_SEARCH", "RESPLAN_SEARCH"):
+        if brief.layout_strategy == "RESPLAN_SEARCH":
+            from .resplan_reference import retrieve
+            reference = retrieve(brief)
+        generated_count, selected = propose_topologies(brief, reference)
         families = (FAMILIES[1], *(p["family"] for p in selected))
         reason = "Rank 240 ordered variable-band proposals; solve five distinct partitions and one vertical reference."
+    if reference is not None:
+        reason = "Rank feasible bands using proximity relations from retrieved ResPlan cases; solve five partitions and one vertical reference."
     return {
+        **({"reference": reference} if reference is not None else {}),
         "policy": brief.layout_strategy,
         "families": list(families),
         "reason": reason,
