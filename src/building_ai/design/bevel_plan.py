@@ -57,7 +57,8 @@ def _corners(poly):
     return [list(p) for p in list(poly.exterior.coords)[:-1]]
 
 
-def generate(site, entry):
+def generate(site, entry, *, targets_m2=None, kitchen_side=None, all_candidates=False):
+    """Rank finite candidates; only the independent checker may publish them."""
     from shapely.geometry import Polygon, box
 
     w, h = site["width_m"], site["length_m"]
@@ -72,8 +73,10 @@ def generate(site, entry):
     hall_depth = 1.3
     x0, x1 = -1, w + 1
     options = []
-    for side in ("west", "east"):
-        best = None
+    targets_m2 = targets_m2 or {}
+    sides = (kitchen_side,) if kitchen_side is not None else ("west", "east")
+    for side in sides:
+        ranked = []
         for frac in (0.44, 0.47, 0.50, 0.53, 0.56):
             y = round(h * frac, 2)
             north = y + hall_depth + 0.2
@@ -119,8 +122,10 @@ def generate(site, entry):
                 score = sum(
                     abs(r.area / inner.area - targets[k]) for k, r in rooms.items()
                 )
-                if best and best[0] <= score:
-                    continue
+                score += 8 * sum(
+                    abs(rooms[role].area - target) / inner.area
+                    for role, target in targets_m2.items()
+                )
                 # Opening polygons span the entire separating wall.
                 doors = {}
                 for name, cx, sy in [
@@ -140,14 +145,14 @@ def generate(site, entry):
                     [z, z * slope + thickness],
                     [a, a * slope + thickness],
                 ]
-                best = (
+                ranked.append((
                     score,
                     {
                         "kitchen_side": side,
                         "doors": doors,
                         "rooms": {k: _corners(r) for k, r in rooms.items()},
                     },
-                )
-        if best:
-            options.append(best[1])
+                ))
+        ranked.sort(key=lambda item: item[0])
+        options.extend(option for _, option in (ranked if all_candidates else ranked[:1]))
     return options
